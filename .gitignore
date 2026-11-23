@@ -1,0 +1,34 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# 환경 변수 · 비밀
+.env*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# 로그
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+build/
+dist/
+
+# 에이전트 도구 설정 — 이 레포에는 두지 않습니다
+.claude/
+.agent/

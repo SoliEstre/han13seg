@@ -1,0 +1,9 @@
+# 줄 끝을 LF로 고정합니다. 어느 OS에서 받아도 작업 폴더의 바이트가 같아야 합니다.
+# (글리프 JSON의 해시가 줄 끝 변환 때문에 달라지는 일을 막습니다.)
+* text=auto eol=lf
+
+*.png   binary
+*.ttf   binary
+*.otf   binary
+*.woff  binary
+*.woff2 binary

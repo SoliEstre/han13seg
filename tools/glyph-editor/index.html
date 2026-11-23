@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>한글 13세그먼트 글리프 에디터</title>
+<style>
+:root{--bg:#0e1014;--panel:#161920;--panel2:#1d212a;--line:#2a2f3b;--text:#e7e9ee;--muted:#8b92a1;--on:#ff8a3d;--off:rgba(255,255,255,.07);--accent:#ff8a3d;--ok:#4cc38a;--warn:#e5b443;--bad:#ef5b5b}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:15px;margin:0 8px 0 0;font-weight:700}
+.prog{color:var(--muted);font-size:13px}
+.prog b{color:var(--text)}
+.prog .w{color:var(--warn)}
+.sp{flex:1}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#1b1007;font-weight:600}
+button.danger:hover{border-color:var(--bad);color:var(--bad)}
+main{flex:1;display:grid;grid-template-columns:340px 1fr;min-height:0}
+aside{border-right:1px solid var(--line);padding:4px 14px 20px;overflow:auto}
+.ghead{font-size:12px;color:var(--muted);margin:12px 0 6px;display:flex;justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.tile{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px 2px;cursor:pointer;text-align:center;user-select:none}
+.tile:hover{border-color:#3d4453}
+.tile.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.tile svg{width:100%;height:auto;display:block}
+.tile .lb{font-size:13px;margin-top:2px}
+.tile.undef .lb{color:var(--muted)}
+.tile.dup::after{content:"!";position:absolute;top:1px;right:5px;font-size:12px;font-weight:700;color:var(--warn)}
+svg .s{stroke:var(--off);stroke-width:8;stroke-linecap:round;fill:none}
+svg .s.on{stroke:var(--on)}
+section.ed{overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:22px}
+.edrow{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.big{width:240px;flex:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 22px}
+.big svg{width:100%;height:auto;display:block}
+.big .hit{stroke:transparent;stroke-width:20;stroke-linecap:round;cursor:pointer;pointer-events:stroke}
+.big .lbl{font-size:8px;fill:var(--muted);pointer-events:none;font-family:ui-monospace,Menlo,monospace;paint-order:stroke;stroke:var(--panel);stroke-width:3px;text-anchor:middle;dominant-baseline:central}
+.big.nolbl .lbl{display:none}
+.info{flex:1;min-width:300px;display:flex;flex-direction:column;gap:12px}
+.cur{display:flex;align-items:baseline;gap:12px}
+.cur .ch{font-size:44px;font-weight:700;line-height:1}
+.cur .meta{color:var(--muted);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-family:ui-monospace,Menlo,monospace;width:34px;padding:5px 0;text-align:center}
+.chip.on{background:var(--on);border-color:var(--on);color:#1b1007;font-weight:700}
+table.bits{border-collapse:collapse;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+table.bits td{border:1px solid var(--line);width:28px;text-align:center;padding:2px 0}
+table.bits tr:first-child td{color:var(--muted);font-size:11px}
+table.bits tr:nth-child(2) td{color:var(--muted);font-size:10px}
+table.bits td.one{color:var(--on);font-weight:700}
+.codes{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--muted)}
+.codes b{color:var(--text);font-weight:600}
+.warn{color:var(--warn);font-size:13px;min-height:1.2em}
+textarea,input[type=text]{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:6px;color:var(--text);font:inherit;padding:8px 10px}
+textarea{min-height:60px;resize:vertical}
+.btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h2{font-size:14px;margin:0 0 10px}
+.opts{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin:8px 0}
+.opts label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.pv{display:flex;flex-wrap:wrap;gap:6px 3px;align-items:flex-start;margin-top:10px}
+.cell{width:40px;text-align:center}
+.cell svg{width:100%;height:auto;display:block}
+.cell.undef svg{outline:1px dashed var(--warn);outline-offset:1px;border-radius:2px}
+.cell .k{font-size:12px;line-height:1.3;margin-top:2px}
+.cell .r{font-size:10px;color:var(--muted);line-height:1.2}
+.pv.norole .cell .r{display:none}
+.cell.space{width:18px}
+.cell.other .box{aspect-ratio:92/164;display:flex;align-items:center;justify-content:center;color:var(--muted);border:1px dashed var(--line);border-radius:4px}
+.pv.gap .cell.ini{margin-left:12px}
+.rt{margin-top:12px;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.rt .lab{color:var(--muted)}
+.rt .okc{color:var(--ok)}
+.rt .bad{color:var(--bad)}
+.rt .wn{color:var(--warn)}
+.help{color:var(--muted);font-size:12px}
+kbd{font-family:ui-monospace,Menlo,monospace;font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--panel2)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+@media (max-width:760px){main{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);max-height:45vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>한글 13세그먼트 글리프 에디터</h1>
+  <span class="prog" id="prog"></span>
+  <span class="sp"></span>
+  <button class="primary" id="bExport">JSON 일괄 저장</button>
+  <button id="bPng">PNG 시트 저장</button>
+  <button id="bImport">JSON 불러오기</button>
+  <input type="file" id="fImport" accept=".json,application/json" hidden>
+  <button class="danger" id="bReset">전체 초기화</button>
+</header>
+<main>
+  <aside id="list"></aside>
+  <section class="ed">
+    <div class="edrow">
+      <div class="big" id="bigWrap"><svg id="bigSvg" viewBox="4 4 92 164"></svg></div>
+      <div class="info">
+        <div class="cur"><span class="ch" id="curCh"></span><span class="meta" id="curMeta"></span></div>
+        <div class="chips" id="chips"></div>
+        <table class="bits" id="bits"></table>
+        <div class="codes" id="codes"></div>
+        <div class="warn" id="dupWarn"></div>
+        <textarea id="note" placeholder="이 글리프 메모 (형태 근거, 대안 패턴 등)"></textarea>
+        <div class="btns">
+          <button id="bPrev">← 이전</button><button id="bNext">다음 →</button>
+          <button id="bCopy">패턴 복사</button><button id="bPaste">붙여넣기</button>
+          <button id="bClear" class="danger">지우기</button>
+          <label class="opts" style="margin:0 0 0 6px"><input type="checkbox" id="optLbl" checked> 세그먼트 기호</label>
+        </div>
+        <div class="help">세그먼트 클릭 또는 <kbd>A</kbd>~<kbd>M</kbd> 키로 토글 · <kbd>←</kbd><kbd>→</kbd> 글리프 이동 · <kbd>⌫</kbd> 지우기 · <kbd>⌘/Ctrl</kbd>+<kbd>Z</kbd> 되돌리기 · 변경 사항은 브라우저에 자동 저장 (백업은 JSON 일괄 저장)</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>문장 미리보기 (NFD 풀어쓰기 → 13세그)</h2>
+      <input type="text" id="pvIn" value="값이 넋 넉사 꽦 ㅋㅋ가 가ㅋ">
+      <div class="opts">
+        <label><input type="checkbox" id="optRole" checked> 초/중/종/낱 역할 표시</label>
+        <label><input type="checkbox" id="optGap"> 음절 사이 간격</label>
+      </div>
+      <div class="pv" id="pv"></div>
+      <div class="rt" id="rt"></div>
+      <div class="help" style="margin-top:8px">점선 = 아직 정의 안 된 글리프 · 겹받침(ㄳ ㄵ ㄶ ㄺ ㄻ ㄼ ㄽ ㄾ ㄿ ㅀ ㅄ)은 두 칸으로 분해 · 복원 = 셀 시퀀스만 보고 "자음+모음 앞 자음은 초성, 나머지는 종성" 규칙으로 다시 조합한 결과</div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+<script>
+(() => {
+'use strict';
+
+/* ---------- 세그먼트 정의 (bit 0 = A … bit 12 = M) ---------- */
+const SEGS = [
+  {id:'A', name:'위 가로',          p:[[22,12],[78,12]]},
+  {id:'B', name:'오른쪽 위 세로',    p:[[88,22],[88,76]]},
+  {id:'C', name:'오른쪽 아래 세로',  p:[[88,96],[88,150]]},
+  {id:'D', name:'아래 가로',         p:[[22,160],[78,160]]},
+  {id:'E', name:'왼쪽 아래 세로',    p:[[12,96],[12,150]]},
+  {id:'F', name:'왼쪽 위 세로',      p:[[12,22],[12,76]]},
+  {id:'G', name:'가운데 가로(통짜)', p:[[22,86],[78,86]]},
+  {id:'H', name:'왼쪽 위 대각',      p:[[24,26],[39,70]]},
+  {id:'I', name:'가운데 위 세로',    p:[[50,22],[50,75]]},
+  {id:'J', name:'오른쪽 위 대각',    p:[[76,26],[61,70]]},
+  {id:'K', name:'왼쪽 아래 대각',    p:[[24,146],[39,102]]},
+  {id:'L', name:'가운데 아래 세로',  p:[[50,97],[50,150]]},
+  {id:'M', name:'오른쪽 아래 대각',  p:[[76,146],[61,102]]},
+];
+const N = SEGS.length, FULL = (1 << N) - 1;
+
+/* ---------- 글리프 인벤토리 (40) ---------- */
+const GROUPS = [
+  {id:'consonant',       title:'기본 자음', keys:'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ'},
+  {id:'consonant-tense', title:'된소리',    keys:'ㄲㄸㅃㅆㅉ'},
+  {id:'vowel',           title:'기본 모음', keys:'ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ'},
+  {id:'vowel-complex',   title:'복합 모음', keys:'ㅐㅒㅔㅖㅘㅙㅚㅝㅞㅟㅢ'},
+];
+const ALL = [], GROUP_OF = {};
+GROUPS.forEach(g => { for (const k of g.keys) { ALL.push(k); GROUP_OF[k] = g; } });
+
+/* ---------- 유니코드 자모 테이블 ---------- */
+const CHO  = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';                 // U+1100–U+1112
+const JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';               // U+1161–U+1175
+const JONG = 'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';     // U+11A8–U+11C2
+const SPLIT = {'ㄳ':'ㄱㅅ','ㄵ':'ㄴㅈ','ㄶ':'ㄴㅎ','ㄺ':'ㄹㄱ','ㄻ':'ㄹㅁ','ㄼ':'ㄹㅂ','ㄽ':'ㄹㅅ','ㄾ':'ㄹㅌ','ㄿ':'ㄹㅍ','ㅀ':'ㄹㅎ','ㅄ':'ㅂㅅ'};
+const JOIN = {}; for (const [k, v] of Object.entries(SPLIT)) JOIN[v] = k;
+const isC = k => CHO.includes(k);
+const isV = k => JUNG.includes(k);
+
+/* ---------- 상태 ---------- */
+const KEY = 'hangul13seg.editor.v1';
+let state = {masks:{}, notes:{}};
+try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); state.masks = o.masks || {}; state.notes = o.notes || {}; } } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+let sel = ALL[0];
+let clip = null;
+const undo = [];
+const $ = id => document.getElementById(id);
+const maskOf = k => (state.masks[k] | 0) & FULL;
+const hex4 = m => '0x' + m.toString(16).toUpperCase().padStart(4, '0');
+const bin13 = m => m.toString(2).padStart(N, '0');
+const segList = m => SEGS.filter((s, i) => (m >> i) & 1).map(s => s.id);
+const compatCp = k => 'U+' + k.codePointAt(0).toString(16).toUpperCase();
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1800); }
+
+function svgMarkup(mask) {
+  let o = '<svg viewBox="4 4 92 164" aria-hidden="true">';
+  SEGS.forEach((s, i) => { o += `<line class="s${(mask >> i) & 1 ? ' on' : ''}" x1="${s.p[0][0]}" y1="${s.p[0][1]}" x2="${s.p[1][0]}" y2="${s.p[1][1]}"/>`; });
+  return o + '</svg>';
+}
+
+function dupMap() {
+  const m = new Map();
+  ALL.forEach(k => { const v = maskOf(k); if (!v) return; if (!m.has(v)) m.set(v, []); m.get(v).push(k); });
+  return m;
+}
+
+/* ---------- 왼쪽 목록 ---------- */
+function renderList(dups) {
+  const el = $('list'); el.innerHTML = '';
+  GROUPS.forEach(g => {
+    const keys = [...g.keys];
+    const done = keys.filter(k => maskOf(k)).length;
+    const h = document.createElement('div'); h.className = 'ghead';
+    h.innerHTML = `<span>${g.title}</span><span>${done}/${keys.length}</span>`;
+    el.appendChild(h);
+    const grid = document.createElement('div'); grid.className = 'grid';
+    keys.forEach(k => {
+      const m = maskOf(k);
+      const t = document.createElement('div');
+      t.className = 'tile' + (k === sel ? ' sel' : '') + (m ? '' : ' undef') + (m && dups.get(m).length > 1 ? ' dup' : '');
+      t.innerHTML = svgMarkup(m) + `<div class="lb">${k}</div>`;
+      t.title = m ? `${k} · ${hex4(m)} · ${segList(m).join('')}` : `${k} · 미정의`;
+      t.onclick = () => select(k);
+      grid.appendChild(t);
+    });
+    el.appendChild(grid);
+  });
+}
+
+/* ---------- 큰 편집기 ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+const bigLines = [];
+(function buildBig() {
+  const svg = $('bigSvg');
+  SEGS.forEach((s, i) => {
+    const l = document.createElementNS(NS, 'line');
+    l.setAttribute('class', 's');
+    const h = document.createElementNS(NS, 'line');
+    h.setAttribute('class', 'hit');
+    [l, h].forEach(x => { x.setAttribute('x1', s.p[0][0]); x.setAttribute('y1', s.p[0][1]); x.setAttribute('x2', s.p[1][0]); x.setAttribute('y2', s.p[1][1]); });
+    const ti = document.createElementNS(NS, 'title'); ti.textContent = `${s.id} · ${s.name} · bit ${i}`; h.appendChild(ti);
+    h.addEventListener('click', () => toggle(i));
+    svg.appendChild(l); bigLines.push(l);
+    svg.appendChild(h);
+  });
+  SEGS.forEach(s => {
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('class', 'lbl');
+    t.setAttribute('x', (s.p[0][0] + s.p[1][0]) / 2);
+    t.setAttribute('y', (s.p[0][1] + s.p[1][1]) / 2);
+    t.textContent = s.id;
+    svg.appendChild(t);
+  });
+  const chips = $('chips');
+  SEGS.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.textContent = s.id; b.title = `${s.name} · bit ${i}`;
+    b.onclick = () => toggle(i);
+    chips.appendChild(b);
+  });
+})();
+
+function renderEditor(dups) {
+  const m = maskOf(sel);
+  bigLines.forEach((l, i) => l.classList.toggle('on', !!((m >> i) & 1)));
+  [...$('chips').children].forEach((b, i) => b.classList.toggle('on', !!((m >> i) & 1)));
+  $('curCh').textContent = sel;
+  $('curMeta').textContent = `${GROUP_OF[sel].title} · ${ALL.indexOf(sel) + 1}/${ALL.length} · 호환 자모 ${compatCp(sel)}`;
+  let r1 = '<tr>', r2 = '<tr>', r3 = '<tr>';
+  for (let i = N - 1; i >= 0; i--) {
+    const on = (m >> i) & 1;
+    r1 += `<td>${SEGS[i].id}</td>`; r2 += `<td>${i}</td>`; r3 += `<td class="${on ? 'one' : ''}">${on}</td>`;
+  }
+  $('bits').innerHTML = r1 + '</tr>' + r2 + '</tr>' + r3 + '</tr>';
+  $('codes').innerHTML = `HEX <b>${hex4(m)}</b> · DEC <b>${m}</b> · BIN <b>0b${bin13(m)}</b> · 세그먼트 <b>${segList(m).join(' ') || '—'}</b>`;
+  const same = m ? dups.get(m).filter(k => k !== sel) : [];
+  $('dupWarn').textContent = same.length ? `같은 패턴을 쓰는 글리프: ${same.join(', ')} — 디스플레이에서 구분 불가` : '';
+  const note = $('note'); if (document.activeElement !== note) note.value = state.notes[sel] || '';
+}
+
+/* ---------- 미리보기 / 왕복 검증 ---------- */
+function tokenize(text) {
+  const out = [];
+  for (const ch of text.normalize('NFD')) {
+    const c = ch.codePointAt(0);
+    if (c >= 0x1100 && c <= 0x1112) out.push({k:CHO[c - 0x1100], r:'초'});
+    else if (c >= 0x1161 && c <= 0x1175) out.push({k:JUNG[c - 0x1161], r:'중'});
+    else if (c >= 0x11A8 && c <= 0x11C2) { const j = JONG[c - 0x11A8]; for (const p of (SPLIT[j] || j)) out.push({k:p, r:'종'}); }
+    else if (c >= 0x3131 && c <= 0x3163) { for (const p of (SPLIT[ch] || ch)) out.push({k:p, r:'낱'}); }
+    else if (/\s/.test(ch)) out.push({space:ch});
+    else out.push({other:ch});
+  }
+  return out;
+}
+
+function decodeRun(ks) {
+  let s = '', i = 0; const n = ks.length;
+  while (i < n) {
+    const a = ks[i];
+    if (isC(a) && i + 1 < n && isV(ks[i + 1])) {
+      const L = CHO.indexOf(a), V = JUNG.indexOf(ks[i + 1]); i += 2;
+      let j = i; while (j < n && isC(ks[j])) j++;
+      let f = (j < n && isV(ks[j])) ? (j - i) - 1 : (j - i);
+      let T = 0;
+      if (f >= 2 && JOIN[ks[i] + ks[i + 1]]) { T = JONG.indexOf(JOIN[ks[i] + ks[i + 1]]) + 1; i += 2; }
+      else if (f >= 1 && JONG.includes(ks[i])) { T = JONG.indexOf(ks[i]) + 1; i += 1; }
+      s += String.fromCharCode(0xAC00 + (L * 21 + V) * 28 + T);
+    } else { s += a; i++; }
+  }
+  return s;
+}
+
+function reassemble(tokens) {
+  let out = '', run = [];
+  const flush = () => { out += decodeRun(run); run = []; };
+  for (const t of tokens) { if (t.k) run.push(t.k); else { flush(); out += t.space !== undefined ? t.space : t.other; } }
+  flush();
+  return out.normalize('NFC');
+}
+
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function renderPreview(dups) {
+  const text = $('pvIn').value;
+  const tokens = tokenize(text);
+  const pv = $('pv');
+  pv.classList.toggle('norole', !$('optRole').checked);
+  pv.classList.toggle('gap', $('optGap').checked);
+  let html = '';
+  tokens.forEach((t, idx) => {
+    if (t.space !== undefined) { html += '<div class="cell space"></div>'; return; }
+    if (t.other !== undefined) { html += `<div class="cell other"><div class="box">${esc(t.other)}</div><div class="k">&nbsp;</div><div class="r">기타</div></div>`; return; }
+    const m = maskOf(t.k);
+    const ini = (t.r === '초' || t.r === '낱') && idx > 0;
+    html += `<div class="cell${m ? '' : ' undef'}${ini ? ' ini' : ''}">${svgMarkup(m)}<div class="k">${t.k}</div><div class="r">${t.r}</div></div>`;
+  });
+  pv.innerHTML = html;
+
+  const src = text.normalize('NFC');
+  const back = reassemble(tokens);
+  let rt = `<div><span class="lab">셀 시퀀스 → 한글 복원:</span> ${esc(back)} ${back === src ? '<span class="okc">✓ 원문과 일치</span>' : '<span class="bad">✗ 원문과 다름</span>'}</div>`;
+  const used = [...new Set(tokens.filter(t => t.k).map(t => t.k))];
+  const undef = used.filter(k => !maskOf(k));
+  const ambig = used.filter(k => maskOf(k) && dups.get(maskOf(k)).length > 1);
+  if (undef.length) rt += `<div class="wn">글리프 패턴 기준 복원: 미정의 글리프 ${undef.join(' ')} 때문에 생략</div>`;
+  else if (ambig.length) rt += `<div class="bad">글리프 패턴 기준 복원 불가: ${ambig.map(k => dups.get(maskOf(k)).join('=')).filter((v, i, a) => a.indexOf(v) === i).join(', ')} 패턴 중복</div>`;
+  else {
+    const viaMask = tokens.map(t => t.k ? {k: dups.get(maskOf(t.k))[0]} : t);
+    const back2 = reassemble(viaMask);
+    rt += `<div><span class="lab">글리프 패턴(13bit) → 한글 복원:</span> ${esc(back2)} ${back2 === src ? '<span class="okc">✓</span>' : '<span class="bad">✗</span>'}</div>`;
+  }
+  $('rt').innerHTML = rt;
+}
+
+/* ---------- 전체 렌더 ---------- */
+function renderAll() {
+  const dups = dupMap();
+  renderList(dups);
+  renderEditor(dups);
+  renderPreview(dups);
+  const defined = ALL.filter(k => maskOf(k)).length;
+  const dupCount = [...dups.values()].filter(v => v.length > 1).length;
+  $('prog').innerHTML = `정의 <b>${defined}</b>/${ALL.length}` + (dupCount ? ` · <span class="w">중복 패턴 ${dupCount}건</span>` : '');
+}
+
+/* ---------- 조작 ---------- */
+function setMask(k, v) {
+  v &= FULL;
+  const prev = maskOf(k);
+  if (prev === v) return;
+  undo.push({k, prev}); if (undo.length > 300) undo.shift();
+  if (v) state.masks[k] = v; else delete state.masks[k];
+  save(); renderAll();
+}
+function toggle(i) { setMask(sel, maskOf(sel) ^ (1 << i)); }
+function select(k) { sel = k; renderAll(); }
+function move(d) { const i = ALL.indexOf(sel); select(ALL[(i + d + ALL.length) % ALL.length]); }
+function undoOnce() {
+  const u = undo.pop(); if (!u) { toast('되돌릴 게 없음'); return; }
+  if (u.prev) state.masks[u.k] = u.prev; else delete state.masks[u.k];
+  sel = u.k; save(); renderAll();
+}
+
+$('bPrev').onclick = () => move(-1);
+$('bNext').onclick = () => move(1);
+$('bClear').onclick = () => setMask(sel, 0);
+$('bCopy').onclick = () => { clip = maskOf(sel); toast(`${sel} 패턴 복사 (${hex4(clip)})`); };
+$('bPaste').onclick = () => { if (clip === null) { toast('복사한 패턴 없음'); return; } setMask(sel, clip); };
+$('optLbl').onchange = e => $('bigWrap').classList.toggle('nolbl', !e.target.checked);
+$('note').addEventListener('input', e => { const v = e.target.value; if (v) state.notes[sel] = v; else delete state.notes[sel]; save(); });
+['pvIn', 'optRole', 'optGap'].forEach(id => $(id).addEventListener('input', () => renderPreview(dupMap())));
+
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type === 'text'))) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoOnce(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key.length === 1) {
+    const i = SEGS.findIndex(s => s.id === e.key.toUpperCase());
+    if (i >= 0) { e.preventDefault(); toggle(i); return; }
+  }
+  if (e.key === 'ArrowRight') { e.preventDefault(); move(1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
+  else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); setMask(sel, 0); }
+});
+
+/* ---------- 저장 / 불러오기 ---------- */
+function stamp() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; }
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+$('bExport').onclick = () => {
+  const glyphs = {};
+  ALL.forEach(k => {
+    const m = maskOf(k);
+    glyphs[k] = {category: GROUP_OF[k].id, compat: compatCp(k), defined: !!m, mask: m, hex: hex4(m), bits: bin13(m), segments: segList(m), note: state.notes[k] || ''};
+  });
+  const dups = [...dupMap().values()].filter(v => v.length > 1);
+  const data = {
+    format: 'hangul-13seg-glyphs', version: 1, exportedAt: new Date().toISOString(),
+    segments: SEGS.map((s, i) => ({id: s.id, bit: i, name: s.name})),
+    bitOrder: 'LSB first: bit 0 = A … bit 12 = M; bits 13–15 reserved (0)',
+    stats: {total: ALL.length, defined: ALL.filter(k => maskOf(k)).length, duplicatePatterns: dups},
+    glyphs
+  };
+  download(`hangul13seg-glyphs-${stamp()}.json`, new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'}));
+  toast('JSON 저장');
+};
+
+$('bImport').onclick = () => $('fImport').click();
+$('fImport').onchange = async () => {
+  const f = $('fImport').files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    const g = d.glyphs || {};
+    let n = 0;
+    for (const k of ALL) {
+      const e = g[k]; if (!e) continue;
+      let m = null;
+      if (typeof e.mask === 'number') m = e.mask;
+      else if (Array.isArray(e.segments)) m = e.segments.reduce((a, id) => { const i = SEGS.findIndex(s => s.id === id); return i >= 0 ? a | (1 << i) : a; }, 0);
+      if (m !== null) { m &= FULL; if (m) state.masks[k] = m; else delete state.masks[k]; n++; }
+      if (typeof e.note === 'string') { if (e.note) state.notes[k] = e.note; else delete state.notes[k]; }
+    }
+    undo.length = 0; save(); renderAll(); toast(`${n}개 글리프 불러옴`);
+  } catch (err) { toast('불러오기 실패: ' + err.message); }
+  $('fImport').value = '';
+};
+
+$('bReset').onclick = () => {
+  if (!confirm('모든 글리프와 메모를 지울까? (되돌리기 불가 — 먼저 JSON 저장 권장)')) return;
+  state = {masks: {}, notes: {}}; undo.length = 0; save(); renderAll();
+};
+
+$('bPng').onclick = () => {
+  const cols = 10, s = 0.75, gw = 92 * s, gh = 164 * s;
+  const cw = gw + 26, ch = gh + 40, pad = 28, titleH = 56, headH = 30;
+  const W = pad * 2 + cols * cw;
+  let H = pad + titleH + headH + ch;
+  GROUPS.forEach(g => { H += headH + Math.ceil(g.keys.length / cols) * ch; });
+  H += pad;
+  const dpr = 2, cv = document.createElement('canvas');
+  cv.width = W * dpr; cv.height = H * dpr;
+  const c = cv.getContext('2d'); c.scale(dpr, dpr);
+  const FONT = '"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif';
+  c.fillStyle = '#0e1014'; c.fillRect(0, 0, W, H);
+  const drawGlyph = (m, x, y, letters) => {
+    c.lineCap = 'round'; c.lineWidth = 8 * s;
+    SEGS.forEach((sg, i) => {
+      c.strokeStyle = (m >> i) & 1 ? '#ff8a3d' : '#22262f';
+      c.beginPath();
+      c.moveTo(x + (sg.p[0][0] - 4) * s, y + (sg.p[0][1] - 4) * s);
+      c.lineTo(x + (sg.p[1][0] - 4) * s, y + (sg.p[1][1] - 4) * s);
+      c.stroke();
+    });
+    if (letters) {
+      c.font = `600 ${10}px ui-monospace,Menlo,monospace`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      SEGS.forEach(sg => {
+        const mx = x + ((sg.p[0][0] + sg.p[1][0]) / 2 - 4) * s, my = y + ((sg.p[0][1] + sg.p[1][1]) / 2 - 4) * s;
+        c.fillStyle = '#0e1014'; c.fillRect(mx - 6, my - 6, 12, 12);
+        c.fillStyle = '#e7e9ee'; c.fillText(sg.id, mx, my);
+      });
+    }
+  };
+  let y = pad;
+  c.fillStyle = '#e7e9ee'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  c.font = `700 20px ${FONT}`; c.fillText('한글 13세그먼트 글리프 시트', pad, y + 22);
+  const defined = ALL.filter(k => maskOf(k)).length;
+  c.font = `13px ${FONT}`; c.fillStyle = '#8b92a1';
+  c.fillText(`정의 ${defined}/${ALL.length} · bit 0 = A … bit 12 = M · ${new Date().toLocaleString('ko-KR')}`, pad, y + 44);
+  y += titleH;
+  const head = t => { c.font = `600 13px ${FONT}`; c.fillStyle = '#8b92a1'; c.textAlign = 'left'; c.fillText(t, pad, y + 18); y += headH; };
+  head('세그먼트 배치');
+  drawGlyph(FULL, pad + 13, y + 4, true);
+  y += ch;
+  GROUPS.forEach(g => {
+    head(g.title);
+    [...g.keys].forEach((k, i) => {
+      const cx = pad + (i % cols) * cw, cy = y + Math.floor(i / cols) * ch;
+      const m = maskOf(k);
+      drawGlyph(m, cx + 13, cy + 4, false);
+      c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      c.font = `600 15px ${FONT}`; c.fillStyle = m ? '#e7e9ee' : '#8b92a1';
+      c.fillText(k, cx + cw / 2, cy + gh + 24);
+      c.font = `10px ui-monospace,Menlo,monospace`; c.fillStyle = '#8b92a1';
+      c.fillText(m ? hex4(m) : '미정의', cx + cw / 2, cy + gh + 36);
+    });
+    y += Math.ceil(g.keys.length / cols) * ch;
+  });
+  cv.toBlob(b => { download(`hangul13seg-sheet-${stamp()}.png`, b); toast('PNG 저장'); }, 'image/png');
+};
+
+renderAll();
+})();
+</script>
+</body>
+</html>
