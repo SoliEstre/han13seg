@@ -1,0 +1,714 @@
+{
+  "format": "hangul-13seg-glyphs",
+  "version": 1,
+  "exportedAt": "2026-11-23T02:12:53.056Z",
+  "segments": [
+    {
+      "id": "A",
+      "bit": 0,
+      "name": "위 가로"
+    },
+    {
+      "id": "B",
+      "bit": 1,
+      "name": "오른쪽 위 세로"
+    },
+    {
+      "id": "C",
+      "bit": 2,
+      "name": "오른쪽 아래 세로"
+    },
+    {
+      "id": "D",
+      "bit": 3,
+      "name": "아래 가로"
+    },
+    {
+      "id": "E",
+      "bit": 4,
+      "name": "왼쪽 아래 세로"
+    },
+    {
+      "id": "F",
+      "bit": 5,
+      "name": "왼쪽 위 세로"
+    },
+    {
+      "id": "G",
+      "bit": 6,
+      "name": "가운데 가로(통짜)"
+    },
+    {
+      "id": "H",
+      "bit": 7,
+      "name": "왼쪽 위 대각"
+    },
+    {
+      "id": "I",
+      "bit": 8,
+      "name": "가운데 위 세로"
+    },
+    {
+      "id": "J",
+      "bit": 9,
+      "name": "오른쪽 위 대각"
+    },
+    {
+      "id": "K",
+      "bit": 10,
+      "name": "왼쪽 아래 대각"
+    },
+    {
+      "id": "L",
+      "bit": 11,
+      "name": "가운데 아래 세로"
+    },
+    {
+      "id": "M",
+      "bit": 12,
+      "name": "오른쪽 아래 대각"
+    }
+  ],
+  "bitOrder": "LSB first: bit 0 = A … bit 12 = M; bits 13–15 reserved (0)",
+  "stats": {
+    "total": 40,
+    "defined": 40,
+    "duplicatePatterns": []
+  },
+  "glyphs": {
+    "ㄱ": {
+      "category": "consonant",
+      "compat": "U+3131",
+      "defined": true,
+      "mask": 7,
+      "hex": "0x0007",
+      "bits": "0000000000111",
+      "segments": [
+        "A",
+        "B",
+        "C"
+      ],
+      "note": ""
+    },
+    "ㄴ": {
+      "category": "consonant",
+      "compat": "U+3134",
+      "defined": true,
+      "mask": 56,
+      "hex": "0x0038",
+      "bits": "0000000111000",
+      "segments": [
+        "D",
+        "E",
+        "F"
+      ],
+      "note": ""
+    },
+    "ㄷ": {
+      "category": "consonant",
+      "compat": "U+3137",
+      "defined": true,
+      "mask": 57,
+      "hex": "0x0039",
+      "bits": "0000000111001",
+      "segments": [
+        "A",
+        "D",
+        "E",
+        "F"
+      ],
+      "note": ""
+    },
+    "ㄹ": {
+      "category": "consonant",
+      "compat": "U+3139",
+      "defined": true,
+      "mask": 1545,
+      "hex": "0x0609",
+      "bits": "0011000001001",
+      "segments": [
+        "A",
+        "D",
+        "J",
+        "K"
+      ],
+      "note": ""
+    },
+    "ㅁ": {
+      "category": "consonant",
+      "compat": "U+3141",
+      "defined": true,
+      "mask": 63,
+      "hex": "0x003F",
+      "bits": "0000000111111",
+      "segments": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "note": ""
+    },
+    "ㅂ": {
+      "category": "consonant",
+      "compat": "U+3142",
+      "defined": true,
+      "mask": 62,
+      "hex": "0x003E",
+      "bits": "0000000111110",
+      "segments": [
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "note": ""
+    },
+    "ㅅ": {
+      "category": "consonant",
+      "compat": "U+3145",
+      "defined": true,
+      "mask": 55,
+      "hex": "0x0037",
+      "bits": "0000000110111",
+      "segments": [
+        "A",
+        "B",
+        "C",
+        "E",
+        "F"
+      ],
+      "note": ""
+    },
+    "ㅇ": {
+      "category": "consonant",
+      "compat": "U+3147",
+      "defined": true,
+      "mask": 124,
+      "hex": "0x007C",
+      "bits": "0000001111100",
+      "segments": [
+        "C",
+        "D",
+        "E",
+        "F",
+        "G"
+      ],
+      "note": ""
+    },
+    "ㅈ": {
+      "category": "consonant",
+      "compat": "U+3148",
+      "defined": true,
+      "mask": 15,
+      "hex": "0x000F",
+      "bits": "0000000001111",
+      "segments": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "note": ""
+    },
+    "ㅊ": {
+      "category": "consonant",
+      "compat": "U+314A",
+      "defined": true,
+      "mask": 79,
+      "hex": "0x004F",
+      "bits": "0000001001111",
+      "segments": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "G"
+      ],
+      "note": ""
+    },
+    "ㅋ": {
+      "category": "consonant",
+      "compat": "U+314B",
+      "defined": true,
+      "mask": 71,
+      "hex": "0x0047",
+      "bits": "0000001000111",
+      "segments": [
+        "A",
+        "B",
+        "C",
+        "G"
+      ],
+      "note": ""
+    },
+    "ㅌ": {
+      "category": "consonant",
+      "compat": "U+314C",
+      "defined": true,
+      "mask": 121,
+      "hex": "0x0079",
+      "bits": "0000001111001",
+      "segments": [
+        "A",
+        "D",
+        "E",
+        "F",
+        "G"
+      ],
+      "note": ""
+    },
+    "ㅍ": {
+      "category": "consonant",
+      "compat": "U+314D",
+      "defined": true,
+      "mask": 126,
+      "hex": "0x007E",
+      "bits": "0000001111110",
+      "segments": [
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G"
+      ],
+      "note": ""
+    },
+    "ㅎ": {
+      "category": "consonant",
+      "compat": "U+314E",
+      "defined": true,
+      "mask": 125,
+      "hex": "0x007D",
+      "bits": "0000001111101",
+      "segments": [
+        "A",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G"
+      ],
+      "note": ""
+    },
+    "ㄲ": {
+      "category": "consonant-tense",
+      "compat": "U+3132",
+      "defined": true,
+      "mask": 2311,
+      "hex": "0x0907",
+      "bits": "0100100000111",
+      "segments": [
+        "A",
+        "B",
+        "C",
+        "I",
+        "L"
+      ],
+      "note": ""
+    },
+    "ㄸ": {
+      "category": "consonant-tense",
+      "compat": "U+3138",
+      "defined": true,
+      "mask": 2361,
+      "hex": "0x0939",
+      "bits": "0100100111001",
+      "segments": [
+        "A",
+        "D",
+        "E",
+        "F",
+        "I",
+        "L"
+      ],
+      "note": ""
+    },
+    "ㅃ": {
+      "category": "consonant-tense",
+      "compat": "U+3143",
+      "defined": true,
+      "mask": 2366,
+      "hex": "0x093E",
+      "bits": "0100100111110",
+      "segments": [
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "I",
+        "L"
+      ],
+      "note": ""
+    },
+    "ㅆ": {
+      "category": "consonant-tense",
+      "compat": "U+3146",
+      "defined": true,
+      "mask": 2359,
+      "hex": "0x0937",
+      "bits": "0100100110111",
+      "segments": [
+        "A",
+        "B",
+        "C",
+        "E",
+        "F",
+        "I",
+        "L"
+      ],
+      "note": ""
+    },
+    "ㅉ": {
+      "category": "consonant-tense",
+      "compat": "U+3149",
+      "defined": true,
+      "mask": 2319,
+      "hex": "0x090F",
+      "bits": "0100100001111",
+      "segments": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "I",
+        "L"
+      ],
+      "note": ""
+    },
+    "ㅏ": {
+      "category": "vowel",
+      "compat": "U+314F",
+      "defined": true,
+      "mask": 49,
+      "hex": "0x0031",
+      "bits": "0000000110001",
+      "segments": [
+        "A",
+        "E",
+        "F"
+      ],
+      "note": ""
+    },
+    "ㅑ": {
+      "category": "vowel",
+      "compat": "U+3151",
+      "defined": true,
+      "mask": 113,
+      "hex": "0x0071",
+      "bits": "0000001110001",
+      "segments": [
+        "A",
+        "E",
+        "F",
+        "G"
+      ],
+      "note": ""
+    },
+    "ㅓ": {
+      "category": "vowel",
+      "compat": "U+3153",
+      "defined": true,
+      "mask": 14,
+      "hex": "0x000E",
+      "bits": "0000000001110",
+      "segments": [
+        "B",
+        "C",
+        "D"
+      ],
+      "note": ""
+    },
+    "ㅕ": {
+      "category": "vowel",
+      "compat": "U+3155",
+      "defined": true,
+      "mask": 78,
+      "hex": "0x004E",
+      "bits": "0000001001110",
+      "segments": [
+        "B",
+        "C",
+        "D",
+        "G"
+      ],
+      "note": ""
+    },
+    "ㅗ": {
+      "category": "vowel",
+      "compat": "U+3157",
+      "defined": true,
+      "mask": 4272,
+      "hex": "0x10B0",
+      "bits": "1000010110000",
+      "segments": [
+        "E",
+        "F",
+        "H",
+        "M"
+      ],
+      "note": ""
+    },
+    "ㅛ": {
+      "category": "vowel",
+      "compat": "U+315B",
+      "defined": true,
+      "mask": 4278,
+      "hex": "0x10B6",
+      "bits": "1000010110110",
+      "segments": [
+        "B",
+        "C",
+        "E",
+        "F",
+        "H",
+        "M"
+      ],
+      "note": ""
+    },
+    "ㅜ": {
+      "category": "vowel",
+      "compat": "U+315C",
+      "defined": true,
+      "mask": 1584,
+      "hex": "0x0630",
+      "bits": "0011000110000",
+      "segments": [
+        "E",
+        "F",
+        "J",
+        "K"
+      ],
+      "note": ""
+    },
+    "ㅠ": {
+      "category": "vowel",
+      "compat": "U+3160",
+      "defined": true,
+      "mask": 1590,
+      "hex": "0x0636",
+      "bits": "0011000110110",
+      "segments": [
+        "B",
+        "C",
+        "E",
+        "F",
+        "J",
+        "K"
+      ],
+      "note": ""
+    },
+    "ㅡ": {
+      "category": "vowel",
+      "compat": "U+3161",
+      "defined": true,
+      "mask": 8,
+      "hex": "0x0008",
+      "bits": "0000000001000",
+      "segments": [
+        "D"
+      ],
+      "note": ""
+    },
+    "ㅣ": {
+      "category": "vowel",
+      "compat": "U+3163",
+      "defined": true,
+      "mask": 2304,
+      "hex": "0x0900",
+      "bits": "0100100000000",
+      "segments": [
+        "I",
+        "L"
+      ],
+      "note": ""
+    },
+    "ㅐ": {
+      "category": "vowel-complex",
+      "compat": "U+3150",
+      "defined": true,
+      "mask": 2353,
+      "hex": "0x0931",
+      "bits": "0100100110001",
+      "segments": [
+        "A",
+        "E",
+        "F",
+        "I",
+        "L"
+      ],
+      "note": ""
+    },
+    "ㅒ": {
+      "category": "vowel-complex",
+      "compat": "U+3152",
+      "defined": true,
+      "mask": 2417,
+      "hex": "0x0971",
+      "bits": "0100101110001",
+      "segments": [
+        "A",
+        "E",
+        "F",
+        "G",
+        "I",
+        "L"
+      ],
+      "note": ""
+    },
+    "ㅔ": {
+      "category": "vowel-complex",
+      "compat": "U+3154",
+      "defined": true,
+      "mask": 2318,
+      "hex": "0x090E",
+      "bits": "0100100001110",
+      "segments": [
+        "B",
+        "C",
+        "D",
+        "I",
+        "L"
+      ],
+      "note": ""
+    },
+    "ㅖ": {
+      "category": "vowel-complex",
+      "compat": "U+3156",
+      "defined": true,
+      "mask": 2382,
+      "hex": "0x094E",
+      "bits": "0100101001110",
+      "segments": [
+        "B",
+        "C",
+        "D",
+        "G",
+        "I",
+        "L"
+      ],
+      "note": ""
+    },
+    "ㅘ": {
+      "category": "vowel-complex",
+      "compat": "U+3158",
+      "defined": true,
+      "mask": 4273,
+      "hex": "0x10B1",
+      "bits": "1000010110001",
+      "segments": [
+        "A",
+        "E",
+        "F",
+        "H",
+        "M"
+      ],
+      "note": ""
+    },
+    "ㅙ": {
+      "category": "vowel-complex",
+      "compat": "U+3159",
+      "defined": true,
+      "mask": 6577,
+      "hex": "0x19B1",
+      "bits": "1100110110001",
+      "segments": [
+        "A",
+        "E",
+        "F",
+        "H",
+        "I",
+        "L",
+        "M"
+      ],
+      "note": ""
+    },
+    "ㅚ": {
+      "category": "vowel-complex",
+      "compat": "U+315A",
+      "defined": true,
+      "mask": 6576,
+      "hex": "0x19B0",
+      "bits": "1100110110000",
+      "segments": [
+        "E",
+        "F",
+        "H",
+        "I",
+        "L",
+        "M"
+      ],
+      "note": ""
+    },
+    "ㅝ": {
+      "category": "vowel-complex",
+      "compat": "U+315D",
+      "defined": true,
+      "mask": 4238,
+      "hex": "0x108E",
+      "bits": "1000010001110",
+      "segments": [
+        "B",
+        "C",
+        "D",
+        "H",
+        "M"
+      ],
+      "note": ""
+    },
+    "ㅞ": {
+      "category": "vowel-complex",
+      "compat": "U+315E",
+      "defined": true,
+      "mask": 6542,
+      "hex": "0x198E",
+      "bits": "1100110001110",
+      "segments": [
+        "B",
+        "C",
+        "D",
+        "H",
+        "I",
+        "L",
+        "M"
+      ],
+      "note": ""
+    },
+    "ㅟ": {
+      "category": "vowel-complex",
+      "compat": "U+315F",
+      "defined": true,
+      "mask": 3888,
+      "hex": "0x0F30",
+      "bits": "0111100110000",
+      "segments": [
+        "E",
+        "F",
+        "I",
+        "J",
+        "K",
+        "L"
+      ],
+      "note": ""
+    },
+    "ㅢ": {
+      "category": "vowel-complex",
+      "compat": "U+3162",
+      "defined": true,
+      "mask": 2312,
+      "hex": "0x0908",
+      "bits": "0100100001000",
+      "segments": [
+        "D",
+        "I",
+        "L"
+      ],
+      "note": ""
+    }
+  }
+}
