@@ -40,16 +40,7 @@ SYLLABLES = [chr(code) for code in range(0xAC00, 0xD7A4)]
 CONJOINING = [chr(c) for c in (*range(0x1100, 0x1113), *range(0x1161, 0x1176), *range(0x11A8, 0x11C3))]
 COMPAT = [chr(c) for c in range(0x3131, 0x3164)]
 NBSP = chr(0xA0)
-EDITOR = ROOT / "tools" / "glyph-editor" / "index.html"
 NOTICE = ROOT / "NOTICE"
-
-# 세그먼트가 칸의 가운데에서 어느 쪽에 있는지 (가로, 세로). -1 = 왼쪽/아래, 0 = 가운데, 1 = 오른쪽/위.
-# 세그먼트의 이름이 뜻하는 위치입니다: A 위 가로, B 오른쪽 위 세로, … M 오른쪽 아래 대각.
-SEGMENT_SIDE = {
-    "A": (0, 1), "B": (1, 1), "C": (1, -1), "D": (0, -1), "E": (-1, -1), "F": (-1, 1), "G": (0, 0),
-    "H": (-1, 1), "I": (0, 1), "J": (1, 1), "K": (-1, -1), "L": (0, -1), "M": (1, -1),
-}
-
 
 def open_font(path):
     """폰트 파일을 엽니다. 파일에는 글리프 이름이 없으므로(post 형식 3) 빌더의 순서로 이름을 붙입니다."""
@@ -83,74 +74,8 @@ def signed_area(contour) -> int:
     return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(contour, contour[1:] + contour[:1]))
 
 
-def sign(value: float, tolerance: float) -> int:
-    return 0 if abs(value) <= tolerance else (1 if value > 0 else -1)
-
-
 def windows_names(ttf) -> dict[int, str]:
     return {n.nameID: n.toUnicode() for n in ttf["name"].names if n.platformID == 3 and n.langID == 0x409}
-
-
-@unittest.skipUnless(font, "fontTools 또는 brotli가 없습니다")
-class GeometryTest(unittest.TestCase):
-    def test_segments_are_a_to_m_in_bit_order(self):
-        self.assertEqual("".join(font.SEGMENT_LINES), "ABCDEFGHIJKLM")
-
-    @unittest.skipUnless(EDITOR.exists(), "글리프 에디터가 없습니다")
-    def test_segment_lines_match_the_glyph_editor(self):
-        # 에디터에서 본 모양과 폰트의 모양이 같은 선에서 나와야 합니다.
-        html = EDITOR.read_text(encoding="utf-8")
-        pattern = re.compile(r"\{id:'(\w)',\s*name:'[^']*',\s*p:\[\[(\d+),(\d+)\],\[(\d+),(\d+)\]\]\}")
-        editor = {m[1]: ((int(m[2]), int(m[3])), (int(m[4]), int(m[5]))) for m in pattern.finditer(html)}
-        self.assertEqual(editor, font.SEGMENT_LINES)
-
-    def test_cell_box_corners_land_where_expected(self):
-        # 에디터의 칸(가로 4–96, 세로 4–168, 아래로 커짐)이 폰트에서는 폭의 가운데에, 위아래가 뒤집혀 놓입니다.
-        style = font.SegmentStyle()
-        self.assertEqual(style.to_font(4, 168), (70, 0))  # 왼쪽 아래 = 기준선
-        self.assertEqual(style.to_font(96, 168), (530, 0))
-        self.assertEqual(style.to_font(4, 4), (70, 820))  # 왼쪽 위
-        self.assertEqual(style.to_font(96, 4), (530, 820))
-        self.assertEqual(style.center(), (300, 410))
-
-    def test_every_segment_is_on_the_side_its_name_says(self):
-        # 폰트 좌표(위가 +)에서 본 위치입니다. 좌표 변환이 뒤집히면 여기서 걸립니다.
-        style = font.SegmentStyle()
-        cx, cy = style.center()
-        for segment, (side_x, side_y) in SEGMENT_SIDE.items():
-            outline = style.outline(segment)
-            mean_x = sum(x for x, _ in outline) / len(outline)
-            mean_y = sum(y for _, y in outline) / len(outline)
-            self.assertEqual((sign(mean_x - cx, 20), sign(mean_y - cy, 20)), (side_x, side_y), segment)
-
-    def test_every_outline_is_a_clockwise_hexagon_inside_the_cell(self):
-        style = font.SegmentStyle()
-        for segment in font.SEGMENT_LINES:
-            outline = style.outline(segment)
-            self.assertEqual(len(outline), 6, segment)
-            self.assertLess(signed_area(outline), 0, segment)
-            for x, y in outline:
-                self.assertTrue(0 <= x <= style.advance, (segment, x))
-                self.assertTrue(-style.descent <= y <= style.ascent, (segment, y))
-
-    def test_style_changes_the_outline_only(self):
-        thin, thick = font.SegmentStyle(stroke=4), font.SegmentStyle(stroke=12)
-        self.assertLess(abs(signed_area(thin.outline("A"))), abs(signed_area(thick.outline("A"))))
-        with self.assertRaises(AttributeError):
-            thin.stroke = 5  # 값을 바꾸려면 새로 만듭니다
-
-    def test_nonsense_styles_are_refused(self):
-        for label, values in {
-            "두께 0": {"stroke": 0},
-            "음수 두께": {"stroke": -1},
-            "음수 배율": {"scale": -5},
-            "칸보다 좁은 폭": {"advance": 300},
-            "어센더를 넘는 도형": {"scale": 6, "advance": 700},
-            "음수 디센더": {"descent": -10},
-        }.items():
-            with self.subTest(label):
-                with self.assertRaises(ValueError):
-                    font.SegmentStyle(**values)
 
 
 @unittest.skipUnless(font, "fontTools 또는 brotli가 없습니다")

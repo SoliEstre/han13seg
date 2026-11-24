@@ -1,0 +1,91 @@
+"""세그먼트 생김새 조정 페이지(`tools/segment-style/index.html`)를 만듭니다.
+
+조정 페이지는 브라우저로 바로 여는 단일 HTML입니다. 틀(`template.html`)에 글리프 표,
+세그먼트의 위치, `SegmentStyle`의 기본값, 그리고 기본값으로 계산한 도형의 좌표를 넣어 만듭니다.
+값을 손으로 옮겨 적지 않습니다.
+
+    python tools/gen_segment_style_page.py           # 페이지를 다시 씁니다
+    python tools/gen_segment_style_page.py --check   # 페이지가 지금의 코드 · 글리프 표와 같은지만 봅니다
+
+글리프 정의나 `SegmentStyle`의 기본값, 틀을 바꾸면 다시 만듭니다. 만들지 않으면 테스트가 실패합니다.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TEMPLATE = ROOT / "tools" / "segment-style" / "template.html"
+TARGET = ROOT / "tools" / "segment-style" / "index.html"
+DATA_MARKER = "/*__DATA__*/"
+
+sys.path.insert(0, str(ROOT / "src"))
+
+from han13seg import cells, jamo, segments  # noqa: E402  (경로를 넣은 뒤에 가져옵니다)
+
+
+def page_data() -> dict:
+    """페이지에 넣는 값. 전부 코드와 글리프 표에서 가져옵니다."""
+    style = segments.SegmentStyle()
+    return {
+        "glyphs": dict(cells.GLYPH_MASKS),
+        "lines": {name: [list(start), list(end)] for name, (start, end) in segments.SEGMENT_LINES.items()},
+        "box": {
+            "left": segments.BOX_LEFT,
+            "right": segments.BOX_RIGHT,
+            "top": segments.BOX_TOP,
+            "bottom": segments.BOX_BOTTOM,
+        },
+        "defaults": {
+            "stroke": style.stroke,
+            "advance": style.advance,
+            "scale": style.scale,
+            "ascent": style.ascent,
+            "descent": style.descent,
+        },
+        # 페이지가 열릴 때 자기 계산을 이 좌표와 맞춰 봅니다.
+        "check": {name: [list(point) for point in style.outline(name)] for name in segments.SEGMENT_LINES},
+        "jamo": {
+            "choseong": jamo.CHOSEONG,
+            "jungseong": jamo.JUNGSEONG,
+            "jongseong": jamo.JONGSEONG,
+            "compound": dict(jamo.COMPOUND_FINALS),
+        },
+        "source": {"sha256": cells.GLYPH_SOURCE_SHA256[:8], "exportedAt": cells.GLYPH_SOURCE_EXPORTED_AT},
+    }
+
+
+def render() -> str:
+    """틀에 값을 채운 페이지의 내용."""
+    template = TEMPLATE.read_text(encoding="utf-8")
+    if template.count(DATA_MARKER) != 1 or not template.startswith("<!doctype html>"):
+        raise ValueError("틀의 모양이 예상과 다릅니다 (자리표시가 하나, 첫 줄이 doctype이어야 합니다)")
+    # <script> 안에 들어가는 JSON이므로 '<'를 이스케이프합니다.
+    payload = json.dumps(page_data(), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    notice = (
+        "<!doctype html>\n"
+        "<!-- 생성물입니다. 손으로 고치지 않습니다. tools/segment-style/template.html 을 고친 뒤\n"
+        "     python tools/gen_segment_style_page.py 로 다시 만듭니다. -->"
+    )
+    page = template.replace("<!doctype html>", notice, 1)
+    return page.replace(DATA_MARKER, "const DATA = " + payload + ";")
+
+
+def main(argv: list[str]) -> int:
+    content = render()
+    if "--check" in argv:
+        current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
+        if current != content:
+            print("조정 페이지가 지금의 코드와 다릅니다. python tools/gen_segment_style_page.py 로 다시 만드세요.")
+            return 1
+        print("조정 페이지가 지금의 코드와 같습니다.")
+        return 0
+    TARGET.write_text(content, encoding="utf-8", newline="\n")
+    print(f"{TARGET.relative_to(ROOT).as_posix()} 를 썼습니다.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

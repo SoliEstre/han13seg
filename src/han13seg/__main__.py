@@ -4,6 +4,7 @@
     python -m han13seg encode "값이 싸다"     # 첫 줄에 자모 키, 둘째 줄에 셀(16진)을 출력합니다
     python -m han13seg decode <셀 ...>       # encode가 출력한 둘째 줄의 16진 값을 넣습니다
     python -m han13seg font --out build/font # 폰트(.ttf · .woff2)를 만듭니다. fontTools가 필요합니다
+    python -m han13seg font --stroke 9 --advance 640   # 세그먼트의 두께와 칸 폭을 바꿔서 만듭니다
 
 끝낼 때의 코드: 0 = 성공 · 1 = 검증 실패 또는 변환할 수 없는 입력 · 2 = 파일을 열 수 없음 또는 잘못된 사용법.
 """
@@ -80,8 +81,14 @@ def _font(args: argparse.Namespace) -> int:
     except ImportError as error:
         print(f'폰트를 만들려면 fontTools가 필요합니다: pip install "han13seg[font]" ({error})', file=sys.stderr)
         return 2
+    values = {name: getattr(args, name) for name in ("stroke", "advance") if getattr(args, name) is not None}
     try:
-        paths = font.write_font(args.out)
+        style = font.SegmentStyle(**values)
+    except ValueError as error:
+        print(f"이 값으로는 폰트를 만들 수 없습니다: {error}", file=sys.stderr)
+        return 2
+    try:
+        paths = font.write_font(args.out, style=style)
     except ImportError as error:  # WOFF2에는 brotli가 필요합니다
         print(f'WOFF2를 쓰려면 brotli가 필요합니다: pip install "han13seg[font]" ({error})', file=sys.stderr)
         return 2
@@ -136,6 +143,8 @@ def main(argv: list[str] | None = None) -> int:
 
     font = commands.add_parser("font", help="폰트(.ttf · .woff2)를 만듭니다")
     font.add_argument("--out", default="build/font", help="결과를 둘 폴더 (기본: build/font)")
+    font.add_argument("--stroke", type=float, help="세그먼트의 두께 (기본값은 SegmentStyle에 있습니다)")
+    font.add_argument("--advance", type=int, help="칸 하나의 폭, 폰트 단위 (1000 = 글자 크기)")
     font.set_defaults(run=_font)
 
     args = parser.parse_args(argv)

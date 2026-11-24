@@ -32,3 +32,4 @@ dist/
 # 에이전트 도구 설정 — 이 레포에는 두지 않습니다
 .claude/
 .agent/
+.playwright-mcp/
