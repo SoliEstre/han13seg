@@ -3,6 +3,7 @@
     python -m han13seg validate spec/glyphs/hangul-13seg-glyphs.json
     python -m han13seg encode "값이 싸다"     # 첫 줄에 자모 키, 둘째 줄에 셀(16진)을 출력합니다
     python -m han13seg decode <셀 ...>       # encode가 출력한 둘째 줄의 16진 값을 넣습니다
+    python -m han13seg font --out build/font # 폰트(.ttf · .woff2)를 만듭니다. fontTools가 필요합니다
 
 끝낼 때의 코드: 0 = 성공 · 1 = 검증 실패 또는 변환할 수 없는 입력 · 2 = 파일을 열 수 없음 또는 잘못된 사용법.
 """
@@ -73,6 +74,25 @@ def _decode(args: argparse.Namespace) -> int:
     return 0
 
 
+def _font(args: argparse.Namespace) -> int:
+    try:
+        from . import font
+    except ImportError as error:
+        print(f'폰트를 만들려면 fontTools가 필요합니다: pip install "han13seg[font]" ({error})', file=sys.stderr)
+        return 2
+    try:
+        paths = font.write_font(args.out)
+    except ImportError as error:  # WOFF2에는 brotli가 필요합니다
+        print(f'WOFF2를 쓰려면 brotli가 필요합니다: pip install "han13seg[font]" ({error})', file=sys.stderr)
+        return 2
+    except OSError as error:
+        print(f"폰트를 쓸 수 없습니다: {error}", file=sys.stderr)
+        return 2
+    for path in paths.values():
+        print(f"{path} ({path.stat().st_size:,} bytes)")
+    return 0
+
+
 def _prepare_stream(stream: object) -> None:
     """한글을 내보낼 수 있게 출력 스트림을 손봅니다.
 
@@ -113,6 +133,10 @@ def main(argv: list[str] | None = None) -> int:
     decode.add_argument("cells", nargs="+", help="16진 셀 값 (encode가 출력한 둘째 줄)")
     decode.add_argument("--errors", choices=("strict", "replace", "ignore"), default="strict")
     decode.set_defaults(run=_decode)
+
+    font = commands.add_parser("font", help="폰트(.ttf · .woff2)를 만듭니다")
+    font.add_argument("--out", default="build/font", help="결과를 둘 폴더 (기본: build/font)")
+    font.set_defaults(run=_font)
 
     args = parser.parse_args(argv)
     return args.run(args)

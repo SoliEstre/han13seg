@@ -1,0 +1,517 @@
+"""폰트 빌더 테스트.
+
+fontTools나 brotli가 없으면 통째로 건너뜁니다. 셰이핑 검증에는 uharfbuzz도 필요합니다.
+모두 `pip install "han13seg[dev]"`로 설치됩니다.
+
+글리프의 실제 마스크 값을 여기에 옮겨 적지 않습니다. 기대값은 글리프 표와 변환 코어에서 가져옵니다.
+"""
+
+import calendar
+import contextlib
+import functools
+import io
+import random
+import re
+import tempfile
+import time
+import unicodedata
+import unittest
+from pathlib import Path
+
+from han13seg import cells, jamo
+from han13seg.__main__ import main
+
+from . import ROOT
+
+try:
+    import brotli  # noqa: F401  (WOFF2를 쓰는 데 필요합니다)
+    from fontTools.ttLib import TTFont
+
+    from han13seg import font
+except ImportError:  # 폰트 도구가 없는 환경
+    font = None
+
+try:
+    import uharfbuzz as hb
+except ImportError:
+    hb = None
+
+SYLLABLES = [chr(code) for code in range(0xAC00, 0xD7A4)]
+CONJOINING = [chr(c) for c in (*range(0x1100, 0x1113), *range(0x1161, 0x1176), *range(0x11A8, 0x11C3))]
+COMPAT = [chr(c) for c in range(0x3131, 0x3164)]
+NBSP = chr(0xA0)
+EDITOR = ROOT / "tools" / "glyph-editor" / "index.html"
+NOTICE = ROOT / "NOTICE"
+
+# 세그먼트가 칸의 가운데에서 어느 쪽에 있는지 (가로, 세로). -1 = 왼쪽/아래, 0 = 가운데, 1 = 오른쪽/위.
+# 세그먼트의 이름이 뜻하는 위치입니다: A 위 가로, B 오른쪽 위 세로, … M 오른쪽 아래 대각.
+SEGMENT_SIDE = {
+    "A": (0, 1), "B": (1, 1), "C": (1, -1), "D": (0, -1), "E": (-1, -1), "F": (-1, 1), "G": (0, 0),
+    "H": (-1, 1), "I": (0, 1), "J": (1, 1), "K": (-1, -1), "L": (0, -1), "M": (1, -1),
+}
+
+
+def open_font(path):
+    """폰트 파일을 엽니다. 파일에는 글리프 이름이 없으므로(post 형식 3) 빌더의 순서로 이름을 붙입니다."""
+    ttf = TTFont(path)
+    ttf.setGlyphOrder(font.glyph_order())
+    return ttf
+
+
+@functools.lru_cache(maxsize=1)
+def built():
+    """폰트를 한 번만 만들어 모든 테스트가 같이 씁니다."""
+    directory = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(directory.cleanup)
+    paths = font.write_font(directory.name)
+    return paths, open_font(paths["ttf"])
+
+
+def contours_of(ttf, name: str) -> list[list[tuple[int, int]]]:
+    glyph = ttf["glyf"][name]
+    if glyph.numberOfContours <= 0:
+        return []
+    coordinates, ends, _ = glyph.getCoordinates(ttf["glyf"])
+    result, start = [], 0
+    for end in ends:
+        result.append([tuple(point) for point in coordinates[start : end + 1]])
+        start = end + 1
+    return result
+
+
+def signed_area(contour) -> int:
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(contour, contour[1:] + contour[:1]))
+
+
+def sign(value: float, tolerance: float) -> int:
+    return 0 if abs(value) <= tolerance else (1 if value > 0 else -1)
+
+
+def windows_names(ttf) -> dict[int, str]:
+    return {n.nameID: n.toUnicode() for n in ttf["name"].names if n.platformID == 3 and n.langID == 0x409}
+
+
+@unittest.skipUnless(font, "fontTools 또는 brotli가 없습니다")
+class GeometryTest(unittest.TestCase):
+    def test_segments_are_a_to_m_in_bit_order(self):
+        self.assertEqual("".join(font.SEGMENT_LINES), "ABCDEFGHIJKLM")
+
+    @unittest.skipUnless(EDITOR.exists(), "글리프 에디터가 없습니다")
+    def test_segment_lines_match_the_glyph_editor(self):
+        # 에디터에서 본 모양과 폰트의 모양이 같은 선에서 나와야 합니다.
+        html = EDITOR.read_text(encoding="utf-8")
+        pattern = re.compile(r"\{id:'(\w)',\s*name:'[^']*',\s*p:\[\[(\d+),(\d+)\],\[(\d+),(\d+)\]\]\}")
+        editor = {m[1]: ((int(m[2]), int(m[3])), (int(m[4]), int(m[5]))) for m in pattern.finditer(html)}
+        self.assertEqual(editor, font.SEGMENT_LINES)
+
+    def test_cell_box_corners_land_where_expected(self):
+        # 에디터의 칸(가로 4–96, 세로 4–168, 아래로 커짐)이 폰트에서는 폭의 가운데에, 위아래가 뒤집혀 놓입니다.
+        style = font.SegmentStyle()
+        self.assertEqual(style.to_font(4, 168), (70, 0))  # 왼쪽 아래 = 기준선
+        self.assertEqual(style.to_font(96, 168), (530, 0))
+        self.assertEqual(style.to_font(4, 4), (70, 820))  # 왼쪽 위
+        self.assertEqual(style.to_font(96, 4), (530, 820))
+        self.assertEqual(style.center(), (300, 410))
+
+    def test_every_segment_is_on_the_side_its_name_says(self):
+        # 폰트 좌표(위가 +)에서 본 위치입니다. 좌표 변환이 뒤집히면 여기서 걸립니다.
+        style = font.SegmentStyle()
+        cx, cy = style.center()
+        for segment, (side_x, side_y) in SEGMENT_SIDE.items():
+            outline = style.outline(segment)
+            mean_x = sum(x for x, _ in outline) / len(outline)
+            mean_y = sum(y for _, y in outline) / len(outline)
+            self.assertEqual((sign(mean_x - cx, 20), sign(mean_y - cy, 20)), (side_x, side_y), segment)
+
+    def test_every_outline_is_a_clockwise_hexagon_inside_the_cell(self):
+        style = font.SegmentStyle()
+        for segment in font.SEGMENT_LINES:
+            outline = style.outline(segment)
+            self.assertEqual(len(outline), 6, segment)
+            self.assertLess(signed_area(outline), 0, segment)
+            for x, y in outline:
+                self.assertTrue(0 <= x <= style.advance, (segment, x))
+                self.assertTrue(-style.descent <= y <= style.ascent, (segment, y))
+
+    def test_style_changes_the_outline_only(self):
+        thin, thick = font.SegmentStyle(stroke=4), font.SegmentStyle(stroke=12)
+        self.assertLess(abs(signed_area(thin.outline("A"))), abs(signed_area(thick.outline("A"))))
+        with self.assertRaises(AttributeError):
+            thin.stroke = 5  # 값을 바꾸려면 새로 만듭니다
+
+    def test_nonsense_styles_are_refused(self):
+        for label, values in {
+            "두께 0": {"stroke": 0},
+            "음수 두께": {"stroke": -1},
+            "음수 배율": {"scale": -5},
+            "칸보다 좁은 폭": {"advance": 300},
+            "어센더를 넘는 도형": {"scale": 6, "advance": 700},
+            "음수 디센더": {"descent": -10},
+        }.items():
+            with self.subTest(label):
+                with self.assertRaises(ValueError):
+                    font.SegmentStyle(**values)
+
+
+@unittest.skipUnless(font, "fontTools 또는 brotli가 없습니다")
+class GlyphTest(unittest.TestCase):
+    def test_glyph_order(self):
+        order = font.glyph_order()
+        self.assertEqual(order[:3], [".notdef", "space", "unshaped"])
+        self.assertEqual(order[3:43], [font.cell_glyph_name(key) for key in cells.GLYPH_MASKS])
+        self.assertEqual(len(order), 3 + 40 + 11 + 11 + 11172)
+        self.assertEqual(len(set(order)), len(order))
+        self.assertEqual(order[43], "final11AA")
+        self.assertEqual(order[54], "compat3133")
+        self.assertEqual((order[65], order[-1]), ("syllableAC00", "syllableD7A3"))
+
+    def test_cell_outlines_come_from_the_glyph_table(self):
+        _, ttf = built()
+        style = font.SegmentStyle()
+        for key, mask in cells.GLYPH_MASKS.items():
+            lit = [segment for bit, segment in enumerate(font.SEGMENT_LINES) if mask >> bit & 1]
+            contours = contours_of(ttf, font.cell_glyph_name(key))
+            self.assertEqual(len(contours), mask.bit_count(), key)
+            self.assertEqual(contours, [style.outline(segment) for segment in lit], key)
+
+    def test_cell_outlines_are_all_different(self):
+        _, ttf = built()
+        shapes = {str(contours_of(ttf, font.cell_glyph_name(key))) for key in cells.GLYPH_MASKS}
+        self.assertEqual(len(shapes), 40)
+
+    def test_placeholder_is_a_small_diamond_no_segment_can_make(self):
+        _, ttf = built()
+        style = font.SegmentStyle()
+        (diamond,) = contours_of(ttf, "unshaped")
+        self.assertEqual(len(diamond), 4)
+        self.assertLess(signed_area(diamond), 0)
+        cx, cy = style.center()
+        self.assertEqual({(abs(x - cx), abs(y - cy)) for x, y in diamond}, {(0, 96), (96, 0)})
+        self.assertNotIn(diamond, [style.outline(segment) for segment in font.SEGMENT_LINES])
+
+    def test_notdef_is_a_frame_with_a_slash(self):
+        _, ttf = built()
+        outer, inner, slash = contours_of(ttf, ".notdef")
+        self.assertLess(signed_area(outer), 0)  # 채움
+        self.assertGreater(signed_area(inner), 0)  # 구멍
+        self.assertLess(signed_area(slash), 0)
+        self.assertEqual(contours_of(ttf, "space"), [])
+
+    def test_unshaped_glyphs_point_at_the_placeholder(self):
+        _, ttf = built()
+        for name in ("syllableAC00", "syllableD7A3", "final11AA", "compat3133"):
+            glyph = ttf["glyf"][name]
+            self.assertTrue(glyph.isComposite(), name)
+            self.assertEqual([component.glyphName for component in glyph.components], ["unshaped"])
+
+    def test_horizontal_metrics(self):
+        _, ttf = built()
+        advance = font.SegmentStyle().advance
+        for name, (width, bearing) in ttf["hmtx"].metrics.items():
+            glyph = ttf["glyf"][name]
+            self.assertEqual(width, advance, name)  # .notdef까지 모든 글리프가 칸 하나의 폭
+            self.assertEqual(bearing, glyph.xMin if glyph.numberOfContours else 0, name)
+
+
+@unittest.skipUnless(font, "fontTools 또는 brotli가 없습니다")
+class MappingTest(unittest.TestCase):
+    def test_character_map_covers_exactly_the_intended_code_points(self):
+        _, ttf = built()
+        expected = {0x20, 0xA0, *map(ord, CONJOINING), *map(ord, COMPAT), *map(ord, SYLLABLES)}
+        self.assertEqual(len(expected), 2 + 67 + 51 + 11172)
+        self.assertEqual(set(ttf.getBestCmap()), expected)
+
+    def test_both_spaces_are_the_blank_cell(self):
+        cmap = built()[1].getBestCmap()
+        self.assertEqual((cmap[0x20], cmap[0xA0]), ("space", "space"))
+
+    def test_single_jamo_map_straight_to_cell_glyphs(self):
+        cmap = built()[1].getBestCmap()
+        for char in CONJOINING + COMPAT:
+            keys = jamo.decompose(char)
+            if len(keys) == 1:
+                self.assertEqual(cmap[ord(char)], font.cell_glyph_name(keys), f"U+{ord(char):04X}")
+            else:
+                self.assertRegex(cmap[ord(char)], r"^(final|compat)[0-9A-F]{4}$", f"U+{ord(char):04X}")
+
+    def test_syllables_map_to_their_own_glyphs(self):
+        cmap = built()[1].getBestCmap()
+        for code in (0xAC00, 0xAC01, 0xB098, 0xD7A3):
+            self.assertEqual(cmap[code], f"syllable{code:04X}")
+
+    def test_glyph_names_for_follows_the_conversion_core(self):
+        text = "값이 싸다"
+        names = font.glyph_names_for(text)
+        name_of_mask = {mask: font.cell_glyph_name(key) for key, mask in cells.GLYPH_MASKS.items()}
+        name_of_mask[cells.BLANK] = "space"
+        self.assertEqual(names, [name_of_mask[cell] for cell in cells.encode(text)])
+
+    def test_glyph_names_for_only_names_glyphs_that_exist(self):
+        order = set(font.glyph_order())
+        names = font.glyph_names_for("가" + NBSP + "A1" + chr(0x3000) + chr(0x1160))
+        self.assertLessEqual(set(names), order)
+        self.assertEqual(names[2:], ["space", ".notdef", ".notdef", ".notdef", ".notdef"])
+
+    def test_ccmp_is_registered_for_default_and_hangul_scripts(self):
+        gsub = built()[1]["GSUB"].table
+        features = {index: record.FeatureTag for index, record in enumerate(gsub.FeatureList.FeatureRecord)}
+        systems = {}
+        for record in gsub.ScriptList.ScriptRecord:
+            script = record.Script
+            systems[(record.ScriptTag, "dflt")] = script.DefaultLangSys
+            for language in script.LangSysRecord:
+                systems[(record.ScriptTag, language.LangSysTag.strip())] = language.LangSys
+        self.assertEqual(set(systems), {("DFLT", "dflt"), ("hang", "dflt"), ("hang", "KOR")})
+        for key, system in systems.items():
+            self.assertEqual({features[i] for i in system.FeatureIndex}, {"ccmp"}, key)
+        self.assertEqual(set(features.values()), {"ccmp"})
+
+
+@unittest.skipUnless(font, "fontTools 또는 brotli가 없습니다")
+class MetadataTest(unittest.TestCase):
+    def test_name_records(self):
+        _, ttf = built()
+        names = windows_names(ttf)
+        default = font.FontNames()
+        self.assertEqual(set(names), {0, 1, 2, 3, 4, 5, 6, 13, 14})
+        self.assertEqual(names[0], default.copyright)
+        self.assertEqual(names[1], default.family)
+        self.assertEqual(names[2], default.style)
+        self.assertEqual(names[3], f"{default.postscript};{names[5]}")
+        self.assertEqual(names[4], f"{default.family} {default.style}")
+        self.assertEqual(names[6], default.postscript)
+        self.assertEqual(names[13], default.license)
+        self.assertEqual(names[14], default.license_url)
+        self.assertRegex(names[6], r"^[!-~]{1,63}$")
+        self.assertTrue(all(n.platformID == 3 for n in ttf["name"].names))
+
+    def test_version_names_the_glyph_source_and_matches_the_revision(self):
+        _, ttf = built()
+        version = windows_names(ttf)[5]
+        number = re.match(r"Version (\d+\.\d{3});", version)
+        self.assertIsNotNone(number, version)
+        self.assertEqual(round(ttf["head"].fontRevision, 3), float(number[1]))
+        self.assertIn(cells.GLYPH_SOURCE_SHA256[:8], version)
+
+    def test_version_mapping(self):
+        cases = {"0.1.0": 0.010, "0.1.0.dev0": 0.010, "0.1.2": 0.012, "0.10.0": 0.100, "1.0.0": 1.000, "1.12.3": 1.123, "2.5": 2.050}
+        revisions = []
+        for package, expected in cases.items():
+            revision, text = font._version(package)
+            self.assertEqual(revision, expected, package)
+            self.assertTrue(text.startswith(f"Version {expected:.3f}; {package}; glyphs "), text)
+            revisions.append(revision)
+        self.assertEqual(len(set(revisions)), len(revisions) - 1)  # 0.1.0과 0.1.0.dev0만 같습니다
+        for bad in ("next", "1", "0.100.0", "0.1.10"):
+            with self.assertRaises(ValueError):
+                font._version(bad)
+
+    @unittest.skipUnless(NOTICE.exists(), "NOTICE가 없습니다")
+    def test_copyright_in_the_font_matches_the_notice_file(self):
+        copyright_line = windows_names(built()[1])[0]
+        self.assertIn(copyright_line, NOTICE.read_text(encoding="utf-8").splitlines())
+
+    def test_flags(self):
+        _, ttf = built()
+        os2, post = ttf["OS/2"], ttf["post"]
+        self.assertEqual(os2.fsType, 0)  # 설치 · 내장에 제한 없음
+        self.assertEqual(os2.fsSelection, 0x40 | 0x80)  # Regular · USE_TYPO_METRICS
+        self.assertGreaterEqual(os2.version, 4)
+        self.assertEqual(os2.ulCodePageRange1, (1 << 19) | (1 << 21))  # 한국어 완성형 · 조합형
+        self.assertEqual((os2.panose.bFamilyType, os2.panose.bProportion), (2, 9))  # 고정폭
+        self.assertEqual(post.isFixedPitch, 1)
+        self.assertEqual(post.formatType, 3.0)
+
+    def test_unicode_ranges_name_hangul_and_not_latin(self):
+        os2 = built()[1]["OS/2"]
+        self.assertTrue(os2.ulUnicodeRange1 & (1 << 28))  # 한글 자모
+        self.assertTrue(os2.ulUnicodeRange2 & (1 << (52 - 32)))  # 한글 호환 자모
+        self.assertTrue(os2.ulUnicodeRange2 & (1 << (56 - 32)))  # 한글 음절
+        self.assertFalse(os2.ulUnicodeRange1 & 0b11)  # 기본 라틴 · 라틴-1은 없습니다
+
+    def test_vertical_metrics_agree(self):
+        _, ttf = built()
+        style = font.SegmentStyle()
+        os2, hhea = ttf["OS/2"], ttf["hhea"]
+        self.assertEqual((hhea.ascent, os2.sTypoAscender, os2.usWinAscent), (style.ascent,) * 3)
+        self.assertEqual((hhea.descent, os2.sTypoDescender), (-style.descent,) * 2)
+        self.assertEqual(os2.usWinDescent, style.descent)
+        self.assertEqual((hhea.lineGap, os2.sTypoLineGap), (0, 0))
+        self.assertEqual(os2.xAvgCharWidth, style.advance)
+        self.assertEqual(hhea.advanceWidthMax, style.advance)
+        self.assertLessEqual(ttf["head"].yMax, style.ascent)
+        self.assertGreaterEqual(ttf["head"].yMin, -style.descent)
+
+    def test_decoration_lines_are_placed(self):
+        _, ttf = built()
+        style = font.SegmentStyle()
+        os2, post = ttf["OS/2"], ttf["post"]
+        self.assertEqual(os2.yStrikeoutSize, style.line_thickness)
+        self.assertEqual(post.underlineThickness, style.line_thickness)
+        middle = style.center()[1]
+        self.assertTrue(middle <= os2.yStrikeoutPosition <= middle + style.line_thickness)  # 칸의 가운데
+        self.assertTrue(-style.descent < post.underlinePosition - post.underlineThickness)  # 디센더 안
+        self.assertLess(post.underlinePosition, 0)  # 기준선 아래
+        for field in ("ySubscriptXSize", "ySubscriptYSize", "ySubscriptYOffset", "ySuperscriptXSize", "ySuperscriptYSize", "ySuperscriptYOffset"):
+            self.assertGreater(getattr(os2, field), 0, field)
+
+    def test_gasp_table_asks_for_smoothing_at_every_size(self):
+        self.assertEqual(built()[1]["gasp"].gaspRange, {0xFFFF: 0x000F})
+
+    def test_creation_time_is_the_glyph_export_time(self):
+        _, ttf = built()
+        exported = time.strptime(cells.GLYPH_SOURCE_EXPORTED_AT[:19], "%Y-%m-%dT%H:%M:%S")
+        since_1904 = calendar.timegm(exported) - calendar.timegm((1904, 1, 1, 0, 0, 0))
+        self.assertEqual(ttf["head"].created, since_1904)
+        self.assertEqual(ttf["head"].modified, since_1904)
+
+    def test_custom_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            custom = font.FontNames(family="Sample Name", family_ko="표본 이름", copyright="Copyright Someone")
+            paths = font.write_font(directory, names=custom)
+            self.assertEqual(paths["ttf"].name, "SampleName-Regular.ttf")
+            self.assertEqual(paths["woff2"].name, "SampleName-Regular.woff2")
+            ttf = open_font(paths["ttf"])
+            names = windows_names(ttf)
+            self.assertEqual((names[0], names[1], names[4], names[6]), ("Copyright Someone", "Sample Name", "Sample Name Regular", "SampleName-Regular"))
+            korean = {n.nameID: n.toUnicode() for n in ttf["name"].names if n.langID == 0x412}
+            self.assertEqual(korean, {1: "표본 이름", 4: "표본 이름 Regular"})
+
+    def test_names_that_cannot_be_written_are_refused(self):
+        for label, values in {
+            "한글 패밀리 이름": {"family": "한글"},
+            "빈 이름": {"family": ""},
+            "너무 긴 이름": {"family": "X" * 32},
+            "PostScript 이름에 쓸 수 없는 글자": {"family": "Name (beta)"},
+            "경로 구분자": {"family": "A/B"},
+            "ASCII가 아닌 스타일": {"style": "보통"},
+        }.items():
+            with self.subTest(label):
+                with self.assertRaises(ValueError):
+                    font.FontNames(**values)
+
+
+@unittest.skipUnless(font, "fontTools 또는 brotli가 없습니다")
+class OutputTest(unittest.TestCase):
+    def test_same_input_gives_the_same_bytes(self):
+        paths, _ = built()
+        with tempfile.TemporaryDirectory() as directory:
+            again = font.write_font(directory)
+            for kind in ("ttf", "woff2"):
+                self.assertEqual(paths[kind].read_bytes(), again[kind].read_bytes(), kind)
+
+    def test_woff2_is_woff2_and_holds_the_same_font(self):
+        paths, ttf = built()
+        self.assertEqual(paths["woff2"].read_bytes()[:4], b"wOF2")
+        self.assertEqual(paths["ttf"].read_bytes()[:4], bytes([0, 1, 0, 0]))
+        # 파일에 적힌 바이트끼리 비교합니다. (이미 풀어 본 테이블은 다시 싸면서 바이트가 달라질 수 있습니다.)
+        plain, web = TTFont(paths["ttf"]), TTFont(paths["woff2"])
+        self.assertEqual(web.flavor, "woff2")
+        self.assertEqual(sorted(plain.keys()), sorted(web.keys()))
+        for tag in ("GSUB", "cmap", "hmtx", "hhea", "name", "OS/2", "post", "maxp", "gasp"):
+            self.assertEqual(plain.getTableData(tag), web.getTableData(tag), tag)
+        # glyf · loca는 WOFF2 안에서 다른 모양으로 저장되므로 풀어서 비교합니다.
+        web = open_font(paths["woff2"])
+        for name in font.glyph_order()[:70]:
+            self.assertEqual(ttf["glyf"][name], web["glyf"][name], name)
+        self.assertEqual(ttf["head"].created, web["head"].created)
+        self.assertEqual(ttf["head"].fontRevision, web["head"].fontRevision)
+        self.assertLess(paths["woff2"].stat().st_size, 64 * 1024)
+
+    def test_style_reaches_the_written_font(self):
+        wide = font.SegmentStyle(stroke=12, advance=700)
+        with tempfile.TemporaryDirectory() as directory:
+            ttf = open_font(font.write_font(directory, style=wide)["ttf"])
+        self.assertEqual({width for width, _ in ttf["hmtx"].metrics.values()}, {700})
+        key, mask = next(iter(cells.GLYPH_MASKS.items()))
+        lit = [segment for bit, segment in enumerate(font.SEGMENT_LINES) if mask >> bit & 1]
+        self.assertEqual(contours_of(ttf, font.cell_glyph_name(key)), [wide.outline(segment) for segment in lit])
+        self.assertNotEqual(contours_of(ttf, font.cell_glyph_name(key)), contours_of(built()[1], font.cell_glyph_name(key)))
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = main(["font", "--out", directory])
+            self.assertEqual(code, 0)
+            self.assertEqual(sorted(p.suffix for p in Path(directory).iterdir()), [".ttf", ".woff2"])
+            self.assertIn(".woff2", out.getvalue())
+
+
+@unittest.skipUnless(font and hb, "폰트 도구 또는 uharfbuzz가 없습니다")
+class ShapingTest(unittest.TestCase):
+    """HarfBuzz로 셰이핑한 결과가 변환 코어가 내는 칸 열과 같은지."""
+
+    @classmethod
+    def setUpClass(cls):
+        paths, _ = built()
+        cls.hb_font = hb.Font(hb.Face(paths["ttf"].read_bytes()))
+        cls.order = font.glyph_order()
+
+    def shape(self, text: str, features: dict | None = None):
+        buffer = hb.Buffer()
+        buffer.add_str(text)
+        buffer.guess_segment_properties()
+        hb.shape(self.hb_font, buffer, features or {})
+        return buffer
+
+    def names(self, text: str, features: dict | None = None) -> list[str]:
+        return [self.order[info.codepoint] for info in self.shape(text, features).glyph_infos]
+
+    def assert_cells(self, text: str) -> None:
+        shaped = self.names(text)
+        if shaped != font.glyph_names_for(text):
+            self.fail(f"칸 열이 다릅니다: {text[:20]!r} …")
+
+    def test_every_syllable(self):
+        self.assert_cells(" ".join(SYLLABLES))
+
+    def test_every_syllable_decomposed(self):
+        self.assert_cells(unicodedata.normalize("NFD", " ".join(SYLLABLES)))
+
+    def test_every_jamo_alone(self):
+        for char in CONJOINING + COMPAT:
+            with self.subTest(char=f"U+{ord(char):04X}"):
+                self.assertEqual(self.names(char), font.glyph_names_for(char))
+
+    def test_random_sentences(self):
+        rng = random.Random(1300)
+        pool = SYLLABLES + COMPAT * 20 + [" "] * 2000 + [NBSP] * 200
+        for _ in range(2000):
+            self.assert_cells("".join(rng.choice(pool) for _ in range(rng.randint(1, 14))))
+
+    def test_syllables_mixed_with_loose_conjoining_jamo(self):
+        # HarfBuzz는 초 · 중 · 종 자모를 음절로 합쳤다가 다시 풉니다. 어떤 섞임에서도 칸 열이 같아야 합니다.
+        rng = random.Random(1301)
+        pool = CONJOINING * 6 + SYLLABLES[::97] + [" "] * 20
+        for _ in range(3000):
+            self.assert_cells("".join(rng.choice(pool) for _ in range(rng.randint(1, 8))))
+
+    def test_shaped_cells_equal_the_encoded_cells(self):
+        mask_of_name = {font.cell_glyph_name(key): mask for key, mask in cells.GLYPH_MASKS.items()}
+        mask_of_name["space"] = cells.BLANK
+        for text in ("값이 싸다", "닭고기 읽었다", "ㅋㅋ 왜", unicodedata.normalize("NFD", "깎아 앉아")):
+            self.assertEqual([mask_of_name[name] for name in self.names(text)], cells.encode(text))
+
+    def test_a_syllable_stays_one_cluster(self):
+        infos = self.shape("값이").glyph_infos
+        self.assertEqual([info.cluster for info in infos], [0, 0, 0, 0, 1, 1])
+
+    def test_every_cell_takes_the_same_advance(self):
+        buffer = self.shape("값이 싸다 ㅋㅋ" + NBSP)
+        self.assertEqual({position.x_advance for position in buffer.glyph_positions}, {font.SegmentStyle().advance})
+
+    def test_without_ccmp_the_placeholder_shows(self):
+        # 치환이 꺼진 환경에서는 음절마다 "풀리지 않음" 표시가 보입니다.
+        self.assertEqual(self.names("값이", {"ccmp": False}), ["syllableAC12", "syllableC774"])
+
+    def test_other_features_do_not_matter(self):
+        off = {"liga": False, "calt": False, "kern": False, "clig": False}
+        self.assertEqual(self.names("값이 싸다", off), font.glyph_names_for("값이 싸다"))
+
+    def test_characters_outside_the_font_are_notdef(self):
+        self.assertEqual(self.names("A1"), [".notdef", ".notdef"])
+
+
+if __name__ == "__main__":
+    unittest.main()

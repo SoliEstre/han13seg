@@ -12,6 +12,10 @@ license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 dependencies = []
 
+[project.optional-dependencies]
+font = ["fonttools>=4.68.0", "brotli>=1.2.1"]
+dev = ["fonttools>=4.68.0", "brotli>=1.2.1", "uharfbuzz>=0.57.0", "build"]
+
 [tool.setuptools.dynamic]
 version = { attr = "han13seg.__version__" }
 
