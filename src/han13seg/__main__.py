@@ -1,0 +1,124 @@
+"""명령줄 도구.
+
+    python -m han13seg validate spec/glyphs/hangul-13seg-glyphs.json
+    python -m han13seg encode "값이 싸다"     # 첫 줄에 자모 키, 둘째 줄에 셀(16진)을 출력합니다
+    python -m han13seg decode <셀 ...>       # encode가 출력한 둘째 줄의 16진 값을 넣습니다
+
+끝낼 때의 코드: 0 = 성공 · 1 = 검증 실패 또는 변환할 수 없는 입력 · 2 = 파일을 열 수 없음 또는 잘못된 사용법.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+
+from . import cells, glyphfile
+from .jamo import Role, tokenize
+
+
+def _validate(args: argparse.Namespace) -> int:
+    try:
+        report = glyphfile.validate_file(args.path)
+    except OSError as error:
+        print(f"파일을 읽을 수 없습니다: {error}", file=sys.stderr)
+        return 2
+
+    for finding in report.errors:
+        print(f"오류  {finding}")
+    for finding in report.proposals:
+        print(f"제안  {finding}")
+
+    passed = report.passed(strict=args.strict)
+    summary = f"글리프 {report.glyph_count}개, 오류 {len(report.errors)}건, 제안 규칙 어긋남 {len(report.proposals)}건"
+    print(f"{'통과' if passed else '실패'}: {summary}")
+    return 0 if passed else 1
+
+
+def _keys_line(text: str, errors: str) -> str:
+    """셀 하나에 글자 하나씩 대응하는 줄을 만듭니다. `encode`와 같은 규칙을 따릅니다."""
+    line: list[str] = []
+    for token in tokenize(text):
+        if token.role is not Role.OTHER or token.char == " ":
+            line.append(token.char)
+        elif errors == "replace":
+            line.append(" ")
+    return "".join(line)
+
+
+def _encode(args: argparse.Namespace) -> int:
+    try:
+        encoded = cells.encode(args.text, errors=args.errors)
+    except cells.EncodeError as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(_keys_line(args.text, args.errors))
+    print(" ".join(f"{cell:04X}" for cell in encoded))
+    return 0
+
+
+def _decode(args: argparse.Namespace) -> int:
+    values = []
+    for word in args.cells:
+        try:
+            values.append(int(word, 16))
+        except ValueError:
+            print(f"16진 셀 값이 아닙니다: {word!r} (encode가 출력한 둘째 줄의 값을 넣습니다)", file=sys.stderr)
+            return 1
+    try:
+        print(cells.decode(values, errors=args.errors))
+    except cells.DecodeError as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+def _prepare_stream(stream: object) -> None:
+    """한글을 내보낼 수 있게 출력 스트림을 손봅니다.
+
+    스트림의 인코딩이 한글을 담을 수 있으면 그대로 둡니다(사용자가 정한 인코딩과
+    `PYTHONIOENCODING`을 존중합니다). 담을 수 없고 사용자가 따로 정하지 않았을 때만
+    UTF-8로 바꿉니다. 어느 경우든 내보낼 수 없는 글자는 오류 대신 `\\uXXXX`로 적습니다.
+    """
+    reconfigure = getattr(stream, "reconfigure", None)
+    if reconfigure is None:
+        return
+    encoding = getattr(stream, "encoding", None) or "utf-8"
+    try:
+        "가ㄱㅏ".encode(encoding)
+        can_encode_hangul = True
+    except (UnicodeEncodeError, LookupError):
+        can_encode_hangul = False
+    if can_encode_hangul or os.environ.get("PYTHONIOENCODING"):
+        reconfigure(errors="backslashreplace")
+    else:
+        reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="han13seg", description="한글 13세그먼트 표기 도구")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    validate = commands.add_parser("validate", help="글리프 JSON을 검증합니다")
+    validate.add_argument("path", help="글리프 JSON 파일")
+    validate.add_argument("--strict", action="store_true", help="제안 규칙의 어긋남도 실패로 칩니다")
+    validate.set_defaults(run=_validate)
+
+    encode = commands.add_parser("encode", help="텍스트를 자모 키와 셀(16진)로 바꿉니다")
+    encode.add_argument("text")
+    encode.add_argument("--errors", choices=("strict", "replace", "ignore"), default="strict")
+    encode.set_defaults(run=_encode)
+
+    decode = commands.add_parser("decode", help="셀(16진) 목록을 텍스트로 되돌립니다")
+    decode.add_argument("cells", nargs="+", help="16진 셀 값 (encode가 출력한 둘째 줄)")
+    decode.add_argument("--errors", choices=("strict", "replace", "ignore"), default="strict")
+    decode.set_defaults(run=_decode)
+
+    args = parser.parse_args(argv)
+    return args.run(args)
+
+
+if __name__ == "__main__":
+    for _stream in (sys.stdout, sys.stderr):
+        _prepare_stream(_stream)
+    sys.exit(main())

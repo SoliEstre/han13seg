@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "han13seg"
+dynamic = ["version"]
+description = "한글 13세그먼트 표기 체계 — 글리프 검증기와 변환 코어"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = []
+
+[tool.setuptools.dynamic]
+version = { attr = "han13seg.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+han13seg = ["py.typed"]
