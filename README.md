@@ -32,6 +32,8 @@
 | `spec/glyphs/hangul-13seg-glyphs.json` | 글리프 정의. 모든 파생물의 단일 공급원 | 확정 |
 | `src/han13seg/` | 글리프 검증기와 변환 코어 (Python) | 개발 중 |
 | `src/han13seg/font.py` | 폰트 빌더 (TrueType · WOFF2) | 개발 빌드 |
+| `src/han13seg/segments.py` | 세그먼트의 위치와 생김새 (폰트와 조정 도구가 함께 씁니다) | |
+| `tools/segment-style/index.html` | 세그먼트 생김새 조정 도구. 브라우저에서 바로 엽니다 | |
 | `tools/gen_glyph_table.py` | 글리프 정의에서 코드가 쓰는 표를 만드는 스크립트 | |
 | `tools/glyph-editor/index.html` | 글리프 에디터. 브라우저에서 바로 엽니다 | v0.1 |
 | `tests/` | 테스트 | |
@@ -136,11 +138,24 @@ python -m han13seg font --out build/font
 - 완성형 음절에서 나온 칸들은 한 덩어리로 다뤄집니다. `letter-spacing`을 주면 간격이 칸마다가 아니라 음절마다 들어갑니다. 이미 분해된 텍스트에서는 브라우저마다 다릅니다(Chrome · Firefox는 음절마다, Safari는 칸마다).
 - `font-feature-settings`로 `ccmp`를 끄면 음절이 풀리지 않고, 음절마다 작은 마름모가 보입니다.
 - 같은 글리프 정의와 같은 설정으로 만들면 같은 파일이 나옵니다. 버전 문자열에 글리프 정의의 해시 앞자리가 들어갑니다.
-- 세그먼트의 생김새(두께 · 끝 모양 · 칸 폭)는 `han13seg.font.SegmentStyle`, 폰트의 이름은 `han13seg.font.FontNames`로 바꿉니다. 둘 다 잠정값입니다.
+- 세그먼트의 생김새(두께 · 끝 모양 · 칸 폭)는 `han13seg.segments.SegmentStyle`, 폰트의 이름은 `han13seg.font.FontNames`로 바꿉니다. 둘 다 잠정값입니다.
 - 전각 공백(U+3000) 같은 다른 공백 문자와 한글 채움 문자(U+115F · U+1160 · U+3164)는 아직 폰트에 없습니다. 텍스트 엔진에 따라 칸과 다른 폭으로 그려지거나 다른 폰트로 넘어갑니다.
 - 설치와 문서 내장에 제한을 두지 않습니다.
 
 확인한 환경은 Windows의 Chrome · Edge · Firefox와 텍스트 엔진(DirectWrite · GDI · WPF), 그리고 macOS의 Safari입니다. iOS · iPadOS는 아직 확인하지 못했습니다.
+
+### 세그먼트의 생김새 조정
+
+`tools/segment-style/index.html`을 브라우저로 엽니다. 설치할 것이 없습니다. 두께(`stroke`)와 칸 폭(`advance`)을 움직이면 문장, 크기별 미리보기, 글리프 40개가 바로 다시 그려집니다. 미리보기는 폰트 빌더와 같은 식으로 그리므로, 보이는 대로 폰트가 나옵니다.
+
+- "값 복사"는 `SegmentStyle(stroke=…, advance=…)`를 복사합니다.
+- "만드는 명령 복사"는 그 값으로 폰트를 만드는 명령을 복사합니다.
+
+```sh
+python -m han13seg font --stroke 9 --advance 640 --out build/font
+```
+
+폰트 빌더가 받지 않는 값(칸보다 좁은 폭 등)은 페이지가 바로 알려 줍니다. 이 페이지는 생성물입니다. 틀(`tools/segment-style/template.html`)이나 `SegmentStyle`의 기본값, 글리프 JSON을 바꾸면 `python tools/gen_segment_style_page.py`로 다시 만듭니다.
 
 ## 글리프 검증
 
@@ -167,9 +182,10 @@ python -m unittest                       # 테스트 (설치하지 않아도 돕
 pip install -e ".[dev]"                  # 폰트 테스트까지 돌리려면: fontTools · brotli · uharfbuzz
 python tools/gen_glyph_table.py          # 글리프 JSON이 바뀌면 코드용 표를 다시 만듭니다
 python tools/gen_glyph_table.py --check  # 표가 글리프 JSON과 같은지 확인합니다
+python tools/gen_segment_style_page.py   # 조정 도구 페이지를 다시 만듭니다 (--check로 확인만)
 ```
 
-글리프 JSON을 바꾸고 표를 다시 만들지 않으면 테스트가 실패합니다.
+글리프 JSON을 바꾸고 표와 조정 도구 페이지를 다시 만들지 않으면 테스트가 실패합니다. Node.js가 있으면, 조정 도구의 JavaScript가 폰트 빌더와 같은 도형을 내는지도 테스트가 직접 돌려 봅니다.
 
 재조합 규칙은 글리프 에디터에서 먼저 검증됐습니다. `tests/data/editor_parity.json`은 에디터의 변환 코드가 낸 결과를 적어 둔 표이고, 테스트가 Python 코어의 결과를 이 표와 맞춰 봅니다.
 
