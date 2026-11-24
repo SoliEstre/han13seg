@@ -133,14 +133,14 @@ python -m han13seg font --out build/font
 | 그 밖의 글자 (숫자 · 영문 · 문장부호) | 폰트에 없습니다. 다른 폰트로 넘어갑니다 |
 
 - 모든 칸의 폭이 같습니다(0.6em).
-- 한 음절에서 나온 칸들은 한 덩어리로 다뤄집니다. `letter-spacing`을 주면 간격이 칸마다가 아니라 음절마다 들어갑니다.
+- 완성형 음절에서 나온 칸들은 한 덩어리로 다뤄집니다. `letter-spacing`을 주면 간격이 칸마다가 아니라 음절마다 들어갑니다. 이미 분해된 텍스트에서는 브라우저마다 다릅니다(Chrome · Firefox는 음절마다, Safari는 칸마다).
 - `font-feature-settings`로 `ccmp`를 끄면 음절이 풀리지 않고, 음절마다 작은 마름모가 보입니다.
 - 같은 글리프 정의와 같은 설정으로 만들면 같은 파일이 나옵니다. 버전 문자열에 글리프 정의의 해시 앞자리가 들어갑니다.
 - 세그먼트의 생김새(두께 · 끝 모양 · 칸 폭)는 `han13seg.font.SegmentStyle`, 폰트의 이름은 `han13seg.font.FontNames`로 바꿉니다. 둘 다 잠정값입니다.
 - 전각 공백(U+3000) 같은 다른 공백 문자와 한글 채움 문자(U+115F · U+1160 · U+3164)는 아직 폰트에 없습니다. 텍스트 엔진에 따라 칸과 다른 폭으로 그려지거나 다른 폰트로 넘어갑니다.
 - 설치와 문서 내장에 제한을 두지 않습니다.
 
-확인한 환경은 Windows의 Chrome · Edge · Firefox, 그리고 Windows의 텍스트 엔진(DirectWrite · GDI · WPF)입니다. Safari(macOS · iOS)는 아직 확인하지 못했습니다.
+확인한 환경은 Windows의 Chrome · Edge · Firefox와 텍스트 엔진(DirectWrite · GDI · WPF), 그리고 macOS의 Safari입니다. iOS · iPadOS는 아직 확인하지 못했습니다.
 
 ## 글리프 검증
 
