@@ -155,7 +155,7 @@ python -m han13seg font --out build/font
 python -m han13seg font --stroke 9 --advance 640 --out build/font
 ```
 
-폰트 빌더가 받지 않는 값(칸보다 좁은 폭 등)은 페이지가 바로 알려 줍니다. 이 페이지는 생성물입니다. 틀(`tools/segment-style/template.html`)이나 `SegmentStyle`의 기본값, 글리프 JSON을 바꾸면 `python tools/gen_segment_style_page.py`로 다시 만듭니다.
+폰트 빌더가 받지 않는 값(칸보다 좁은 폭 등)은 페이지가 바로 알려 줍니다. 이 페이지는 생성물입니다. 틀(`tools/segment-style/template.html`)이나 `SegmentStyle`의 기본값을 바꾸면 `python tools/gen_segment_style_page.py`로 다시 만듭니다. 글리프 JSON을 바꿨다면 `python tools/gen_glyph_table.py`를 먼저 돌립니다.
 
 ## 글리프 검증
 
@@ -180,7 +180,7 @@ python -m han13seg validate spec/glyphs/hangul-13seg-glyphs.json
 ```sh
 python -m unittest                       # 테스트 (설치하지 않아도 돕니다. 폰트 테스트는 건너뜁니다)
 pip install -e ".[dev]"                  # 폰트 테스트까지 돌리려면: fontTools · brotli · uharfbuzz
-python tools/gen_glyph_table.py          # 글리프 JSON이 바뀌면 코드용 표를 다시 만듭니다
+python tools/gen_glyph_table.py          # 글리프 JSON이 바뀌면 코드용 표를 다시 만듭니다 (이것을 먼저)
 python tools/gen_glyph_table.py --check  # 표가 글리프 JSON과 같은지 확인합니다
 python tools/gen_segment_style_page.py   # 조정 도구 페이지를 다시 만듭니다 (--check로 확인만)
 ```
