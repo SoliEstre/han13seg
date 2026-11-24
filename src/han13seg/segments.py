@@ -19,6 +19,9 @@ __all__ = [
     "BOX_RIGHT",
     "BOX_TOP",
     "BOX_BOTTOM",
+    "MAX_STROKE",
+    "MAX_ADVANCE",
+    "MAX_SCALE",
     "Point",
     "SegmentStyle",
     "signed_area",
@@ -43,6 +46,11 @@ SEGMENT_LINES: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
     "M": ((76, 146), (61, 102)),
 }
 BOX_LEFT, BOX_RIGHT, BOX_TOP, BOX_BOTTOM = 4, 96, 4, 168
+
+# 값의 상한. 이보다 크면 폰트 파일에 적을 수 없거나(좌표가 16bit를 넘습니다) 뜻이 없습니다.
+MAX_STROKE = BOX_BOTTOM - BOX_TOP  # 칸의 높이
+MAX_ADVANCE = 32767
+MAX_SCALE = 100
 
 Point = tuple[int, int]
 
@@ -77,13 +85,15 @@ class SegmentStyle:
     descent: int = 120
 
     def __post_init__(self) -> None:
-        if not (math.isfinite(self.stroke) and self.stroke > 0):
-            raise ValueError(f"stroke는 0보다 큰 수여야 합니다: {self.stroke}")
-        if not (math.isfinite(self.scale) and self.scale > 0):
-            raise ValueError(f"scale은 0보다 큰 수여야 합니다: {self.scale}")
+        if not (math.isfinite(self.stroke) and 0 < self.stroke <= MAX_STROKE):
+            raise ValueError(f"stroke는 0보다 크고 {MAX_STROKE} 이하인 수여야 합니다: {self.stroke:g}")
+        if not (math.isfinite(self.scale) and 0 < self.scale <= MAX_SCALE):
+            raise ValueError(f"scale은 0보다 크고 {MAX_SCALE} 이하인 수여야 합니다: {self.scale:g}")
         for label, value in (("advance", self.advance), ("ascent", self.ascent), ("descent", self.descent)):
             if not isinstance(value, int) or isinstance(value, bool):
                 raise ValueError(f"{label}는 정수여야 합니다 (폰트 단위): {value!r}")
+            if abs(value) > MAX_ADVANCE:
+                raise ValueError(f"{label}가 너무 큽니다 (최대 {MAX_ADVANCE}): {value.bit_length()}bit 크기의 수")
         if self.ascent <= 0 or self.descent < 0:
             raise ValueError(f"ascent는 양수, descent는 0 이상이어야 합니다: {self.ascent}, {self.descent}")
         box = (BOX_RIGHT - BOX_LEFT) * self.scale
@@ -97,6 +107,8 @@ class SegmentStyle:
             raise ValueError(
                 f"세그먼트가 세로 치수 밖으로 나갑니다 (y {min(ys)}–{max(ys)}, 허용 {-self.descent}–{self.ascent})"
             )
+        if any(signed_area(self.outline(segment)) == 0 for segment in SEGMENT_LINES):
+            raise ValueError(f"stroke({self.stroke:g})가 너무 가늘어 세그먼트의 도형이 사라집니다")
 
     def to_font(self, x: float, y: float) -> Point:
         """에디터 좌표를 폰트 좌표로 옮깁니다. 칸을 폭의 가운데에 놓고, 위아래를 뒤집습니다."""

@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import importlib.util
 import json
@@ -68,8 +69,11 @@ def render(source: Path = SOURCE) -> str:
 
 
 def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="글리프 JSON에서 코드가 쓰는 마스크 표를 만듭니다")
+    parser.add_argument("--check", action="store_true", help="쓰지 않고, 생성물이 정본과 같은지만 봅니다")
+    args = parser.parse_args(argv)
     content = render()
-    if "--check" in argv:
+    if args.check:
         current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
         if current != content:
             print("생성물이 정본과 다릅니다. python tools/gen_glyph_table.py 로 다시 만드세요.")

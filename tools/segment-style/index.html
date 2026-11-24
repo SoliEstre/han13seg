@@ -51,7 +51,7 @@ p { margin: 0; }
 .field { display: grid; gap: 6px; }
 .field .row { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px; align-items: center; }
 label, .label { font-weight: 600; font-size: 13px; }
-.hint { color: var(--muted); font-size: 12px; }
+.hint { color: var(--muted); font-size: 12px; font-weight: 400; }
 input[type="range"] { width: 100%; accent-color: var(--accent); }
 input[type="number"], input[type="text"] { width: 100%; font: 14px/1.2 var(--mono); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; }
 input[type="text"] { font-family: var(--body); }
@@ -71,14 +71,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 section { display: grid; gap: 10px; min-width: 0; }
 .stage { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; padding: 16px; background: var(--panel); color: var(--ink); }
 .stage.display { background: var(--display); color: var(--lit); border-color: var(--display); color-scheme: dark; }
-.words { display: flex; flex-wrap: wrap; align-items: flex-start; }
 .stage svg { display: block; }
+.words { display: flex; flex-wrap: wrap; align-items: flex-start; }
 .sizes { display: grid; gap: 12px; }
 .sizes .line { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; align-items: center; }
 .sizes .px { font: 12px/1 var(--mono); opacity: 0.7; }
 .glyphs { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 12px 8px; }
 .glyphs figure { margin: 0; display: grid; justify-items: center; gap: 4px; }
 .glyphs figcaption { font-size: 13px; opacity: 0.75; }
+.empty { font-size: 13px; opacity: 0.75; }
 footer { grid-column: 1 / -1; color: var(--muted); font-size: 12px; display: grid; gap: 4px; }
 @media (max-width: 820px) {
   .page { grid-template-columns: minmax(0, 1fr); }
@@ -118,7 +119,7 @@ footer { grid-column: 1 / -1; color: var(--muted); font-size: 12px; display: gri
 
     <div class="field">
       <label for="text">미리보기 문장</label>
-      <input type="text" id="text" autocomplete="off">
+      <input type="text" id="text" autocomplete="off" maxlength="400">
       <p id="skipped" class="hint"></p>
     </div>
     <div class="field">
@@ -147,17 +148,20 @@ footer { grid-column: 1 / -1; color: var(--muted); font-size: 12px; display: gri
   </div>
 
   <footer>
-    <p>미리보기는 폰트 빌더와 같은 식으로 그립니다. 실제 폰트에 반영하려면 복사한 값으로 폰트를 다시 만들어야 합니다.</p>
+    <p>미리보기는 폰트 빌더와 같은 식으로 그립니다. 실제 폰트에 반영하려면 복사한 값으로 폰트를 다시 만들어야 합니다. 문장 미리보기에서는 이어진 공백을 한 칸으로 줄이고, 폰트에 없는 글자는 건너뜁니다.</p>
     <p id="selfCheck"></p>
     <p id="source"></p>
   </footer>
 </main>
 
 <script>
-const DATA = {"glyphs":{"ㄱ":7,"ㄴ":56,"ㄷ":57,"ㄹ":1545,"ㅁ":63,"ㅂ":62,"ㅅ":55,"ㅇ":124,"ㅈ":15,"ㅊ":79,"ㅋ":71,"ㅌ":121,"ㅍ":126,"ㅎ":125,"ㄲ":2311,"ㄸ":2361,"ㅃ":2366,"ㅆ":2359,"ㅉ":2319,"ㅏ":49,"ㅑ":113,"ㅓ":14,"ㅕ":78,"ㅗ":4272,"ㅛ":4278,"ㅜ":1584,"ㅠ":1590,"ㅡ":8,"ㅣ":2304,"ㅐ":2353,"ㅒ":2417,"ㅔ":2318,"ㅖ":2382,"ㅘ":4273,"ㅙ":6577,"ㅚ":6576,"ㅝ":4238,"ㅞ":6542,"ㅟ":3888,"ㅢ":2312},"lines":{"A":[[22,12],[78,12]],"B":[[88,22],[88,76]],"C":[[88,96],[88,150]],"D":[[22,160],[78,160]],"E":[[12,96],[12,150]],"F":[[12,22],[12,76]],"G":[[22,86],[78,86]],"H":[[24,26],[39,70]],"I":[[50,22],[50,75]],"J":[[76,26],[61,70]],"K":[[24,146],[39,102]],"L":[[50,97],[50,150]],"M":[[76,146],[61,102]]},"box":{"left":4,"right":96,"top":4,"bottom":168},"defaults":{"stroke":8.0,"advance":600,"scale":5.0,"ascent":880,"descent":120},"check":{"A":[[160,800],[440,800],[460,780],[440,760],[160,760],[140,780]],"B":[[510,730],[510,460],[490,440],[470,460],[470,730],[490,750]],"C":[[510,360],[510,90],[490,70],[470,90],[470,360],[490,380]],"D":[[160,60],[440,60],[460,40],[440,20],[160,20],[140,40]],"E":[[130,360],[130,90],[110,70],[90,90],[90,360],[110,380]],"F":[[130,730],[130,460],[110,440],[90,460],[90,730],[110,750]],"G":[[160,430],[440,430],[460,410],[440,390],[160,390],[140,410]],"H":[[189,716],[264,496],[251,471],[226,484],[151,704],[164,729]],"I":[[320,730],[320,465],[300,445],[280,465],[280,730],[300,750]],"J":[[449,704],[374,484],[349,471],[336,496],[411,716],[436,729]],"K":[[151,116],[226,336],[251,349],[264,324],[189,104],[164,91]],"L":[[320,355],[320,90],[300,70],[280,90],[280,355],[300,375]],"M":[[411,104],[336,324],[349,349],[374,336],[449,116],[436,91]]},"jamo":{"choseong":"ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ","jungseong":"ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ","jongseong":"ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ","compound":{"ㄳ":"ㄱㅅ","ㄵ":"ㄴㅈ","ㄶ":"ㄴㅎ","ㄺ":"ㄹㄱ","ㄻ":"ㄹㅁ","ㄼ":"ㄹㅂ","ㄽ":"ㄹㅅ","ㄾ":"ㄹㅌ","ㄿ":"ㄹㅍ","ㅀ":"ㄹㅎ","ㅄ":"ㅂㅅ"}},"source":{"sha256":"be0a78d4","exportedAt":"2026-11-23T02:12:53.056Z"}};
+const DATA = {"glyphs":{"ㄱ":7,"ㄴ":56,"ㄷ":57,"ㄹ":1545,"ㅁ":63,"ㅂ":62,"ㅅ":55,"ㅇ":124,"ㅈ":15,"ㅊ":79,"ㅋ":71,"ㅌ":121,"ㅍ":126,"ㅎ":125,"ㄲ":2311,"ㄸ":2361,"ㅃ":2366,"ㅆ":2359,"ㅉ":2319,"ㅏ":49,"ㅑ":113,"ㅓ":14,"ㅕ":78,"ㅗ":4272,"ㅛ":4278,"ㅜ":1584,"ㅠ":1590,"ㅡ":8,"ㅣ":2304,"ㅐ":2353,"ㅒ":2417,"ㅔ":2318,"ㅖ":2382,"ㅘ":4273,"ㅙ":6577,"ㅚ":6576,"ㅝ":4238,"ㅞ":6542,"ㅟ":3888,"ㅢ":2312},"lines":{"A":[[22,12],[78,12]],"B":[[88,22],[88,76]],"C":[[88,96],[88,150]],"D":[[22,160],[78,160]],"E":[[12,96],[12,150]],"F":[[12,22],[12,76]],"G":[[22,86],[78,86]],"H":[[24,26],[39,70]],"I":[[50,22],[50,75]],"J":[[76,26],[61,70]],"K":[[24,146],[39,102]],"L":[[50,97],[50,150]],"M":[[76,146],[61,102]]},"box":{"left":4,"right":96,"top":4,"bottom":168},"defaults":{"stroke":8.0,"advance":600,"scale":5.0,"ascent":880,"descent":120},"limits":{"maxStroke":164,"maxAdvance":32767,"maxScale":100},"check":[{"style":{"stroke":8.0,"advance":600},"outlines":{"A":[[160,800],[440,800],[460,780],[440,760],[160,760],[140,780]],"B":[[510,730],[510,460],[490,440],[470,460],[470,730],[490,750]],"C":[[510,360],[510,90],[490,70],[470,90],[470,360],[490,380]],"D":[[160,60],[440,60],[460,40],[440,20],[160,20],[140,40]],"E":[[130,360],[130,90],[110,70],[90,90],[90,360],[110,380]],"F":[[130,730],[130,460],[110,440],[90,460],[90,730],[110,750]],"G":[[160,430],[440,430],[460,410],[440,390],[160,390],[140,410]],"H":[[189,716],[264,496],[251,471],[226,484],[151,704],[164,729]],"I":[[320,730],[320,465],[300,445],[280,465],[280,730],[300,750]],"J":[[449,704],[374,484],[349,471],[336,496],[411,716],[436,729]],"K":[[151,116],[226,336],[251,349],[264,324],[189,104],[164,91]],"L":[[320,355],[320,90],[300,70],[280,90],[280,355],[300,375]],"M":[[411,104],[336,324],[349,349],[374,336],[449,116],[436,91]]}},{"style":{"stroke":9.0,"advance":600},"outlines":{"A":[[160,802],[440,802],[462,780],[440,758],[160,758],[138,780]],"B":[[512,730],[512,460],[490,438],[468,460],[468,730],[490,752]],"C":[[512,360],[512,90],[490,68],[468,90],[468,360],[490,382]],"D":[[160,62],[440,62],[462,40],[440,18],[160,18],[138,40]],"E":[[132,360],[132,90],[110,68],[88,90],[88,360],[110,382]],"F":[[132,730],[132,460],[110,438],[88,460],[88,730],[110,752]],"G":[[160,432],[440,432],[462,410],[440,388],[160,388],[138,410]],"H":[[191,717],[266,497],[252,469],[224,483],[149,703],[163,731]],"I":[[322,730],[322,465],[300,442],[278,465],[278,730],[300,752]],"J":[[451,703],[376,483],[348,469],[334,497],[409,717],[437,731]],"K":[[149,117],[224,337],[252,351],[266,323],[191,103],[163,89]],"L":[[322,355],[322,90],[300,68],[278,90],[278,355],[300,378]],"M":[[409,103],[334,323],[348,351],[376,337],[451,117],[437,89]]}},{"style":{"stroke":9.3,"advance":645},"outlines":{"A":[[182,803],[462,803],[486,780],[462,757],[182,757],[159,780]],"B":[[536,730],[536,460],[512,437],[489,460],[489,730],[512,753]],"C":[[536,360],[536,90],[512,67],[489,90],[489,360],[512,383]],"D":[[182,63],[462,63],[486,40],[462,17],[182,17],[159,40]],"E":[[156,360],[156,90],[132,67],[109,90],[109,360],[132,383]],"F":[[156,730],[156,460],[132,437],[109,460],[109,730],[132,753]],"G":[[182,433],[462,433],[486,410],[462,387],[182,387],[159,410]],"H":[[215,718],[290,498],[275,468],[245,482],[170,702],[185,732]],"I":[[346,730],[346,465],[322,442],[299,465],[299,730],[322,753]],"J":[[475,702],[400,482],[370,468],[355,498],[430,718],[460,732]],"K":[[170,118],[245,338],[275,352],[290,322],[215,102],[185,88]],"L":[[346,355],[346,90],[322,67],[299,90],[299,355],[322,378]],"M":[[430,102],[355,322],[370,352],[400,338],[475,118],[460,88]]}},{"style":{"stroke":8.1,"advance":601},"outlines":{"A":[[160,800],[440,800],[461,780],[440,760],[160,760],[140,780]],"B":[[511,730],[511,460],[490,440],[470,460],[470,730],[490,750]],"C":[[511,360],[511,90],[490,70],[470,90],[470,360],[490,380]],"D":[[160,60],[440,60],[461,40],[440,20],[160,20],[140,40]],"E":[[131,360],[131,90],[110,70],[90,90],[90,360],[110,380]],"F":[[131,730],[131,460],[110,440],[90,460],[90,730],[110,750]],"G":[[160,430],[440,430],[461,410],[440,390],[160,390],[140,410]],"H":[[190,717],[265,497],[252,471],[226,483],[151,703],[164,729]],"I":[[321,730],[321,465],[300,445],[280,465],[280,730],[300,750]],"J":[[450,703],[375,483],[349,471],[336,497],[411,717],[437,729]],"K":[[151,117],[226,337],[252,349],[265,323],[190,103],[164,91]],"L":[[321,355],[321,90],[300,70],[280,90],[280,355],[300,375]],"M":[[411,103],[336,323],[349,349],[375,337],[450,117],[437,91]]}},{"style":{"stroke":12.5,"advance":715},"outlines":{"A":[[218,811],[498,811],[529,780],[498,749],[218,749],[186,780]],"B":[[579,730],[579,460],[548,429],[516,460],[516,730],[548,761]],"C":[[579,360],[579,90],[548,59],[516,90],[516,360],[548,391]],"D":[[218,71],[498,71],[529,40],[498,9],[218,9],[186,40]],"E":[[199,360],[199,90],[168,59],[136,90],[136,360],[168,391]],"F":[[199,730],[199,460],[168,429],[136,460],[136,730],[168,761]],"G":[[218,441],[498,441],[529,410],[498,379],[218,379],[186,410]],"H":[[257,720],[332,500],[313,460],[273,480],[198,700],[217,740]],"I":[[389,730],[389,465],[358,434],[326,465],[326,730],[358,761]],"J":[[517,700],[442,480],[402,460],[383,500],[458,720],[498,740]],"K":[[198,120],[273,340],[313,360],[332,320],[257,100],[217,80]],"L":[[389,355],[389,90],[358,59],[326,90],[326,355],[358,386]],"M":[[458,100],[383,320],[402,360],[442,340],[517,120],[498,80]]}}],"jamo":{"choseong":"ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ","jungseong":"ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ","jongseong":"ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ","compound":{"ㄳ":"ㄱㅅ","ㄵ":"ㄴㅈ","ㄶ":"ㄴㅎ","ㄺ":"ㄹㄱ","ㄻ":"ㄹㅁ","ㄼ":"ㄹㅂ","ㄽ":"ㄹㅅ","ㄾ":"ㄹㅌ","ㄿ":"ㄹㅍ","ㅀ":"ㄹㅎ","ㅄ":"ㅂㅅ"}},"source":{"sha256":"be0a78d4","exportedAt":"2026-11-23T02:12:53.056Z"}};
 
-// --- geometry:start (폰트 빌더의 SegmentStyle과 같은 계산입니다. 한쪽을 고치면 다른 쪽도 고칩니다)
+// --- core:start
+// 여기부터 core:end까지는 화면과 무관한 계산입니다. 테스트가 이 구간을 그대로 떼어 Node.js로 돌려
+// Python 쪽(han13seg.segments · han13seg.jamo)과 결과를 비교합니다. 한쪽을 고치면 다른 쪽도 고칩니다.
 const BOX = DATA.box;
+const LIMITS = DATA.limits;
 const SEGMENTS = Object.keys(DATA.lines);
 
 // Python의 round()와 같은 반올림: 정확히 .5이면 짝수 쪽으로 갑니다.
@@ -200,53 +204,91 @@ function outline(style, segment) {
   return signedArea(corners) < 0 ? corners : corners.reverse();
 }
 
-// 폰트 빌더가 거부하는 값이면 까닭을 돌려줍니다. 괜찮으면 null.
+// 폰트 빌더(SegmentStyle)가 거부하는 값이면 까닭을 돌려줍니다. 괜찮으면 null.
 function problem(style) {
   if (!(Number.isFinite(style.stroke) && style.stroke > 0)) return '두께는 0보다 큰 수여야 합니다.';
-  if (!(Number.isFinite(style.scale) && style.scale > 0)) return '배율은 0보다 큰 수여야 합니다.';
-  if (!Number.isInteger(style.advance)) return '칸 폭은 정수여야 합니다.';
+  if (style.stroke > LIMITS.maxStroke) return '두께가 너무 큽니다 (최대 ' + LIMITS.maxStroke + ').';
+  if (!(Number.isFinite(style.scale) && style.scale > 0 && style.scale <= LIMITS.maxScale)) return '배율이 범위를 벗어납니다.';
+  if (!Number.isSafeInteger(style.advance)) return '칸 폭은 정수여야 합니다.';
+  if (Math.abs(style.advance) > LIMITS.maxAdvance) return '칸 폭이 너무 큽니다 (최대 ' + LIMITS.maxAdvance + ').';
   const box = (BOX.right - BOX.left) * style.scale;
   if (style.advance < box) return '칸 폭이 칸의 그림 폭(' + box + ')보다 작습니다. 이웃한 칸이 겹칩니다.';
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, vanished = false;
   for (const segment of SEGMENTS) {
-    for (const [x, y] of outline(style, segment)) {
+    const points = outline(style, segment);
+    if (signedArea(points) === 0) vanished = true;
+    for (const [x, y] of points) {
       minX = Math.min(minX, x); maxX = Math.max(maxX, x);
       minY = Math.min(minY, y); maxY = Math.max(maxY, y);
     }
   }
   if (minX < 0 || maxX > style.advance) return '세그먼트가 칸의 폭 밖으로 나갑니다.';
   if (minY < -style.descent || maxY > style.ascent) return '세그먼트가 세로 치수 밖으로 나갑니다.';
+  if (vanished) return '두께가 너무 가늘어 세그먼트의 도형이 사라집니다.';
   return null;
 }
-// --- geometry:end
 
-// --- 텍스트를 자모 키로 풉니다 (변환 코어의 decompose와 같은 규칙)
-const JAMO = DATA.jamo;
-function split(consonant) { return JAMO.compound[consonant] || consonant; }
+// 마스크에서 켜진 세그먼트의 이름. bit 0이 A입니다.
+function litSegments(mask) {
+  return SEGMENTS.filter((segment, bit) => (mask >> bit) & 1);
+}
+
+// 텍스트를 자모 키로 풉니다. 폰트가 하는 일과 같습니다: 한글은 변환 코어의 decompose와 같은 규칙으로
+// 풀고, 공백(U+0020 · U+00A0)은 빈 칸 하나, 폰트에 없는 글자는 세어 두고 건너뜁니다.
+const JAMO = {choseong: [...DATA.jamo.choseong], jungseong: [...DATA.jamo.jungseong], jongseong: [...DATA.jamo.jongseong]};
+function splitCompound(consonant) { return DATA.jamo.compound[consonant] || consonant; }
 function decompose(text) {
   const keys = [];
   let skipped = 0;
-  const cho = [...JAMO.choseong], jung = [...JAMO.jungseong], jong = [...JAMO.jongseong];
   for (const char of text) {
     const code = char.codePointAt(0);
     if (code >= 0xAC00 && code <= 0xD7A3) {
       const syllable = code - 0xAC00;
-      keys.push(cho[Math.floor(syllable / 588)], jung[Math.floor((syllable % 588) / 28)]);
+      keys.push(JAMO.choseong[Math.floor(syllable / 588)], JAMO.jungseong[Math.floor((syllable % 588) / 28)]);
       const final = syllable % 28;
-      if (final) keys.push(...split(jong[final - 1]));
-    } else if (code >= 0x1100 && code <= 0x1112) keys.push(cho[code - 0x1100]);
-    else if (code >= 0x1161 && code <= 0x1175) keys.push(jung[code - 0x1161]);
-    else if (code >= 0x11A8 && code <= 0x11C2) keys.push(...split(jong[code - 0x11A8]));
-    else if (code >= 0x3131 && code <= 0x3163) keys.push(...split(char));
-    else if (char === ' ' || code === 0xA0) keys.push(' ');
+      if (final) keys.push(...splitCompound(JAMO.jongseong[final - 1]));
+    } else if (code >= 0x1100 && code <= 0x1112) keys.push(JAMO.choseong[code - 0x1100]);
+    else if (code >= 0x1161 && code <= 0x1175) keys.push(JAMO.jungseong[code - 0x1161]);
+    else if (code >= 0x11A8 && code <= 0x11C2) keys.push(...splitCompound(JAMO.jongseong[code - 0x11A8]));
+    else if (code >= 0x3131 && code <= 0x3163) keys.push(...splitCompound(char));
+    else if (code === 0x20 || code === 0xA0) keys.push(' ');
     else skipped++;
   }
   return {keys, skipped};
 }
 
+// 화면에서 받은 값을 다듬습니다. 미리보기 · 검사 · 복사가 모두 이 다듬은 값을 씁니다.
+function cleanStroke(value) { return Math.round(value * 100) / 100; }
+function cleanAdvance(value) { return Math.round(value); }
+
+function valueSnippet(stroke, advance) { return 'SegmentStyle(stroke=' + String(stroke) + ', advance=' + String(advance) + ')'; }
+function commandSnippet(stroke, advance) { return 'python -m han13seg font --stroke ' + String(stroke) + ' --advance ' + String(advance) + ' --out build/font'; }
+
+// 브라우저에 저장해 둔 상태를 다시 읽을 때: 형이 맞고 범위 안에 있는 값만 받아들입니다.
+function restoreState(saved, fallback) {
+  const state = Object.assign({}, fallback);
+  if (!saved || typeof saved !== 'object') return state;
+  if (Number.isFinite(saved.stroke) && saved.stroke > 0 && saved.stroke <= LIMITS.maxStroke) state.stroke = cleanStroke(saved.stroke);
+  if (Number.isFinite(saved.advance) && saved.advance >= 1 && saved.advance <= LIMITS.maxAdvance) state.advance = cleanAdvance(saved.advance);
+  if (Number.isFinite(saved.size)) state.size = Math.min(220, Math.max(24, Math.round(saved.size)));
+  if (typeof saved.text === 'string') state.text = saved.text.slice(0, 400);
+  if (typeof saved.display === 'boolean') state.display = saved.display;
+  if (typeof saved.ghost === 'boolean') state.ghost = saved.ghost;
+  return state;
+}
+
+// 그릴 수는 있는 값인지 (폰트로는 못 만들어도, 왜 안 되는지 보이게 그립니다).
+function drawable(style) {
+  return Number.isFinite(style.stroke) && style.stroke > 0 && style.stroke <= LIMITS.maxStroke
+    && Number.isSafeInteger(style.advance) && style.advance >= 1 && style.advance <= LIMITS.maxAdvance;
+}
+// --- core:end
+
 // --- 그리기
 const SVG = 'http://www.w3.org/2000/svg';
-function drawCells(keys, style, heightPx, ghost) {
+
+// 칸들을 SVG 하나로 그립니다. 켜진 세그먼트 전체가 path 하나라서 글이 길어도 요소 수가 늘지 않습니다.
+function drawCells(keys, style, outlines, heightPx, ghost) {
   const em = style.ascent + style.descent;
   const svg = document.createElementNS(SVG, 'svg');
   const width = Math.max(1, keys.length) * style.advance;
@@ -254,31 +296,34 @@ function drawCells(keys, style, heightPx, ghost) {
   svg.setAttribute('height', String(heightPx));
   svg.setAttribute('width', String(heightPx * width / em));
   svg.setAttribute('aria-hidden', 'true');
-  const outlines = {};
-  for (const segment of SEGMENTS) outlines[segment] = outline(style, segment);
+  let lit = '', unlit = '';
   keys.forEach((key, index) => {
-    const mask = DATA.glyphs[key];
-    SEGMENTS.forEach((segment, bit) => {
-      const lit = mask !== undefined && (mask >> bit) & 1;
-      if (!lit && !ghost) return;
-      const polygon = document.createElementNS(SVG, 'polygon');
-      polygon.setAttribute('points', outlines[segment].map(([x, y]) => (x + index * style.advance) + ',' + (style.ascent - y)).join(' '));
-      polygon.setAttribute('fill', 'currentColor');
-      if (!lit) polygon.setAttribute('fill-opacity', '0.09');
-      svg.appendChild(polygon);
-    });
+    const on = new Set(litSegments(DATA.glyphs[key] || 0));
+    for (const segment of SEGMENTS) {
+      if (!on.has(segment) && !ghost) continue;
+      const d = 'M' + outlines[segment].map(([x, y]) => (x + index * style.advance) + ' ' + (style.ascent - y)).join('L') + 'Z';
+      if (on.has(segment)) lit += d; else unlit += d;
+    }
   });
+  for (const [d, opacity] of [[unlit, '0.09'], [lit, null]]) {
+    if (!d) continue;
+    const path = document.createElementNS(SVG, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', 'currentColor');
+    if (opacity) path.setAttribute('fill-opacity', opacity);
+    svg.appendChild(path);
+  }
   return svg;
 }
 
 // 문장을 낱말마다 따로 그려서, 폭이 모자라면 낱말 사이에서 줄이 바뀌게 합니다. 낱말 사이는 빈 칸 하나입니다.
-function drawWords(keys, style, heightPx, ghost) {
+function drawWords(keys, style, outlines, heightPx, ghost) {
   const box = document.createElement('div');
   box.className = 'words';
   box.style.columnGap = (heightPx * style.advance / (style.ascent + style.descent)) + 'px';
   box.style.rowGap = Math.round(heightPx * 0.25) + 'px';
   let word = [];
-  const flush = () => { if (word.length) { box.appendChild(drawCells(word, style, heightPx, ghost)); word = []; } };
+  const flush = () => { if (word.length) { box.appendChild(drawCells(word, style, outlines, heightPx, ghost)); word = []; } };
   for (const key of keys) { if (key === ' ') flush(); else word.push(key); }
   flush();
   return box;
@@ -287,82 +332,99 @@ function drawWords(keys, style, heightPx, ghost) {
 const $ = id => document.getElementById(id);
 const DEFAULTS = DATA.defaults;
 const STORE = 'han13seg.segment-style.v1';
-const state = {stroke: DEFAULTS.stroke, advance: DEFAULTS.advance, size: 96, text: '한글 십삼 세그먼트 값이 있다', display: true, ghost: false};
-try { Object.assign(state, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {}
+const INITIAL = {stroke: DEFAULTS.stroke, advance: DEFAULTS.advance, size: 96, text: '한글 십삼 세그먼트 값이 있다', display: true, ghost: false};
+let state = Object.assign({}, INITIAL);
+try { state = restoreState(JSON.parse(localStorage.getItem(STORE) || 'null'), INITIAL); } catch (e) {}
 
 function style() { return Object.assign({}, DEFAULTS, {stroke: state.stroke, advance: state.advance}); }
-function number(value) { return String(+(+value).toFixed(2)); }
-function valueSnippet() { return 'SegmentStyle(stroke=' + number(state.stroke) + ', advance=' + Math.round(state.advance) + ')'; }
-function commandSnippet() { return 'python -m han13seg font --stroke ' + number(state.stroke) + ' --advance ' + Math.round(state.advance) + ' --out build/font'; }
+function note(parent, message) {
+  const p = document.createElement('p');
+  p.className = 'empty';
+  p.textContent = message;
+  parent.appendChild(p);
+}
 
-function render() {
+// skip: 지금 사용자가 글자를 치고 있는 칸. 그 칸의 내용은 건드리지 않습니다.
+function render(skip) {
   const current = style();
-  $('stroke').value = state.stroke; $('strokeNumber').value = state.stroke;
-  $('advance').value = state.advance; $('advanceNumber').value = state.advance;
-  $('size').value = state.size; $('sizeLabel').textContent = state.size + 'px';
-  $('text').value = state.text;
-  $('display').checked = state.display; $('ghost').checked = state.ghost;
-
-  const box = (BOX.right - BOX.left) * current.scale;
-  const cellHeight = (BOX.bottom - BOX.top) * current.scale;
-  $('readout').textContent = '칸 폭 ' + (current.advance / 1000).toFixed(3) + 'em · 칸 사이 틈 ' + number(current.advance - box)
-    + ' · 두께는 칸 높이의 ' + (current.stroke * current.scale / cellHeight * 100).toFixed(1) + '%';
+  const fields = {stroke: state.stroke, strokeNumber: state.stroke, advance: state.advance, advanceNumber: state.advance, size: state.size, text: state.text};
+  for (const [id, value] of Object.entries(fields)) {
+    const element = $(id);
+    if (element !== skip && element.value !== String(value)) element.value = value;
+  }
+  $('sizeLabel').textContent = state.size + 'px';
+  $('display').checked = state.display;
+  $('ghost').checked = state.ghost;
 
   const trouble = problem(current);
+  const canDraw = drawable(current);
+  const box = (BOX.right - BOX.left) * current.scale;
+  const cellHeight = (BOX.bottom - BOX.top) * current.scale;
+  $('readout').textContent = canDraw
+    ? '칸 폭 ' + (current.advance / 1000).toFixed(3) + 'em · 칸 사이 틈 ' + (current.advance - box) + ' · 두께는 칸 높이의 ' + (current.stroke * current.scale / cellHeight * 100).toFixed(1) + '%'
+    : '';
+
   const validity = $('validity');
   validity.className = 'notice ' + (trouble ? 'warn' : 'ok');
   validity.textContent = trouble ? '이 값으로는 폰트를 만들 수 없습니다. ' + trouble : '이 값으로 폰트를 만들 수 있습니다.';
   $('copyValue').disabled = $('copyCommand').disabled = Boolean(trouble);
-  $('snippet').textContent = valueSnippet();
+  $('snippet').textContent = valueSnippet(state.stroke, state.advance);
 
   const {keys, skipped} = decompose(state.text);
   $('skipped').textContent = skipped ? '폰트에 없는 글자 ' + skipped + '개는 건너뛰었습니다.' : '';
-  for (const id of ['sentence', 'sizes', 'glyphs']) $(id).classList.toggle('display', state.display);
 
-  const sentence = $('sentence');
-  sentence.textContent = '';
-  sentence.appendChild(drawWords(keys, current, state.size, state.ghost));
-
-  const sizes = $('sizes');
-  sizes.textContent = '';
-  for (const px of [14, 20, 32, 48]) {
-    const line = document.createElement('div');
-    line.className = 'line';
-    const label = document.createElement('span');
-    label.className = 'px';
-    label.textContent = px + 'px';
-    line.append(label, drawWords(keys, current, px, state.ghost));
-    sizes.appendChild(line);
+  const stages = {sentence: $('sentence'), sizes: $('sizes'), glyphs: $('glyphs')};
+  for (const stage of Object.values(stages)) {
+    stage.classList.toggle('display', state.display);
+    stage.textContent = '';
   }
+  if (!canDraw) {
+    for (const stage of Object.values(stages)) note(stage, '이 값으로는 그릴 수 없습니다.');
+  } else {
+    const outlines = {};
+    for (const segment of SEGMENTS) outlines[segment] = outline(current, segment);
 
-  const glyphs = $('glyphs');
-  glyphs.textContent = '';
-  for (const key of Object.keys(DATA.glyphs)) {
-    const figure = document.createElement('figure');
-    const caption = document.createElement('figcaption');
-    caption.textContent = key;
-    figure.append(drawCells([key], current, 72, state.ghost), caption);
-    glyphs.appendChild(figure);
+    stages.sentence.appendChild(drawWords(keys, current, outlines, state.size, state.ghost));
+    for (const px of [14, 20, 32, 48]) {
+      const line = document.createElement('div');
+      line.className = 'line';
+      const label = document.createElement('span');
+      label.className = 'px';
+      label.textContent = px + 'px';
+      line.append(label, drawWords(keys, current, outlines, px, state.ghost));
+      stages.sizes.appendChild(line);
+    }
+    for (const key of Object.keys(DATA.glyphs)) {
+      const figure = document.createElement('figure');
+      const caption = document.createElement('figcaption');
+      caption.textContent = key;
+      figure.append(drawCells([key], current, outlines, 72, state.ghost), caption);
+      stages.glyphs.appendChild(figure);
+    }
   }
 
   try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {}
 }
 
-function bindNumber(rangeId, numberId, field, parse) {
-  for (const id of [rangeId, numberId]) {
-    $(id).addEventListener('input', event => {
-      const value = parse(event.target.value);
-      if (Number.isFinite(value)) { state[field] = value; render(); }
-    });
-  }
+// 슬라이더는 움직이는 대로, 숫자 칸은 치는 도중의 내용을 건드리지 않고 반영합니다.
+// 숫자 칸을 벗어나면(change) 다듬은 값으로 칸을 다시 채웁니다.
+function bindValue(rangeId, numberId, field, clean) {
+  const apply = (event, skip) => {
+    const value = clean(parseFloat(event.target.value));
+    if (Number.isFinite(value)) state[field] = value;
+    render(skip);
+  };
+  $(rangeId).addEventListener('input', event => apply(event, null));
+  $(numberId).addEventListener('input', event => apply(event, event.target));
+  $(numberId).addEventListener('change', event => apply(event, null));
 }
-bindNumber('stroke', 'strokeNumber', 'stroke', parseFloat);
-bindNumber('advance', 'advanceNumber', 'advance', value => Math.round(parseFloat(value)));
-$('size').addEventListener('input', event => { state.size = +event.target.value; render(); });
-$('text').addEventListener('input', event => { state.text = event.target.value; render(); });
-$('display').addEventListener('change', event => { state.display = event.target.checked; render(); });
-$('ghost').addEventListener('change', event => { state.ghost = event.target.checked; render(); });
-$('reset').addEventListener('click', () => { state.stroke = DEFAULTS.stroke; state.advance = DEFAULTS.advance; render(); say('기본값으로 되돌렸습니다.'); });
+bindValue('stroke', 'strokeNumber', 'stroke', cleanStroke);
+bindValue('advance', 'advanceNumber', 'advance', cleanAdvance);
+$('size').addEventListener('input', event => { state.size = +event.target.value; render(null); });
+$('text').addEventListener('input', event => { state.text = event.target.value; render(event.target); });
+$('display').addEventListener('change', event => { state.display = event.target.checked; render(null); });
+$('ghost').addEventListener('change', event => { state.ghost = event.target.checked; render(null); });
+$('reset').addEventListener('click', () => { state.stroke = DEFAULTS.stroke; state.advance = DEFAULTS.advance; render(null); say('기본값으로 되돌렸습니다.'); });
 
 function say(message) { $('status').textContent = message; }
 async function copy(text) {
@@ -384,24 +446,32 @@ async function copy(text) {
   }
 }
 $('copyValue').addEventListener('click', async () => {
-  const text = valueSnippet();
+  const text = valueSnippet(state.stroke, state.advance);
   say(await copy(text) ? '복사했습니다: ' + text : '복사하지 못했습니다. 위 상자의 글자를 직접 골라 복사해 주세요.');
 });
 $('copyCommand').addEventListener('click', async () => {
-  const text = commandSnippet();
+  const text = commandSnippet(state.stroke, state.advance);
   say(await copy(text) ? '복사했습니다: ' + text : '복사하지 못했습니다: ' + text);
 });
 
-// 기본값으로 그린 도형이 폰트 빌더가 계산해 둔 좌표와 같은지 스스로 확인합니다.
+// 몇 가지 생김새로 그린 도형이 폰트 빌더가 계산해 둔 좌표와 같은지 스스로 확인합니다.
 (function selfCheck() {
-  const mismatched = SEGMENTS.filter(segment => JSON.stringify(outline(DEFAULTS, segment)) !== JSON.stringify(DATA.check[segment]));
+  const mismatched = [];
+  for (const reference of DATA.check) {
+    const candidate = Object.assign({}, DEFAULTS, reference.style);
+    for (const segment of SEGMENTS) {
+      if (JSON.stringify(outline(candidate, segment)) !== JSON.stringify(reference.outlines[segment])) {
+        mismatched.push('stroke ' + reference.style.stroke + ' · advance ' + reference.style.advance + ' · ' + segment);
+      }
+    }
+  }
   $('selfCheck').textContent = mismatched.length
-    ? '주의: 이 페이지의 도형 계산이 폰트 빌더와 다릅니다 (' + mismatched.join(', ') + '). 페이지를 다시 만들어야 합니다.'
-    : '확인: 기본값으로 그린 도형이 폰트 빌더의 좌표와 같습니다.';
+    ? '주의: 이 페이지의 도형 계산이 폰트 빌더와 다릅니다 (' + mismatched.slice(0, 3).join(' / ') + '). 페이지를 다시 만들어야 합니다.'
+    : '확인: ' + DATA.check.length + '가지 생김새로 그린 도형이 폰트 빌더의 좌표와 같습니다.';
   $('source').textContent = '글리프 정의 ' + DATA.source.sha256 + ' (' + DATA.source.exportedAt + ' 내보냄). 이 페이지는 tools/gen_segment_style_page.py 가 만든 것입니다.';
 })();
 
-render();
+render(null);
 </script>
 </body>
 </html>
