@@ -77,10 +77,13 @@ class SegmentStyle:
     descent: int = 120
 
     def __post_init__(self) -> None:
-        if not self.stroke > 0:
-            raise ValueError(f"stroke는 0보다 커야 합니다: {self.stroke}")
-        if not self.scale > 0:
-            raise ValueError(f"scale은 0보다 커야 합니다: {self.scale}")
+        if not (math.isfinite(self.stroke) and self.stroke > 0):
+            raise ValueError(f"stroke는 0보다 큰 수여야 합니다: {self.stroke}")
+        if not (math.isfinite(self.scale) and self.scale > 0):
+            raise ValueError(f"scale은 0보다 큰 수여야 합니다: {self.scale}")
+        for label, value in (("advance", self.advance), ("ascent", self.ascent), ("descent", self.descent)):
+            if not isinstance(value, int) or isinstance(value, bool):
+                raise ValueError(f"{label}는 정수여야 합니다 (폰트 단위): {value!r}")
         if self.ascent <= 0 or self.descent < 0:
             raise ValueError(f"ascent는 양수, descent는 0 이상이어야 합니다: {self.ascent}, {self.descent}")
         box = (BOX_RIGHT - BOX_LEFT) * self.scale

@@ -109,6 +109,10 @@ class GeometryTest(unittest.TestCase):
             "칸보다 좁은 폭": {"advance": 300},
             "어센더를 넘는 도형": {"scale": 6, "advance": 700},
             "음수 디센더": {"descent": -10},
+            "무한대 두께": {"stroke": float("inf")},
+            "숫자가 아닌 두께": {"stroke": float("nan")},
+            "정수가 아닌 폭": {"advance": 600.5},
+            "참 · 거짓으로 준 폭": {"advance": True},
         }.items():
             with self.subTest(label):
                 with self.assertRaises(ValueError):
@@ -145,7 +149,7 @@ class StylePageTest(unittest.TestCase):
         """페이지의 JavaScript가 계산한 도형이 Python의 SegmentStyle과 같은지 직접 돌려 봅니다."""
         styles = [{}]
         styles += [{"stroke": stroke / 2, "advance": advance} for stroke in range(1, 49) for advance in (460, 475, 600, 645, 900)]
-        styles += [{"advance": 300}, {"stroke": 0}, {"stroke": 60}, {"advance": 459}]
+        styles += [{"advance": 300}, {"stroke": 0}, {"stroke": 60}, {"advance": 459}, {"advance": 600.5}]
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "styles.json"
             path.write_text(json.dumps(styles), encoding="utf-8")

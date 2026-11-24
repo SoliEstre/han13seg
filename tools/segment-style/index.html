@@ -202,8 +202,9 @@ function outline(style, segment) {
 
 // 폰트 빌더가 거부하는 값이면 까닭을 돌려줍니다. 괜찮으면 null.
 function problem(style) {
-  if (!(style.stroke > 0)) return '두께는 0보다 커야 합니다.';
-  if (!(style.scale > 0)) return '배율은 0보다 커야 합니다.';
+  if (!(Number.isFinite(style.stroke) && style.stroke > 0)) return '두께는 0보다 큰 수여야 합니다.';
+  if (!(Number.isFinite(style.scale) && style.scale > 0)) return '배율은 0보다 큰 수여야 합니다.';
+  if (!Number.isInteger(style.advance)) return '칸 폭은 정수여야 합니다.';
   const box = (BOX.right - BOX.left) * style.scale;
   if (style.advance < box) return '칸 폭이 칸의 그림 폭(' + box + ')보다 작습니다. 이웃한 칸이 겹칩니다.';
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
