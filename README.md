@@ -2,7 +2,7 @@
 
 한글 13세그먼트 표기 체계 — 규격, 변환 코어, 전용 폰트, 하드웨어 연계.
 
-> **상태: 준비 중.** 글리프 40종은 확정됐습니다. 이진 포맷, 한글 이외 글자의 처리, 폰트는 아직 정해지지 않았거나 만들어지지 않았습니다. 공개 API와 파일 형식이 바뀔 수 있습니다.
+> **상태: 준비 중.** 글리프 40종은 확정됐고, 폰트는 개발 빌드가 나옵니다. 폰트의 이름과 라이선스, 숫자 · 영문의 처리, 세그먼트의 생김새, 이진 포맷은 아직 정해지지 않았습니다. 공개 API와 파일 형식이 바뀔 수 있습니다.
 
 ## 무엇인가
 
@@ -31,10 +31,11 @@
 |---|---|---|
 | `spec/glyphs/hangul-13seg-glyphs.json` | 글리프 정의. 모든 파생물의 단일 공급원 | 확정 |
 | `src/han13seg/` | 글리프 검증기와 변환 코어 (Python) | 개발 중 |
+| `src/han13seg/font.py` | 폰트 빌더 (TrueType · WOFF2) | 개발 빌드 |
 | `tools/gen_glyph_table.py` | 글리프 정의에서 코드가 쓰는 표를 만드는 스크립트 | |
 | `tools/glyph-editor/index.html` | 글리프 에디터. 브라우저에서 바로 엽니다 | v0.1 |
 | `tests/` | 테스트 | |
-| 폰트 · 렌더러 · 펌웨어 · 규격 문서 | — | 예정 |
+| 렌더러 · 펌웨어 · 규격 문서 | — | 예정 |
 
 ### 글리프 JSON
 
@@ -103,6 +104,44 @@ python -m han13seg validate spec/glyphs/hangul-13seg-glyphs.json
 
 완성형 한글 11,172자와 공백으로 이루어진 글은 텍스트 → 셀 → 텍스트 왕복이 항상 일치합니다.
 
+## 폰트
+
+폰트만 지정하면 일반 한글 텍스트가 13세그 칸으로 보입니다. 텍스트 자체는 바뀌지 않으므로 복사와 검색은 원문 그대로입니다.
+
+```sh
+pip install -e ".[font]"
+python -m han13seg font --out build/font
+```
+
+`build/font/`에 `Han13Seg-Regular.ttf`와 `Han13Seg-Regular.woff2`가 생깁니다. 웹에서는 다음과 같이 씁니다.
+
+```css
+@font-face {
+  font-family: "Han13Seg";
+  src: url("Han13Seg-Regular.woff2") format("woff2");
+  font-display: block;
+}
+.seg { font-family: "Han13Seg"; }
+```
+
+| 입력 | 폰트 안에서의 처리 |
+|---|---|
+| 완성형 음절 (값) | OpenType의 `ccmp` 기능이 2–4칸으로 풉니다 |
+| 이미 분해된 결합형 자모 (NFD) | 칸 글리프에 바로 대응합니다. 겹받침은 두 칸으로 풉니다 |
+| 호환 자모 (ㅋㅋ · ㄳ) | 칸 글리프에 바로 대응합니다. 겹자음은 두 칸으로 풉니다 |
+| 공백 | 빈 칸 |
+| 그 밖의 글자 (숫자 · 영문 · 문장부호) | 폰트에 없습니다. 다른 폰트로 넘어갑니다 |
+
+- 모든 칸의 폭이 같습니다(0.6em).
+- 한 음절에서 나온 칸들은 한 덩어리로 다뤄집니다. `letter-spacing`을 주면 간격이 칸마다가 아니라 음절마다 들어갑니다.
+- `font-feature-settings`로 `ccmp`를 끄면 음절이 풀리지 않고, 음절마다 작은 마름모가 보입니다.
+- 같은 글리프 정의와 같은 설정으로 만들면 같은 파일이 나옵니다. 버전 문자열에 글리프 정의의 해시 앞자리가 들어갑니다.
+- 세그먼트의 생김새(두께 · 끝 모양 · 칸 폭)는 `han13seg.font.SegmentStyle`, 폰트의 이름은 `han13seg.font.FontNames`로 바꿉니다. 둘 다 잠정값입니다.
+- 전각 공백(U+3000) 같은 다른 공백 문자와 한글 채움 문자(U+115F · U+1160 · U+3164)는 아직 폰트에 없습니다. 텍스트 엔진에 따라 칸과 다른 폭으로 그려지거나 다른 폰트로 넘어갑니다.
+- 설치와 문서 내장에 제한을 두지 않습니다.
+
+확인한 환경은 Windows의 Chrome · Edge · Firefox, 그리고 Windows의 텍스트 엔진(DirectWrite · GDI · WPF)입니다. Safari(macOS · iOS)는 아직 확인하지 못했습니다.
+
 ## 글리프 검증
 
 ```sh
@@ -124,7 +163,8 @@ python -m han13seg validate spec/glyphs/hangul-13seg-glyphs.json
 ## 개발
 
 ```sh
-python -m unittest                       # 테스트 (설치하지 않아도 돕니다)
+python -m unittest                       # 테스트 (설치하지 않아도 돕니다. 폰트 테스트는 건너뜁니다)
+pip install -e ".[dev]"                  # 폰트 테스트까지 돌리려면: fontTools · brotli · uharfbuzz
 python tools/gen_glyph_table.py          # 글리프 JSON이 바뀌면 코드용 표를 다시 만듭니다
 python tools/gen_glyph_table.py --check  # 표가 글리프 JSON과 같은지 확인합니다
 ```
