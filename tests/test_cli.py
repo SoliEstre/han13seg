@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 import han13seg
-from han13seg import cells, jamo
+from han13seg import asciitable, cells, jamo
 from han13seg.__main__ import _prepare_stream, main
 
 from . import GLYPH_FILE
@@ -143,7 +143,7 @@ class StreamTest(unittest.TestCase):
 
 def load_tests(loader, tests, ignore):
     """문서 문자열 속의 예제(`>>>`)도 함께 돌립니다."""
-    for module in (han13seg, jamo, cells):
+    for module in (han13seg, jamo, cells, asciitable):
         tests.addTests(doctest.DocTestSuite(module))
     return tests
 

@@ -4,7 +4,9 @@ include tests/__init__.py
 include tests/data/*.json
 include tests/data/*.mjs
 include spec/glyphs/hangul-13seg-glyphs.json
+include spec/glyphs/ascii-*seg-glyphs.json
 include tools/gen_glyph_table.py
+include tools/gen_ascii_table.py
 include tools/gen_segment_style_page.py
 include tools/segment-style/*.html
 include tools/gen_segment_lab_page.py
