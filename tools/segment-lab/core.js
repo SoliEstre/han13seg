@@ -270,11 +270,23 @@ function setBare(doc, code, atoms) {
   if (atoms === null) delete bare[code]; else bare[code] = Array.from(atoms);
   return tidy({system: doc.system, glyphs: Object.assign({}, doc.glyphs), bare});
 }
+// 추가 묶음을 끈 채로 이 글자를 고치면 "추가 묶음을 껐을 때의 모양"이 바뀌는가.
+//   - 그 모양을 따로 정해 둔 글자: 그렇습니다.
+//   - 따로 정하지 않았어도 보통의 모양이 추가 묶음의 조각을 쓰는 글자(마침표 · 쉼표): 그렇습니다. 고치는 순간 따로 정하기
+//     시작합니다 — 그러지 않으면 추가 묶음을 켠 모양까지 함께 바뀝니다.
+//   - 추가 묶음을 쓰지 않는 글자: 두 모양이 같으므로 보통의 모양을 고칩니다.
+function editsBare(doc, code) {
+  return hasBare(doc, code) || (doc.glyphs[code] || []).some(atom => rootOf(doc.system, atom).extra);
+}
+// 추가 묶음을 끈 모드에서 지금 보이는 모양(맨 끝 조각). 따로 정한 것이 있으면 그것, 없으면 보통의 모양에서 추가 묶음의 조각을 뺀 것.
+function bareShape(doc, code) {
+  return hasBare(doc, code) ? doc.bare[code].slice() : (doc.glyphs[code] || []).filter(atom => !rootOf(doc.system, atom).extra);
+}
 // 보이는 세그먼트 하나를 누릅니다. 그 아래 잎이 모두 함께 바뀝니다.
-// inBare가 참이면 추가 묶음을 껐을 때의 모양(따로 정한 글자에서만)을 고칩니다.
-function toggle(doc, code, id, rule, inBare) {
-  const target = Boolean(inBare) && hasBare(doc, code);
-  const lit = target ? new Set(doc.bare[code]) : litOf(doc, code);
+// offExtra가 참이면 추가 묶음을 끈 채로 고치는 것입니다(위의 editsBare).
+function toggle(doc, code, id, rule, offExtra) {
+  const target = Boolean(offExtra) && editsBare(doc, code);
+  const lit = target ? new Set(bareShape(doc, code)) : litOf(doc, code);
   const on = isShown(stateOf(doc.system, lit, id), rule);
   for (const leaf of leavesOf(doc.system, id)) { if (on) lit.delete(leaf); else lit.add(leaf); }
   return target ? setBare(doc, code, lit) : setGlyph(doc, code, lit);
@@ -833,7 +845,7 @@ const CORE = {
   LIMITS, LEGACY_RANKS, ID_PATTERN, FIRST_CODE, LAST_CODE, SYSTEM_FORMAT, GLYPH_FORMAT, allCodes, r2, clone,
   segmentMap, childrenOf, descendantsOf, leavesOf, rootOf, atomsOf, frontier, modesOf,
   measure, along, nearest, barPolygon, trimOutlines, outlinesOf, wornOut, centerOf,
-  litOf, litFor, hasBare, stateOf, isShown, shownIds, tidy, setGlyph, setBare, toggle,
+  litOf, litFor, hasBare, editsBare, bareShape, stateOf, isShown, shownIds, tidy, setGlyph, setBare, toggle,
   checkSystem, normalizeSystem, normalizeDoc, floorLevel,
   cut, carve, toDot, addSegment, removeSegment, unsplit, adopt, updateSegment, renameSegment, setInset, setName, addLevel, removeLevel,
   hangulKeys, layout, review, exportSystem, tableFor, exportGlyphs, importText, storedDoc,

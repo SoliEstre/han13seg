@@ -132,7 +132,7 @@ legend{color:var(--muted);font-size:12px;padding:0 4px}
           <div class="btns">
             <button id="prev" title="앞 글자">◀</button><button id="next" title="다음 글자">▶</button>
             <button id="clear">지우기</button><button id="copyShape">모양 복사</button><button id="pasteShape">모양 붙여넣기</button>
-            <button id="bareToggle" aria-pressed="false" title="마침표 · 쉼표처럼, 추가 세그먼트 없이는 다른 모양으로 보여야 하는 글자에 씁니다. 추가 세그먼트를 끈 채로 누르면, 그때의 모양을 이 글자에만 따로 정할 수 있습니다. 다시 누르면 따로 정한 것을 없앱니다">추가 세그먼트를 껐을 때의 모양 따로 정하기</button>
+            <button id="bareToggle" aria-pressed="false" title="마침표 · 쉼표처럼, 추가 세그먼트 없이는 다른 모양으로 보여야 하는 글자에 씁니다. 추가 세그먼트를 쓰는 글자는 추가 세그먼트를 끈 채로 고치기만 해도 저절로 켜집니다. 다시 누르면 따로 정한 것을 없앱니다(보통의 모양에서 추가 세그먼트만 빠진 모양으로 돌아갑니다)">추가 세그먼트를 껐을 때의 모양 따로 정하기</button>
             <label><input type="checkbox" id="labels"> 세그먼트 이름 보기</label>
           </div>
           <div class="warn" id="curWarn"></div>
@@ -484,11 +484,23 @@ function setBare(doc, code, atoms) {
   if (atoms === null) delete bare[code]; else bare[code] = Array.from(atoms);
   return tidy({system: doc.system, glyphs: Object.assign({}, doc.glyphs), bare});
 }
+// 추가 묶음을 끈 채로 이 글자를 고치면 "추가 묶음을 껐을 때의 모양"이 바뀌는가.
+//   - 그 모양을 따로 정해 둔 글자: 그렇습니다.
+//   - 따로 정하지 않았어도 보통의 모양이 추가 묶음의 조각을 쓰는 글자(마침표 · 쉼표): 그렇습니다. 고치는 순간 따로 정하기
+//     시작합니다 — 그러지 않으면 추가 묶음을 켠 모양까지 함께 바뀝니다.
+//   - 추가 묶음을 쓰지 않는 글자: 두 모양이 같으므로 보통의 모양을 고칩니다.
+function editsBare(doc, code) {
+  return hasBare(doc, code) || (doc.glyphs[code] || []).some(atom => rootOf(doc.system, atom).extra);
+}
+// 추가 묶음을 끈 모드에서 지금 보이는 모양(맨 끝 조각). 따로 정한 것이 있으면 그것, 없으면 보통의 모양에서 추가 묶음의 조각을 뺀 것.
+function bareShape(doc, code) {
+  return hasBare(doc, code) ? doc.bare[code].slice() : (doc.glyphs[code] || []).filter(atom => !rootOf(doc.system, atom).extra);
+}
 // 보이는 세그먼트 하나를 누릅니다. 그 아래 잎이 모두 함께 바뀝니다.
-// inBare가 참이면 추가 묶음을 껐을 때의 모양(따로 정한 글자에서만)을 고칩니다.
-function toggle(doc, code, id, rule, inBare) {
-  const target = Boolean(inBare) && hasBare(doc, code);
-  const lit = target ? new Set(doc.bare[code]) : litOf(doc, code);
+// offExtra가 참이면 추가 묶음을 끈 채로 고치는 것입니다(위의 editsBare).
+function toggle(doc, code, id, rule, offExtra) {
+  const target = Boolean(offExtra) && editsBare(doc, code);
+  const lit = target ? new Set(bareShape(doc, code)) : litOf(doc, code);
   const on = isShown(stateOf(doc.system, lit, id), rule);
   for (const leaf of leavesOf(doc.system, id)) { if (on) lit.delete(leaf); else lit.add(leaf); }
   return target ? setBare(doc, code, lit) : setGlyph(doc, code, lit);
@@ -1047,7 +1059,7 @@ const CORE = {
   LIMITS, LEGACY_RANKS, ID_PATTERN, FIRST_CODE, LAST_CODE, SYSTEM_FORMAT, GLYPH_FORMAT, allCodes, r2, clone,
   segmentMap, childrenOf, descendantsOf, leavesOf, rootOf, atomsOf, frontier, modesOf,
   measure, along, nearest, barPolygon, trimOutlines, outlinesOf, wornOut, centerOf,
-  litOf, litFor, hasBare, stateOf, isShown, shownIds, tidy, setGlyph, setBare, toggle,
+  litOf, litFor, hasBare, editsBare, bareShape, stateOf, isShown, shownIds, tidy, setGlyph, setBare, toggle,
   checkSystem, normalizeSystem, normalizeDoc, floorLevel,
   cut, carve, toDot, addSegment, removeSegment, unsplit, adopt, updateSegment, renameSegment, setInset, setName, addLevel, removeLevel,
   hangulKeys, layout, review, exportSystem, tableFor, exportGlyphs, importText, storedDoc,
@@ -1095,8 +1107,15 @@ function restore() {
   } catch (error) { /* 저장된 값이 깨져 있으면 처음 상태로 엽니다 */ }
 }
 function currentMode() { return {level: view.level, extra: view.extra, rule: view.rule}; }
-// 지금 고치는 것이 "추가 묶음을 껐을 때의 모양"인가: 추가 묶음을 끈 채로, 그 모양을 따로 정한 글자를 보고 있을 때.
-function editingBare() { return !view.extra && hasBare(doc, view.code); }
+// 지금 고치는 것이 "추가 묶음을 껐을 때의 모양"인가: 추가 묶음을 끈 채로, 그 모양을 따로 정했거나 추가 묶음을 쓰는 글자를 보고 있을 때.
+function editingBare() { return !view.extra && editsBare(doc, view.code); }
+// 고치고 나서, 방금 "따로 정하기"가 저절로 시작됐으면 알립니다.
+function attemptShape(action) {
+  const had = hasBare(doc, view.code);
+  if (attempt(action) && !had && hasBare(doc, view.code)) {
+    toast('이 글자의 "추가 세그먼트를 껐을 때의 모양"을 따로 정하기 시작했습니다. 추가 세그먼트를 켠 모양은 그대로입니다.');
+  }
+}
 function afterChange() {
   view = cleanView(view, doc.system);
   save();
@@ -1266,6 +1285,7 @@ function renderGlyphTab() {
   if (own) notes.push(view.extra
     ? '이 글자는 추가 세그먼트를 껐을 때의 모양을 따로 정해 두었습니다(추가 세그먼트를 끄면 보입니다).'
     : '지금 보이는 것은 추가 세그먼트를 껐을 때의 모양입니다. 여기서 고치는 것은 이 모양에만 들어갑니다.');
+  else if (canOwn && editsBare(doc, view.code)) notes.push('이 글자는 추가 세그먼트를 씁니다. 지금(추가 세그먼트를 끈 채로) 고치면 "껐을 때의 모양"으로 따로 들어가고, 추가 세그먼트를 켠 모양은 그대로 남습니다.');
   if (partial) notes.push(`이 단계에서는 조각이 일부만 켜진 세그먼트가 ${partial}개 있습니다(점선).`);
   if (hidden > 0) notes.push(`지금은 보이지 않는 세그먼트에 켜진 조각이 ${hidden}개 있습니다.`);
   if (inGroup.has(view.code)) notes.push('모양이 같은 글자: ' + inGroup.get(view.code).filter(code => code !== view.code).map(code => String.fromCharCode(code)).join(' '));
@@ -1548,20 +1568,20 @@ $('tiles').addEventListener('click', event => { const tile = event.target.closes
 $('review').addEventListener('click', event => { const key = event.target.closest('[data-code]'); if (key) selectCode(Number(key.dataset.code)); });
 function onSegmentClick(event) {
   const target = event.target.closest('[data-seg]');
-  if (target) attempt(() => toggle(doc, view.code, target.dataset.seg, view.rule, editingBare()));
+  if (target) attemptShape(() => toggle(doc, view.code, target.dataset.seg, view.rule, !view.extra));
 }
 $('big').addEventListener('click', onSegmentClick);
 $('chips').addEventListener('click', onSegmentClick);
 $('prev').addEventListener('click', () => stepCode(-1));
 $('next').addEventListener('click', () => stepCode(1));
 // 지우기 · 복사 · 붙여넣기는 지금 고치고 있는 모양(보통의 모양, 또는 추가 묶음을 껐을 때의 모양)에 합니다.
-$('clear').addEventListener('click', () => attempt(() => (editingBare() ? setBare(doc, view.code, []) : setGlyph(doc, view.code, []))));
+$('clear').addEventListener('click', () => attemptShape(() => (editingBare() ? setBare(doc, view.code, []) : setGlyph(doc, view.code, []))));
 $('copyShape').addEventListener('click', () => { clip = Array.from(litFor(doc, view.code, currentMode())); toast(`${String.fromCharCode(view.code)}의 모양을 복사했습니다`); render(); });
-$('pasteShape').addEventListener('click', () => { if (clip) attempt(() => (editingBare() ? setBare(doc, view.code, clip) : setGlyph(doc, view.code, clip))); });
+$('pasteShape').addEventListener('click', () => { if (clip) attemptShape(() => (editingBare() ? setBare(doc, view.code, clip) : setGlyph(doc, view.code, clip))); });
 // 추가 묶음을 껐을 때의 모양을 따로 정하기 시작하거나(지금 보이는 모양에서 시작합니다), 그만둡니다.
 $('bareToggle').addEventListener('click', () => attempt(() => (hasBare(doc, view.code)
   ? setBare(doc, view.code, null)
-  : setBare(doc, view.code, litOf(doc, view.code)))));
+  : setBare(doc, view.code, bareShape(doc, view.code)))));
 $('pasteShape').title = '세그먼트 체계를 고치면 복사해 둔 모양은 지워집니다';
 $('labels').addEventListener('change', event => setView({labels: event.target.checked}));
 $('attach').addEventListener('change', event => setView({attach: event.target.checked}));

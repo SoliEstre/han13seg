@@ -633,8 +633,17 @@ check('추가 묶음을 껐을 때의 모양을 글자마다 따로 정할 수 �
     eq(C.toggle(own, DOT, 'C', 'any', true).bare[DOT], ['F']),
     eq(C.toggle(own, DOT, 'G', 'any', false).glyphs[DOT], ['G1', 'G2', 'DP']),
     eq(C.toggle(own, DOT, 'G', 'any', false).bare[DOT], ['C', 'F']),
-    eq(C.toggle(doc, DOT, 'G', 'any', true).glyphs[DOT], ['G1', 'G2', 'DP']), // 따로 정하지 않은 글자에서는 보통의 모양을 고칩니다
-    eq(C.hasBare(C.toggle(doc, DOT, 'G', 'any', true), DOT), false),
+    // 추가 묶음을 쓰는 글자를 추가 묶음을 끈 채로 고치면, 저절로 따로 정하기 시작합니다(보통의 모양은 그대로).
+    eq(C.editsBare(doc, DOT), true), eq(C.editsBare(doc, A), true),
+    eq(C.toggle(doc, DOT, 'G', 'any', true).bare[DOT], ['G1', 'G2']), eq(C.toggle(doc, DOT, 'G', 'any', true).glyphs[DOT], ['DP']),
+    eq(C.toggle(doc, A, 'B', 'any', true).bare[A], ['A1', 'A2']), eq(C.toggle(doc, A, 'B', 'any', true).glyphs[A], ['A1', 'A2', 'B', 'DP']),
+    eq(C.bareShape(doc, A), ['A1', 'A2', 'B']), eq(C.bareShape(own, DOT), ['C', 'F']),
+    // 추가 묶음을 켠 채로 고치면 보통의 모양이 바뀌고, 따로 정하기는 시작되지 않습니다.
+    eq(C.toggle(doc, DOT, 'G', 'any', false).glyphs[DOT], ['G1', 'G2', 'DP']), eq(C.hasBare(C.toggle(doc, DOT, 'G', 'any', false), DOT), false),
+    // 추가 묶음을 쓰지 않는 글자는 두 모양이 같으므로, 어느 쪽에서 고치든 보통의 모양이 바뀝니다.
+    eq(C.editsBare(C.setGlyph(doc, B, ['B', 'C']), B), false),
+    eq(C.toggle(C.setGlyph(doc, B, ['B', 'C']), B, 'G', 'any', true).glyphs[B], ['B', 'C', 'G1', 'G2']),
+    eq(C.hasBare(C.toggle(C.setGlyph(doc, B, ['B', 'C']), B, 'G', 'any', true), B), false),
     // 없애기 · 모양을 정하지 않은 글자 · 보통의 모양을 지운 글자
     eq(C.hasBare(C.setBare(own, DOT, null), DOT), false),
     throws(() => C.setBare(doc, B, ['F']), '먼저'),
