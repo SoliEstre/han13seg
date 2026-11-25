@@ -239,11 +239,14 @@ class GeneratorTest(unittest.TestCase):
         data = sample(exportedAt=EXPORTED_AT)
         # 처음 체계에 없는 항목(늦게 나타나는 세그먼트 · 소수 좌표)도 그대로 옮겨져야 합니다.
         data["system"]["segments"].append({"id": "Z9", "kind": "dot", "at": [50.5, 90], "weight": 0.45, "rank": 3, "from": 1})
-        data["system"]["segments"].append({"id": "Y", "kind": "bar", "line": [[30, 100.25], [70, 140]], "extra": True, "from": 2})
+        data["system"]["segments"].append({"id": "Y", "kind": "bar", "line": [[30, 100.25], [70, 140]], "extra": True, "from": 2, "flat": "both"})
         parsed = segsystem.parse(data)
         self.assertEqual(parsed.system.counts(), [(13, 2), (15, 2), (17, 3)])
         built = asciitable._build(17, self.tables({17: self.source(data)})[17])
         self.assertEqual(built.glyphs.system, parsed.system)
+        # 막대의 평평한 끝 세 가지(첫 끝 · 둘째 끝 · 양쪽)가 모두 그대로 옮겨집니다.
+        flats = {item.id: item.flat for item in built.glyphs.system.frontier(2) if any(item.flat)}
+        self.assertEqual(flats, {"A1": (False, True), "A2": (True, False), "D1": (False, True), "D2": (True, False), "Y": (True, True)})
         self.assertEqual(built.level, 2)
 
     def test_output_is_deterministic(self):

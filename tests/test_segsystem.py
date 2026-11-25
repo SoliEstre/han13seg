@@ -62,6 +62,20 @@ class SystemTest(unittest.TestCase):
         self.assertEqual([system.segment(name).rank for name in "AIH"], [0, 1, 2])
         self.assertEqual((system.segment("A").split, system.segment("A1").parent), (2, "A"))
 
+    def test_flat_ends_are_read_as_a_pair(self):
+        # 파일의 `flat`("start" · "end" · "both")은 (첫 끝, 둘째 끝)이 평평한지로 읽습니다. 적지 않으면 둘 다 뾰족합니다.
+        system = segsystem.parse(sample()).system
+        self.assertEqual([system.segment(name).flat for name in ("A1", "A2", "D1", "D2")], [(False, True), (True, False), (False, True), (True, False)])
+        self.assertEqual({item.id for item in system.frontier(2) if any(item.flat)}, {"A1", "A2", "D1", "D2"})
+        self.assertEqual([system.segment(name).flat for name in ("A", "G1", "G2", "B", "DP")], [(False, False)] * 5)
+        data = sample()
+        next(item for item in data["system"]["segments"] if item["id"] == "B")["flat"] = "both"
+        self.assertEqual(segsystem.parse(data).system.segment("B").flat, (True, True))
+        self.assertEqual(segsystem.FLAT_ENDS, {"start": (True, False), "end": (False, True), "both": (True, True)})
+        # 맞닿은 두 조각: 첫 조각의 둘째 끝과 둘째 조각의 첫 끝이 같은 점입니다.
+        self.assertEqual(system.segment("A1").line[1], system.segment("A2").line[0])
+        self.assertNotEqual(system.segment("G1").line[1], system.segment("G2").line[0])
+
 
     def test_a_segment_appears_from_its_starting_level(self):
         data = sample()
@@ -245,6 +259,20 @@ class GlyphTest(unittest.TestCase):
     def test_the_rule_in_the_file_is_the_default(self):
         self.assertEqual(segsystem.parse(sample(rule="all")).shown(65, 0), ["A", "B"])
 
+    def test_bytes_are_read_like_a_file(self):
+        raw = json.dumps(sample()).encode("utf-8")
+        self.assertEqual(segsystem.from_bytes(raw).glyphs, segsystem.parse(sample()).glyphs)
+        self.assertEqual(segsystem.from_bytes(b"\xef\xbb\xbf" + raw).glyphs, segsystem.parse(sample()).glyphs)  # 맨 앞의 BOM
+        for broken in (b"\xff\xfe{", b"{", b"[1, 2]", b"", raw.replace(b'"any"', b"NaN")):
+            with self.assertRaises(ValueError, msg=repr(broken[:20])):
+                segsystem.from_bytes(broken)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError) as caught:
+                segsystem.read_bytes(Path(directory) / "missing.json")
+            self.assertIn("읽을 수 없습니다", str(caught.exception))
+            with self.assertRaises(ValueError):
+                segsystem.read_bytes(directory)  # 폴더
+
     def test_load_reads_a_file(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "glyphs.json"
@@ -284,6 +312,12 @@ class GlyphTest(unittest.TestCase):
             "종류": lambda d: segment(d, "B").update(kind="blob"),
             "굵기 배율": lambda d: segment(d, "B").update(weight=0),
             "깎임 순서": lambda d: segment(d, "B").update(rank=12),
+            "평평한 끝의 값": lambda d: segment(d, "B").update(flat="round"),
+            "평평한 끝이 빈 글": lambda d: segment(d, "B").update(flat=""),
+            "평평한 끝이 참": lambda d: segment(d, "B").update(flat=True),
+            "평평한 끝이 목록": lambda d: segment(d, "B").update(flat=["end"]),
+            "평평한 끝이 없음 값": lambda d: segment(d, "B").update(flat=None),
+            "점의 평평한 끝": lambda d: segment(d, "DP").update(flat="end"),
             "어미 없음": lambda d: segment(d, "A1").update(parent="ZZ"),
             "점의 조각": lambda d: segment(d, "A1").update(parent="DP"),
             "조각에 추가 묶음": lambda d: segment(d, "A1").update(extra=True),
@@ -339,7 +373,7 @@ class GlyphTest(unittest.TestCase):
                 yield lambda value, key=key: data["system"].update({key: value})
             for name in ("A", "A1", "DP", "CM"):
                 item = next(item for item in data["system"]["segments"] if item["id"] == name)
-                for key in ("id", "kind", "line", "at", "weight", "rank", "parent", "split", "extra", "from"):
+                for key in ("id", "kind", "line", "at", "weight", "rank", "flat", "parent", "split", "extra", "from"):
                     yield lambda value, item=item, key=key: item.update({key: value})
             yield lambda value: data["system"]["segments"].__setitem__(3, value)
             for key in ("char", "code", "atoms", "noExtra"):

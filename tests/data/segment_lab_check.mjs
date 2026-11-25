@@ -64,9 +64,9 @@ check('단계마다 보이는 세그먼트', () => all(
 ));
 check('뿌리 13개를 가운데에서 자르면 처음 체계와 같은 조각이 나옵니다', () => {
   let doc = rootsOnly();
-  doc = C.cut(doc, 'A', 0.5, 2);
-  doc = C.cut(doc, 'D', 0.5, 2);
-  doc = C.cut(doc, 'G', 0.5, 1);
+  doc = C.cut(doc, 'A', 0.5, 2, 'flat'); // 위 · 아래 가로: 세로로 나눠 맞닿게 (자른 자리에 이어질 세그먼트가 없습니다)
+  doc = C.cut(doc, 'D', 0.5, 2, 'flat');
+  doc = C.cut(doc, 'G', 0.5, 1); // 가운데 가로: 뾰족하게, 끝 여백을 두고 (위아래로 가운데 세로가 이어집니다)
   return eq(doc.system.segments, DATA.system.segments.filter(seg => !seg.extra));
 });
 check('거친 단계에서 켜면 조각이 모두 켜집니다 (올라가도 모양 유지)', () => {
@@ -123,7 +123,8 @@ check('자를 수 없는 경우는 오류로 알립니다', () => all(
   throws(() => C.cut(fresh(), 'A', 0.5, 2), '이미 나뉜'),
   throws(() => C.cut(fresh(), 'DP', 0.5, 2), '점 세그먼트'),
   throws(() => C.cut(fresh(), 'B', 0.02, 2), '너무 가깝습니다'),
-  throws(() => C.cut(fresh(), 'A1', 0.5, 2), '너무 가깝습니다'), // 조각은 짧아서 기본 여백으로는 더 못 자릅니다
+  throws(() => C.cut(fresh(), 'G1', 0.5, 2), '너무 가깝습니다'), // 조각은 짧아서 기본 여백으로는 더 못 자릅니다
+  throws(() => C.cut(fresh(), 'B', 0.5, 2, 'round'), '자른 끝의 모양'),
   throws(() => C.cut(fresh(), 'G1', 0.5, 0), '이 단계에서는'), // G1은 2단계부터 보입니다
   throws(() => C.cut(fresh(), 'B', 0.5, 3), '이 단계에서는'),
   throws(() => C.cut(fresh(), 'ZZ', 0.5, 2), '그런 세그먼트'),
@@ -195,7 +196,7 @@ check('따로 놓은 세그먼트를 다른 세그먼트의 조각으로 넣습�
 check('값을 바꿉니다', () => {
   let doc = C.updateSegment(fresh(), 'A', {moveBy: [2, -1]});
   const map = C.segmentMap(doc.system);
-  const moved = all(eq(map.get('A').line, [[24, 11], [80, 11]]), eq(map.get('A1').line, [[24, 11], [42, 11]]), eq(map.get('A2').line, [[62, 11], [80, 11]]));
+  const moved = all(eq(map.get('A').line, [[24, 11], [80, 11]]), eq(map.get('A1').line, [[24, 11], [52, 11]]), eq(map.get('A2').line, [[52, 11], [80, 11]]));
   doc = C.updateSegment(doc, 'DP', {at: [100, 150], weight: 1, extra: false, from: 1});
   doc = C.updateSegment(doc, 'G', {split: 2});
   return all(
@@ -321,7 +322,8 @@ check('미리보기: 추가 묶음만 켜진 글자는 앞 칸에 붙습니다',
     eq(shape(C.layout(doc, 'A.A,', mode(2, true), false, DATA.hangul)), 'aB aDP aB aDPCM'),
     eq(shape(C.layout(doc, 'A.A', mode(2, false), true, DATA.hangul)), 'aB a aB'), // 추가 묶음을 끄면 빈 칸입니다
     eq(shape(C.layout(doc, '.A..', mode(2, true), true, DATA.hangul)), 'aDP aB+DP aDP'), // 붙을 칸이 없으면 제 칸을 씁니다
-    eq(shape(C.layout(doc, ' .\n.', mode(2, true), true, DATA.hangul)), 'b+DP b aDP'),
+    eq(shape(C.layout(doc, ' .\n.', mode(2, true), true, DATA.hangul)), 'b aDP b aDP'), // 빈 칸에는 붙지 않습니다. 줄의 처음에서도 제 칸입니다
+    eq(shape(C.layout(doc, '가.', mode(2, true), true, DATA.hangul)).split(' ').pop().endsWith('+DP'), true), // 한글의 칸에는 붙습니다
   );
 });
 check('미리보기: 한글은 자모 칸으로 풀리고, 모르는 글자는 표시로 남습니다', () => {
@@ -415,16 +417,18 @@ check('연달아 오는 마침표 · 쉼표는 서로 겹쳐 붙지 않습니다
     eq(at('A...'), 'aB+DP aDP aDP'), eq(at('...'), 'aDP aDP aDP'), eq(at('.,'), 'aDP aDPCM'), eq(at('A.,'), 'aB+DP aDPCM'),
     eq(at('AX'), 'aB aCDP'), // 섞인 글자는 붙지 않습니다
     eq(at('X.'), 'aCDP aDP'), // 앞 칸이 그 점을 이미 켜고 있으면 붙지 않습니다
-    eq(at('A' + String.fromCharCode(0xA0) + '.'), 'aB b+DP'), // 줄바꿈 없는 공백도 빈 칸입니다
+    eq(at('A' + String.fromCharCode(0xA0) + '.'), 'aB b aDP'), eq(at('A .'), 'aB b aDP'), // 빈 칸(공백 · 줄바꿈 없는 공백)에는 붙지 않습니다
   );
 });
 check('나뉜 막대의 끝점을 옮기면 조각이 같은 비율로 따라옵니다', () => {
   const lines = (doc, ...ids) => ids.map(id => C.segmentMap(doc.system).get(id).line);
   return all(
-    eq(lines(C.updateSegment(fresh(), 'A', {line: [[22, 40], [78, 40]]}), 'A1', 'A2'), [[[22, 40], [40, 40]], [[60, 40], [78, 40]]]), // 아래로
-    eq(lines(C.updateSegment(fresh(), 'A', {line: [[22, 12], [134, 12]]}), 'A1', 'A2'), [[[22, 12], [58, 12]], [[98, 12], [134, 12]]]), // 두 배로
+    eq(lines(C.updateSegment(fresh(), 'A', {line: [[22, 40], [78, 40]]}), 'A1', 'A2'), [[[22, 40], [50, 40]], [[50, 40], [78, 40]]]), // 아래로 (맞닿은 조각은 맞닿은 채로)
+    eq(lines(C.updateSegment(fresh(), 'A', {line: [[22, 12], [134, 12]]}), 'A1', 'A2'), [[[22, 12], [78, 12]], [[78, 12], [134, 12]]]), // 두 배로
     eq(lines(C.updateSegment(fresh(), 'G', {line: [[50, 58], [50, 114]]}), 'G1', 'G2'), [[[50, 58], [50, 76]], [[50, 96], [50, 114]]]), // 가로를 세로로
-    throws(() => C.updateSegment(fresh(), 'A', {line: [[22, 12], [26, 12]]}), '너무 짧습니다'), // 조각이 남지 못할 만큼 줄이면 받지 않습니다
+    eq(lines(C.updateSegment(fresh(), 'A', {line: [[22, 12], [26, 12]]}), 'A1', 'A2'), [[[22, 12], [24, 12]], [[24, 12], [26, 12]]]), // 조각이 가장 짧은 길이로 남는 데까지는 받습니다
+    throws(() => C.updateSegment(fresh(), 'A', {line: [[22, 12], [25, 12]]}), '너무 짧습니다'), // 조각이 남지 못할 만큼 줄이면 받지 않습니다
+    throws(() => C.updateSegment(fresh(), 'G', {line: [[22, 86], [26, 86]]}), '너무 짧습니다'), // 끝 여백을 두고 나뉜 막대는 같은 길이에서 이미 그렇게 됩니다
     throws(() => C.updateSegment(fresh(), 'A', {line: [[22, 12], [22, 12]]}), '너무 짧습니다'),
   );
 });
@@ -525,7 +529,7 @@ check('겹치는 세그먼트는 깎임 순서가 큰 쪽이 깎여, 어느 단�
       if (overlapByEdges(outlines.get(bars[i].id), outlines.get(bars[j].id))) return `${level + 1}단계에서 ${bars[i].id}와 ${bars[j].id}가 겹칩니다`;
     }
     for (const seg of bars) {
-      const whole = same(outlines.get(seg.id), C.barPolygon(seg.line, stroke * (seg.weight || 1)));
+      const whole = same(outlines.get(seg.id), C.barPolygon(seg.line, stroke * (seg.weight || 1), seg.flat));
       if (!seg.rank && !whole) return `${seg.id}: 깎이지 않아야 하는 세그먼트가 깎였습니다`;
     }
     if (same(outlines.get('H'), C.barPolygon(C.segmentMap(system).get('H').line, stroke))) return '대각선이 깎이지 않았습니다';
@@ -533,16 +537,54 @@ check('겹치는 세그먼트는 깎임 순서가 큰 쪽이 깎여, 어느 단�
   }
   // 가는 굵기에서는 아무것도 깎이지 않습니다.
   const thin = C.outlinesOf(C.frontier(system, 2, true), 8, gap);
-  return all(...C.frontier(system, 2, false).map(seg => eq(thin.get(seg.id), C.barPolygon(seg.line, 8))));
+  return all(...C.frontier(system, 2, false).map(seg => eq(thin.get(seg.id), C.barPolygon(seg.line, 8, seg.flat))));
 });
-check('가운데 세로는 단계에 따라 다르게 깎입니다 (위 가로가 나뉘면 그 틈으로 뾰족한 끝이 들어갑니다)', () => {
+check('가운데 세로의 위 끝 · 아래 끝은 어느 단계에서나 위 · 아래 가로에 맞춰 깎입니다', () => {
   const system = fresh().system, stroke = DATA.style.stroke, gap = DATA.style.gap;
-  const top = level => Math.min(...C.outlinesOf(C.frontier(system, level, true), stroke, gap).get('I').map(point => point[1]));
-  const line = C.segmentMap(system).get('I').line, aLine = C.segmentMap(system).get('A').line;
+  const ys = (level, id) => C.outlinesOf(C.frontier(system, level, true), stroke, gap).get(id).map(point => point[1]);
+  const map = C.segmentMap(system), a = map.get('A').line[0][1], d = map.get('D').line[0][1], g = map.get('G').line[0][1];
+  const whole = id => C.barPolygon(map.get(id).line, stroke).map(point => point[1]);
   return all(
-    eq(top(0), aLine[0][1] + stroke / 2 + gap), // 13세그: 위 가로(A)의 가장자리에서 틈만큼 아래
-    eq(top(1), aLine[0][1] + stroke / 2 + gap),
-    eq(top(2), line[0][1] - stroke / 2), // 16세그: A1과 A2 사이로 뾰족한 끝이 그대로 남습니다
+    // I의 위 끝: 위 가로(통짜이든 둘로 나뉘었든)의 가장자리에서 틈만큼 아래. L의 아래 끝도 같습니다.
+    eq([0, 1, 2].map(level => Math.min(...ys(level, 'I'))), [a + stroke / 2 + gap, a + stroke / 2 + gap, a + stroke / 2 + gap]),
+    eq([0, 1, 2].map(level => Math.max(...ys(level, 'L'))), [d - stroke / 2 - gap, d - stroke / 2 - gap, d - stroke / 2 - gap]),
+    // 가운데 쪽 끝: 가운데 가로가 통짜인 13세그에서는 깎이고, 둘로 나뉜 14 · 16세그에서는 뾰족한 끝이 그대로입니다.
+    eq(Math.max(...ys(0, 'I')), g - stroke / 2 - gap), eq(Math.min(...ys(0, 'L')), g + stroke / 2 + gap),
+    eq([1, 2].map(level => Math.max(...ys(level, 'I'))), [Math.max(...whole('I')), Math.max(...whole('I'))]),
+    eq([1, 2].map(level => Math.min(...ys(level, 'L'))), [Math.min(...whole('L')), Math.min(...whole('L'))]),
+    // 16세그에서의 I는 14세그에서의 I와 같은 모양입니다 (위 가로를 세로로 나눴을 뿐이므로).
+    eq(C.outlinesOf(C.frontier(system, 2, true), stroke, gap).get('I'), C.outlinesOf(C.frontier(system, 1, true), stroke, gap).get('I')),
+  );
+});
+check('자른 끝의 모양: 뾰족하게(끝 여백을 두고) 또는 평평하게(맞닿게)', () => {
+  const base = C.setInset(rootsOnly(), 10);
+  const pointed = C.cut(base, 'B', 0.5, 2), blunt = C.cut(base, 'B', 0.5, 2, 'flat');
+  const pieces = doc => C.childrenOf(doc.system, 'B').map(seg => [seg.line, seg.flat]);
+  const again = C.cut(blunt, 'B1', 0.5, 2, 'flat'), mixed = C.cut(blunt, 'B2', 0.5, 2); // 조각을 다시 자르면 바깥쪽 끝의 모양을 물려받습니다
+  const kids = (doc, id) => C.childrenOf(doc.system, id).map(seg => seg.flat);
+  const whole = C.barPolygon([[88, 22], [88, 76]], 18);
+  const [first, second] = C.childrenOf(blunt.system, 'B').map(seg => C.barPolygon(seg.line, 18, seg.flat));
+  const area = polygon => Math.abs(polygon.reduce((sum, p, i) => sum + p[0] * polygon[(i + 1) % polygon.length][1] - polygon[(i + 1) % polygon.length][0] * p[1], 0));
+  return all(
+    eq(pieces(pointed), [[[[88, 22], [88, 39]], undefined], [[[88, 59], [88, 76]], undefined]]),
+    eq(pieces(blunt), [[[[88, 22], [88, 49]], 'end'], [[[88, 49], [88, 76]], 'start']]),
+    eq([first.length, second.length], [5, 5]), // 평평한 끝에는 뾰족한 점이 없습니다
+    eq(area(first) + area(second), area(whole)), // 두 조각을 합치면 통짜와 같습니다 (세로로 나눴을 뿐)
+    eq(kids(again, 'B1'), ['end', 'both']), eq(kids(mixed, 'B2'), ['start', undefined]),
+    eq(C.barPolygon([[0, 0], [10, 0]], 4, 'both'), [[0, 2], [10, 2], [10, -2], [0, -2]]),
+    eq(C.barPolygon([[0, 0], [10, 0]], 4, [false, true]), C.barPolygon([[0, 0], [10, 0]], 4, 'end')),
+    // 끝 모양은 고칠 수 있고, 막대에만 있습니다
+    eq(C.segmentMap(C.updateSegment(base, 'B', {flat: 'both'}).system).get('B').flat, 'both'),
+    eq(C.segmentMap(C.updateSegment(blunt, 'B1', {flat: 'none'}).system).get('B1').flat, undefined),
+    eq(C.segmentMap(C.toDot(blunt, 'B1').system).get('B1').flat, undefined),
+    throws(() => C.updateSegment(base, 'B', {flat: 'round'}), '평평한 끝'),
+    throws(() => C.updateSegment(fresh(), 'DP', {flat: 'end'}), '막대가 아닙니다'),
+    throws(() => C.normalizeSystem(Object.assign(C.exportSystem(fresh(), 'now'), {segments: [{id: 'P', kind: 'dot', at: [5, 5], flat: 'end'}]})), '평평한 끝'),
+    // 점으로 떼면 바깥쪽 끝의 모양만 남습니다
+    eq(C.childrenOf(C.carve(C.updateSegment(base, 'B', {flat: 'both'}), 'B', 0.5, 2, 18).system, 'B').map(seg => [seg.kind, seg.flat]), [['bar', 'start'], ['dot', undefined], ['bar', 'end']]),
+    // 내보내고 다시 읽어도 그대로입니다
+    eq(C.importText(JSON.stringify(C.exportSystem(blunt, 'now')), blunt).doc.system, blunt.system),
+    eq(C.exportSystem(blunt, 'now').segments.find(seg => seg.id === 'B1').flat, 'end'),
   );
 });
 check('깎임 순서는 조각이 물려받고, 값의 범위를 지킵니다', () => {
@@ -602,6 +644,36 @@ check('체계의 이름은 글자 단위로 60자까지입니다', () => {
     eq(Array.from(C.setName(fresh(), face.repeat(59) + 'ab').system.name).length, 60),
     eq(C.setName(fresh(), face.repeat(59) + 'ab').system.name, face.repeat(59) + 'a'), // 한 글자가 반으로 잘리지 않습니다
     eq(C.setName(fresh(), 'x'.repeat(61)).system.name.length, 60),
+  );
+});
+check('깎고 남은 넓이는 그 막대의 굵기 배율로 따지고, 점의 순서도 깎기에 쓰입니다', () => {
+  const system = segments => C.normalizeSystem({name: '', levels: 1, inset: 10, segments});
+  // 굵기 배율 0.5인 막대가 굵은 막대 옆에서 깎입니다: 자기 넓이의 얼마가 남았는지로 따집니다.
+  const thin = gapShift => system([
+    {id: 'A', kind: 'bar', line: [[10, 80], [90, 80]]},
+    {id: 'B', kind: 'bar', line: [[10, 80 + gapShift], [90, 80 + gapShift]], weight: 0.5, rank: 1},
+  ]);
+  const worn = shift => C.wornOut(C.frontier(thin(shift), 0, true), 18, 5, 0.1);
+  // 순서가 2인 점은 순서가 1인 막대를 깎지 않고, 순서가 0인 점은 깎습니다.
+  const dotted = rank => system([
+    {id: 'X', kind: 'bar', line: [[0, 0], [40, 0]], rank: 1},
+    Object.assign({id: 'P', kind: 'dot', at: [44, 0]}, rank ? {rank} : {}),
+  ]);
+  const cutBy = rank => C.outlinesOf(C.frontier(dotted(rank), 0, true), 18, 1.5).get('X').length;
+  // 끝이 평평한 막대는 뾰족한 막대보다 넓이가 작습니다. 남은 넓이는 그 평평한 도형의 넓이에 견줍니다:
+  // 이 자리에서 남는 것은 평평한 막대의 10.2%(닳지 않음) · 뾰족한 막대의 9.7%(닳음)입니다.
+  const blunt = flat => system([
+    {id: 'A', kind: 'bar', line: [[10, 80], [90, 80]]},
+    Object.assign({id: 'B', kind: 'bar', line: [[10, 90.42], [90, 90.42]], weight: 0.5, rank: 1}, flat ? {flat} : {}),
+  ]);
+  const wornFlat = flat => C.wornOut(C.frontier(blunt(flat), 0, true), 18, 5, 0.1);
+  return all(
+    eq(wornFlat('both'), []), eq(wornFlat(), ['B']),
+    // 얇은 막대(두께 9)는 굵은 막대의 중심선에서 14(= 9 + 틈 5)보다 가까운 부분이 깎입니다.
+    eq(worn(18), []), // 겹치지 않습니다
+    eq(worn(11), []), // 제 넓이의 16%쯤이 남습니다 (굵은 막대의 넓이로 따지면 10%에 못 미치는 자리)
+    eq(worn(10), ['B']), // 5%쯤만 남습니다
+    eq([cutBy(0), cutBy(2)], [5, 6]),
   );
 });
 check('점도 깎임 순서를 가지고, 고칠 수 있습니다', () => {
@@ -685,7 +757,7 @@ check('따로 정한 모양은 내보내기 · 불러오기 · 저장 · 점검 
     eq(C.review(doc, mode(2, false), null).emptyHere, [A]), eq(C.review(doc, mode(2, true), null).emptyHere, []),
     // 추가 묶음을 끈 미리보기: 마침표는 따로 정한 모양으로 제 칸을 가집니다
     eq(C.layout(doc, 'A.', mode(2, false), true, null).map(cell => [cell.type, cell.ids]), [['ascii', []], ['ascii', ['C', 'F']]]),
-    eq(C.layout(doc, ' .', mode(2, true), true, null).map(cell => [cell.type, cell.marks]), [['blank', ['DP']]]),
+    eq(C.layout(C.setGlyph(doc, B, ['B']), 'B.', mode(2, true), true, null).map(cell => [cell.type, cell.marks]), [['ascii', ['DP']]]),
     // 모르는 조각 · 모양을 정하지 않은 글자의 것은 받아들일 때 버립니다
     eq(C.normalizeDoc({system: DATA.system, glyphs: [{code: DOT, atoms: ['DP'], noExtra: ['F', 'ZZ', 7]}, {code: B, noExtra: ['F']}]}).bare, {[DOT]: ['F']}),
   );
@@ -747,7 +819,9 @@ const facts = {
   })(),
   trim: (() => {
     const shapes = [
-      ...C.frontier(system, 2, true).map(seg => ({kind: seg.kind, line: seg.line, at: seg.at, thickness: DATA.style.stroke * (seg.weight || 1), rank: seg.rank || 0})),
+      ...C.frontier(system, 2, true).map(seg => Object.assign(
+        {kind: seg.kind, line: seg.line, at: seg.at, thickness: DATA.style.stroke * (seg.weight || 1), rank: seg.rank || 0},
+        seg.flat ? {flat: C.flatEnds(seg.flat)} : {})), // 평평한 끝은 [첫 끝, 둘째 끝]으로 넘깁니다 (Python이 읽는 꼴)
       {kind: 'bar', line: [[30, 40], [70, 130]], thickness: 7.5, rank: 3},
       {kind: 'dot', at: [50, 86], thickness: 12, rank: 0},
       {kind: 'bar', line: [[10, 86], [90, 86.5]], thickness: 5, rank: 4},
@@ -786,6 +860,8 @@ const facts = {
   })(),
   // 깎기 계산의 갈림길마다 (테스트가 넘겨준 경우들)
   trimCases: TRIM_CASES.map(item => C.trimOutlines(item.shapes, item.gap)),
+  // 처음 체계의 단계마다(추가 묶음 포함), 보이는 세그먼트의 이름과 깎은 윤곽 — 폰트가 같은 파일을 읽어 같은 도형을 내야 합니다
+  levels: [0, 1, 2].map(level => Array.from(C.outlinesOf(C.frontier(system, level, true), DATA.style.stroke, DATA.style.gap))),
   // 틈을 키워 가며: 처음 13개 세그먼트 가운데 깎고 나면 거의 남지 않는 것
   worn: Object.fromEntries([0, 1.5, 6, 8, 9, 12, 20].map(gap => [gap, C.wornOut(C.frontier(system, 0, false), DATA.style.stroke, gap, DATA.style.minKept)])),
   syllables: syllables.join('|'),

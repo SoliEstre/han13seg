@@ -34,6 +34,7 @@ __all__ = [
     "FIRST_CODE",
     "LAST_CODE",
     "LEGACY_RANKS",
+    "FLAT_ENDS",
     "Segment",
     "SegmentSystem",
     "SegmentGlyphs",
@@ -41,6 +42,8 @@ __all__ = [
     "parse_system",
     "loads",
     "load",
+    "from_bytes",
+    "read_bytes",
 ]
 
 SYSTEM_FORMAT = "han13seg-segment-system"
@@ -52,6 +55,8 @@ COORD_MIN, COORD_MAX = -60, 260
 WEIGHT_MIN, WEIGHT_MAX = 0.1, 3
 MIN_LENGTH = 2
 RULES = ("any", "all")
+# 막대의 평평한 끝(파일의 `flat`): 중심선의 (첫 점 쪽, 둘째 점 쪽)이 평평한가
+FLAT_ENDS = {"start": (True, False), "end": (False, True), "both": (True, True)}
 _ID = re.compile(r"[A-Za-z][A-Za-z0-9]{0,5}\Z")
 
 # 깎임 순서(`rank`)가 생기기 전에 내보낸 파일 — 세그먼트 어디에도 `rank`가 적혀 있지 않은 파일 — 에 주는 순서.
@@ -96,6 +101,7 @@ class Segment:
     at: tuple[float, float] | None = None
     weight: float = 1  # 굵기 배율
     rank: int = 0  # 겹칠 때 깎이는 순서 (큰 쪽이 깎입니다)
+    flat: tuple[bool, bool] = (False, False)  # 막대의 (첫 끝, 둘째 끝)이 평평한가. 기본은 둘 다 뾰족합니다
     parent: str | None = None
     split: int | None = None  # 이 단계부터 조각으로 보입니다
     extra: bool = False  # 추가(+) 묶음
@@ -248,6 +254,11 @@ def parse_system(data) -> SegmentSystem:
         rank = _whole(raw.get("rank", 0))
         if rank is None or not 0 <= rank <= MAX_RANK:
             raise ValueError(f"{name}: 깎임 순서는 0에서 {MAX_RANK} 사이의 정수입니다")
+        flat = (False, False)
+        if "flat" in raw:  # 평평한 끝: 그쪽에 이어질 세그먼트가 없는 끝(통짜를 세로로 나눈 자리)
+            if raw["kind"] != "bar" or not isinstance(raw["flat"], str) or raw["flat"] not in FLAT_ENDS:
+                raise ValueError(f"{name}: 평평한 끝은 막대에만, start · end · both 가운데 하나로 적습니다")
+            flat = FLAT_ENDS[raw["flat"]]
         parent = raw.get("parent")
         extra, start = raw.get("extra", False), _whole(raw.get("from", 0))
         if parent is not None:
@@ -267,7 +278,7 @@ def parse_system(data) -> SegmentSystem:
         roots[name] = name if parent is None else roots[parent]
         if legacy and raw["kind"] == "bar":
             rank = LEGACY_RANKS.get(roots[name], 0)
-        seen[name] = Segment(name, raw["kind"], shape.get("line"), shape.get("at"), weight, rank, parent, split, bool(extra), start or 0)
+        seen[name] = Segment(name, raw["kind"], shape.get("line"), shape.get("at"), weight, rank, flat, parent, split, bool(extra), start or 0)
     parents = {item.parent for item in seen.values() if item.parent is not None}
     for item in seen.values():
         if (item.id in parents) != (item.split is not None):
@@ -346,14 +357,27 @@ def loads(text: str):
         raise ValueError(f"JSON으로 읽을 수 없습니다: {error}") from None
 
 
-def load(path: str | Path) -> SegmentGlyphs:
-    """세그먼트 글리프 파일을 읽습니다. 읽을 수 없거나 말이 되지 않으면 `ValueError`를 냅니다."""
+def from_bytes(raw: bytes) -> SegmentGlyphs:
+    """세그먼트 글리프 파일의 내용(바이트)을 읽습니다. 읽을 수 없거나 말이 되지 않으면 `ValueError`를 냅니다."""
     try:
-        text = Path(path).read_text(encoding="utf-8-sig")  # 맨 앞의 BOM은 있어도 됩니다
-    except (OSError, UnicodeDecodeError) as error:
+        text = raw.decode("utf-8-sig")  # 맨 앞의 BOM은 있어도 됩니다
+    except UnicodeDecodeError as error:
         raise ValueError(f"세그먼트 글리프 파일을 읽을 수 없습니다: {error}") from None
     try:
         data = loads(text)
     except ValueError as error:
         raise ValueError(f"세그먼트 글리프 파일을 읽을 수 없습니다: {error}") from None
     return parse(data)
+
+
+def read_bytes(path: str | Path) -> bytes:
+    """파일의 내용. 읽을 수 없으면 `ValueError`를 냅니다."""
+    try:
+        return Path(path).read_bytes()
+    except OSError as error:
+        raise ValueError(f"세그먼트 글리프 파일을 읽을 수 없습니다: {error}") from None
+
+
+def load(path: str | Path) -> SegmentGlyphs:
+    """세그먼트 글리프 파일을 읽습니다. 읽을 수 없거나 말이 되지 않으면 `ValueError`를 냅니다."""
+    return from_bytes(read_bytes(path))

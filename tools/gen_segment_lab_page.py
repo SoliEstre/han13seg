@@ -32,6 +32,7 @@ DATA_MARKER, CORE_MARKER, UI_MARKER = "/*__DATA__*/", "/*__CORE__*/", "/*__UI__*
 # 처음 세그먼트 체계에서 쓰는 잠정값입니다. 작업대의 디자이너에서 바꿀 수 있습니다.
 INSET = 10  # 자른 자리에서 조각의 끝까지. 기존 세그먼트가 모서리에서 물러난 만큼과 같습니다
 SPLITS = {"G": 1, "A": 2, "D": 2}  # 2단계(14세그)에서 가운데 가로를, 3단계(16세그)에서 위 · 아래 가로를 나눕니다
+FLAT_SPLITS = {"A", "D"}  # 자른 자리에 이어질 세그먼트가 없는 막대: 세로로 나눠 맞닿게 합니다 (가운데 가로는 뾰족하게)
 DOT_WEIGHT, TAIL_WEIGHT = 0.6, 0.35  # 마침표의 점과 쉼표의 꼬리: 세그먼트 두께에 대한 배율
 
 sys.path.insert(0, str(ROOT / "src"))
@@ -44,8 +45,8 @@ def _number(value: float) -> float | int:
     return int(value) if float(value).is_integer() else value
 
 
-def _halves(start: tuple[int, int], end: tuple[int, int]) -> list[list[list[float | int]]]:
-    """막대를 가운데에서 자른 두 조각의 중심선. 조각은 자른 자리에서 `INSET`만큼씩 물러납니다."""
+def _halves(start: tuple[int, int], end: tuple[int, int], back: float) -> list[list[list[float | int]]]:
+    """막대를 가운데에서 자른 두 조각의 중심선. 조각은 자른 자리에서 `back`만큼씩 물러납니다(0이면 맞닿습니다)."""
     (x0, y0), (x1, y1) = start, end
     length = math.hypot(x1 - x0, y1 - y0)
     ux, uy = (x1 - x0) / length, (y1 - y0) / length
@@ -53,7 +54,7 @@ def _halves(start: tuple[int, int], end: tuple[int, int]) -> list[list[list[floa
     def at(distance: float) -> list[float | int]:
         return [_number(x0 + ux * distance), _number(y0 + uy * distance)]
 
-    return [[list(start), at(length / 2 - INSET)], [at(length / 2 + INSET), list(end)]]
+    return [[list(start), at(length / 2 - back)], [at(length / 2 + back), list(end)]]
 
 
 def default_system() -> dict:
@@ -66,8 +67,14 @@ def default_system() -> dict:
         items.append(item)
         if name in SPLITS:
             item["split"] = SPLITS[name]
-            for index, line in enumerate(_halves(start, end), start=1):
-                items.append({"id": f"{name}{index}", "kind": "bar", "line": line, "parent": name})
+            # 자른 자리에 이어질 세그먼트가 없는 막대(위 · 아래 가로)는 세로로 나눠 두 조각이 맞닿고, 자른 끝이 평평합니다.
+            # 이어질 세그먼트가 있는 막대(가운데 가로 — 위아래로 가운데 세로가 옵니다)는 끝 여백만큼 물러나고 뾰족합니다.
+            blunt = name in FLAT_SPLITS
+            for index, line in enumerate(_halves(start, end, 0 if blunt else INSET), start=1):
+                piece = {"id": f"{name}{index}", "kind": "bar", "line": line, "parent": name}
+                if blunt:
+                    piece["flat"] = "end" if index == 1 else "start"
+                items.append(piece)
     # 추가(+) 묶음: 마침표의 점과 쉼표의 꼬리. 칸과 칸 사이(칸의 오른쪽 경계)에 놓습니다.
     style = segments.SegmentStyle()
     box = segments.BOX_RIGHT - segments.BOX_LEFT

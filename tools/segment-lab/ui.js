@@ -118,7 +118,7 @@ function shape(seg, cls, attrs, outlines) {
   if (seg.kind === 'dot') return `<circle ${head} cx="${num(seg.at[0])}" cy="${num(seg.at[1])}" r="${num(thicknessOf(seg) / 2)}"/>`;
   // 깎고 나서 남는 것이 없는 막대(빈 윤곽)는 깎기 전의 모양으로 그립니다. 보이지 않으면 고를 수도 없기 때문입니다.
   const trimmed = outlines && outlines.get(seg.id);
-  const polygon = trimmed && trimmed.length ? trimmed : barPolygon(seg.line, thicknessOf(seg));
+  const polygon = trimmed && trimmed.length ? trimmed : barPolygon(seg.line, thicknessOf(seg), seg.flat);
   return `<polygon ${head} points="${polygon.map(point => num(point[0]) + ',' + num(point[1])).join(' ')}"/>`;
 }
 function outlineMap(segments) { return outlinesOf(segments, STYLE.stroke, STYLE.gap); }
@@ -275,6 +275,7 @@ function renderDesign() {
   $('toolHint').textContent = TOOL_HINT[view.tool];
   if (document.activeElement !== $('inset')) $('inset').value = doc.system.inset;
   $('snap').value = String(view.snap);
+  $('cutStyle').value = view.cutStyle;
   $('newExtra').checked = view.newExtra;
   $('levelList').innerHTML = modesOf(doc.system).map(mode =>
     `<div class="levelrow"><button data-level="${mode.level}" class="${mode.level === view.level ? 'cur' : ''}">${mode.level + 1}단계</button><span>${mode.count}세그먼트${mode.extra ? ' + ' + mode.extra : ''}</span></div>`).join('');
@@ -286,7 +287,7 @@ function renderDesign() {
 function renderCanvas() {
   const visible = frontier(doc.system, view.level, view.extra);
   const outlines = outlineMap(visible);
-  const worn = wornOut(visible, STYLE.stroke, STYLE.gap, STYLE.minKept);
+  const worn = wornOut(frontier(doc.system, view.level, true), STYLE.stroke, STYLE.gap, STYLE.minKept); // 폰트처럼 추가 묶음을 넣고 봅니다
   $('designNote').textContent = worn.length
     ? `겹치는 쪽을 깎고 나면 거의 남지 않는 세그먼트: ${worn.join(' · ')} — 이 단계는 폰트로 만들 수 없습니다. 자리나 깎임 순서를 고쳐 주세요.`
     : '';
@@ -333,6 +334,10 @@ function propsMarkup(seg, hosts) {
   if (seg.kind === 'bar') html += field('x1', 'x1', number) + field('y1', 'y1', number) + field('x2', 'x2', number) + field('y2', 'y2', number);
   else html += field('x', 'x', number) + field('y', 'y', number);
   html += '</div>' + field('굵기 배율', 'weight', 'type="number" min="0.1" max="3" step="0.05"');
+  if (seg.kind === 'bar') {
+    html += '<label title="뾰족한 끝은 그쪽에 다른 세그먼트가 이어질 때, 평평한 끝은 이어질 세그먼트가 없을 때(통짜를 세로로 나눈 자리) 씁니다">끝 모양 <select data-prop="flat">'
+      + '<option value="none">양 끝 뾰족</option><option value="start">첫 끝(x1 · y1)만 평평</option><option value="end">둘째 끝(x2 · y2)만 평평</option><option value="both">양 끝 평평</option></select></label>';
+  }
   // 점은 깎이지 않지만 순서는 가집니다: 점은 자기보다 순서가 큰 막대를 깎습니다.
   html += field('깎임 순서', 'rank', seg.kind === 'bar'
     ? 'type="number" min="0" max="9" step="1" title="겹치는 세그먼트끼리는 이 숫자가 큰 쪽이 깎입니다. 0은 깎이지 않습니다"'
@@ -374,7 +379,7 @@ function renderProps() {
     const again = focused ? box.querySelector(`[data-prop="${focused}"]`) : null; // focused는 위에서 만든 칸의 이름입니다
     if (again) again.focus();
   }
-  const values = {name: seg.id, weight: seg.weight || 1, rank: seg.rank || 0, from: seg.from || 0, split: seg.split};
+  const values = {name: seg.id, weight: seg.weight || 1, rank: seg.rank || 0, flat: seg.flat || 'none', from: seg.from || 0, split: seg.split};
   if (seg.kind === 'bar') Object.assign(values, {x1: seg.line[0][0], y1: seg.line[0][1], x2: seg.line[1][0], y2: seg.line[1][1]});
   else Object.assign(values, {x: seg.at[0], y: seg.at[1]});
   for (const input of box.querySelectorAll('[data-prop]')) {
@@ -525,6 +530,7 @@ $('inset').addEventListener('change', event => {
   if (!attempt(() => setInset(doc, numberIn(event.target)))) event.target.value = doc.system.inset; // 받아들이지 못한 값은 원래 값으로
 });
 $('snap').addEventListener('change', event => setView({snap: Number(event.target.value)}));
+$('cutStyle').addEventListener('change', event => setView({cutStyle: event.target.value}));
 $('newExtra').addEventListener('change', event => setView({newExtra: event.target.checked}));
 $('addLevel').addEventListener('click', () => attempt(() => { const next = addLevel(doc); view.level = next.system.levels - 1; return next; }));
 $('delLevel').addEventListener('click', () => attempt(() => removeLevel(doc, view.level, view.rule)));
@@ -544,6 +550,7 @@ $('props').addEventListener('change', event => {
     y: () => updateSegment(doc, id, {at: [seg.at[0], numberIn(target)]}),
     weight: () => updateSegment(doc, id, {weight: numberIn(target)}),
     rank: () => updateSegment(doc, id, {rank: numberIn(target)}),
+    flat: () => updateSegment(doc, id, {flat: target.value}),
     extra: () => { if (target.checked) view.extra = true; return updateSegment(doc, id, {extra: target.checked}); },
     from: () => updateSegment(doc, id, {from: numberIn(target)}),
     split: () => updateSegment(doc, id, {split: numberIn(target)}),
@@ -555,7 +562,7 @@ $('props').addEventListener('click', event => {
   if (!button || !id) return;
   const actions = {
     unsplit: () => unsplit(doc, id, view.rule),
-    cutmid: () => cut(doc, id, 0.5, view.level),
+    cutmid: () => cut(doc, id, 0.5, view.level, view.cutStyle),
     carvemid: () => carve(doc, id, 0.5, view.level, STYLE.stroke),
     todot: () => toDot(doc, id),
     remove: () => removeSegment(doc, id),
@@ -580,7 +587,7 @@ canvas.addEventListener('pointerdown', event => {
     if (!hit) { toast('자를 막대를 누르세요'); return; }
     const seg = segmentMap(doc.system).get(hit.dataset.seg);
     const t = seg.kind === 'bar' ? nearest(seg.line, point).t : 0.5;
-    attempt(() => (view.tool === 'cut' ? cut(doc, seg.id, t, view.level) : carve(doc, seg.id, t, view.level, STYLE.stroke)));
+    attempt(() => (view.tool === 'cut' ? cut(doc, seg.id, t, view.level, view.cutStyle) : carve(doc, seg.id, t, view.level, STYLE.stroke)));
   } else if (view.tool === 'dot') addAndSelect({kind: 'dot', at: point});
   else if (view.tool === 'bar') drag = {kind: 'bar', start: point, end: point};
   if (drag) canvas.setPointerCapture(event.pointerId);

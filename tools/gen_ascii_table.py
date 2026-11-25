@@ -60,6 +60,8 @@ def _segment(item) -> str:
     # 깎임 순서는 0이어도 적습니다. 순서가 하나도 적히지 않은 체계는 그 항목이 생기기 전의 파일로 읽히므로,
     # 0을 빼면 "순서가 모두 0"인 정본이 표를 거치면서 옛 파일의 순서로 바뀝니다.
     parts.append(f'"rank": {item.rank!r}')
+    if any(item.flat):
+        parts.append(f'"flat": "{"both" if all(item.flat) else "start" if item.flat[0] else "end"}"')
     if item.parent is not None:
         parts.append(f'"parent": "{item.parent}"')
     if item.split is not None:

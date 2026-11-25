@@ -17,7 +17,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from han13seg import cells, jamo, segments
+from han13seg import cells, jamo, segments, segsystem
 from han13seg.segments import SEGMENT_LINES, SegmentStyle
 
 from . import GLYPH_FILE, ROOT
@@ -138,15 +138,38 @@ class PageDataTest(unittest.TestCase):
         self.assertTrue(all("rank" not in item for item in system["segments"] if "parent" in item or item.get("extra")))
         self.assertEqual(system["levels"], 3)
 
-    def test_cut_pieces_stay_on_the_line_and_step_back_from_the_cut(self):
+    def test_cut_pieces_stay_on_the_line_and_meet_or_step_back_at_the_cut(self):
+        # 위 · 아래 가로(A · D): 자른 자리에 이어질 세그먼트가 없으므로 세로로 나눠 두 조각이 맞닿고, 자른 끝이 평평합니다.
+        # 가운데 가로(G): 위아래로 가운데 세로가 이어지므로 끝 여백만큼 물러나고, 끝이 뾰족합니다.
         system = page_data()["system"]
-        for parent in ("A", "D", "G"):
+        for parent, back, flat in (("A", 0, ["end", "start"]), ("D", 0, ["end", "start"]), ("G", system["inset"], [None, None])):
             (x0, y0), (x1, y1) = SEGMENT_LINES[parent]
             first, second = [item for item in system["segments"] if item.get("parent") == parent]
             self.assertEqual([first["id"], second["id"]], [parent + "1", parent + "2"])
             middle = (x0 + x1) / 2
-            self.assertEqual(first["line"], [[x0, y0], [middle - system["inset"], y0]])
-            self.assertEqual(second["line"], [[middle + system["inset"], y1], [x1, y1]])
+            self.assertEqual(first["line"], [[x0, y0], [middle - back, y0]])
+            self.assertEqual(second["line"], [[middle + back, y1], [x1, y1]])
+            self.assertEqual([first.get("flat"), second.get("flat")], flat)
+        self.assertGreater(system["inset"], 0)
+        # 평평한 끝은 그 넷뿐입니다.
+        self.assertEqual([item["id"] for item in system["segments"] if "flat" in item], ["A1", "A2", "D1", "D2"])
+
+    def test_the_split_top_bar_is_the_whole_bar_cut_straight_down(self):
+        # 두 조각의 윤곽을 합치면 통짜 막대와 같습니다: 바깥쪽 끝은 그대로 뾰족하고, 자른 자리는 수직선 하나입니다.
+        system, stroke = page_data()["system"], SegmentStyle().stroke
+        by_id = {item["id"]: item for item in system["segments"]}
+        flats = {"start": (True, False), "end": (False, True)}
+        for parent in ("A", "D"):
+            whole = segments.bar_corners(SEGMENT_LINES[parent], stroke)
+            first, second = (
+                segments.bar_corners(by_id[name]["line"], stroke, flats[by_id[name]["flat"]]) for name in (parent + "1", parent + "2")
+            )
+            middle = (SEGMENT_LINES[parent][0][0] + SEGMENT_LINES[parent][1][0]) / 2
+            self.assertEqual(sorted(set(first) | set(second)), sorted(set(whole) | {(middle, y) for _, y in whole if y != SEGMENT_LINES[parent][0][1]}))
+            self.assertEqual(len(first), 5)
+            self.assertEqual(len(second), 5)
+            self.assertEqual(max(x for x, _ in first), middle)
+            self.assertEqual(min(x for x, _ in second), middle)
 
     def test_extra_segments_sit_between_cells(self):
         system, style = page_data()["system"], SegmentStyle()
@@ -202,6 +225,24 @@ class CoreScriptTest(unittest.TestCase):
         self.assertEqual(len(theirs), len(TRIM_CASES))
         for case, outlines in zip(TRIM_CASES, theirs):
             assert_same_outlines(self, outlines, segments.trim_outlines(case["shapes"], case["gap"]), case["label"])
+
+    def test_every_level_is_drawn_like_the_reader_and_the_font_draw_it(self):
+        # 작업대의 처음 체계를 Python의 판독 모듈로 읽어 단계마다 깎아 봅니다. 끝 모양(flat) · 깎임 순서 · 굵기 배율이
+        # 양쪽에서 같은 뜻으로 읽혀야 같은 윤곽이 나옵니다. 폰트 빌더는 이 판독 결과로 글리프를 그립니다.
+        system, style = segsystem.parse_system(page_data()["system"]), SegmentStyle()
+        levels = self.result["facts"]["levels"]
+        self.assertEqual(len(levels), system.levels)
+        flat_seen = 0
+        for level, theirs in enumerate(levels):
+            visible = system.frontier(level, extra=True)
+            self.assertEqual([name for name, _ in theirs], [item.id for item in visible], level)
+            shapes = [
+                {"kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight, "rank": item.rank, "flat": item.flat}
+                for item in visible
+            ]
+            assert_same_outlines(self, [outline for _, outline in theirs], segments.trim_outlines(shapes, style.gap), level)
+            flat_seen += sum(len(outline) == 5 for (_, outline), item in zip(theirs, visible) if any(item.flat))
+        self.assertEqual(flat_seen, 4)  # 16세그먼트 단계의 A1 · A2 · D1 · D2
 
     def test_worn_out_segments_agree_with_the_python_side(self):
         # "깎고 나면 거의 남지 않는다"의 판정이 양쪽에서 같습니다.

@@ -26,6 +26,7 @@ __all__ = [
     "MAX_SCALE",
     "MAX_GAP",
     "MIN_KEPT",
+    "POINTED",
     "Point",
     "SegmentStyle",
     "signed_area",
@@ -105,21 +106,33 @@ def _convex_overlap(first, second, slack: float = 0) -> bool:
 FloatPoint = tuple[float, float]
 
 
-def bar_corners(line, thickness: float) -> list[FloatPoint]:
-    """막대의 윤곽: 중심선을 따라가는, 양 끝이 뾰족한 육각형. 뾰족한 끝은 끝점보다 두께의 절반만큼 더 나갑니다."""
+POINTED = (False, False)  # 막대의 두 끝(중심선의 첫 점 쪽, 둘째 점 쪽)이 평평한가. 기본은 둘 다 뾰족합니다
+
+
+def _length(dx: float, dy: float) -> float:
+    """길이. `math.hypot`을 쓰지 않습니다 — JavaScript의 것과 마지막 자리가 다를 수 있어서, 경계에서 두 쪽의 결과가 갈립니다."""
+    return math.sqrt(dx * dx + dy * dy)
+
+
+def bar_corners(line, thickness: float, flat=POINTED) -> list[FloatPoint]:
+    """막대의 윤곽: 중심선을 따라가는, 끝이 뾰족한 육각형. 뾰족한 끝은 끝점보다 두께의 절반만큼 더 나갑니다.
+
+    `flat`은 (첫 끝, 둘째 끝)이 평평한지입니다. 평평한 끝은 끝점에서 중심선에 수직으로 잘린 모양입니다 —
+    그쪽에 이어질 세그먼트가 없는 끝(통짜 막대를 세로로 나눈 자리)에 씁니다.
+    """
     (x0, y0), (x1, y1) = line
-    length = math.hypot(x1 - x0, y1 - y0)
+    length = _length(x1 - x0, y1 - y0)
     ux, uy = (x1 - x0) / length, (y1 - y0) / length
     nx, ny = -uy, ux
     half = thickness / 2
-    return [
-        (x0 - ux * half, y0 - uy * half),
-        (x0 + nx * half, y0 + ny * half),
-        (x1 + nx * half, y1 + ny * half),
-        (x1 + ux * half, y1 + uy * half),
-        (x1 - nx * half, y1 - ny * half),
-        (x0 - nx * half, y0 - ny * half),
-    ]
+    corners = []
+    if not flat[0]:
+        corners.append((x0 - ux * half, y0 - uy * half))
+    corners += [(x0 + nx * half, y0 + ny * half), (x1 + nx * half, y1 + ny * half)]
+    if not flat[1]:
+        corners.append((x1 + ux * half, y1 + uy * half))
+    corners += [(x1 - nx * half, y1 - ny * half), (x0 - nx * half, y0 - ny * half)]
+    return corners
 
 
 def _clip(polygon: list[FloatPoint], ox: float, oy: float, nx: float, ny: float, limit: float) -> list[FloatPoint]:
@@ -150,23 +163,34 @@ def _touches_circle(polygon: list[FloatPoint], cx: float, cy: float, radius: flo
     return all(turn > 0 for turn in turns) or all(turn < 0 for turn in turns)
 
 
+def _kept(polygon: list[FloatPoint], cut) -> float:
+    """윤곽을 직선 하나로 잘랐을 때 남는 넓이(의 두 배)."""
+    clipped = _clip(polygon, *cut)
+    return abs(_shoelace(clipped)) if len(clipped) >= 3 else 0.0
+
+
 def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
     """겹치는 세그먼트를 깎은 윤곽들. 막대마다 윤곽을, 점은 `None`을 돌려줍니다(점은 깎지 않습니다).
 
-    `shapes`의 항목: `{"kind": "bar", "line": ((x0, y0), (x1, y1)), "thickness": 두께, "rank": 순서}` 또는
+    `shapes`의 항목: `{"kind": "bar", "line": ((x0, y0), (x1, y1)), "thickness": 두께, "rank": 순서}`
+    (끝이 평평한 막대는 `"flat": (첫 끝, 둘째 끝)`을 더합니다) 또는
     `{"kind": "dot", "at": (x, y), "thickness": 지름, "rank": 순서}`.
 
-    순서(rank)가 큰 막대는, 순서가 작은 세그먼트 가운데 **실제로 겹치는 것**마다 직선 하나로 잘립니다.
-    막대의 가운데가 있는 쪽이 남습니다.
+    순서(rank)가 큰 막대는, 순서가 작은 세그먼트 가운데 **깎기 전의 도형이 겹치는 것**마다 직선 하나로 잘립니다.
+    막대의 가운데가 있는 쪽이 남습니다. 자를지와 어느 직선으로 자를지는 깎기 전의 도형으로만 정하므로,
+    세그먼트를 적은 순서와 무관합니다.
 
-    - 보통은 상대의 긴 변에 나란한 직선입니다. 상대의 가장자리에서 `gap`만큼 떨어진 자리입니다.
-    - 막대의 가운데가 상대의 중심선을 길게 늘인 띠 안에 있으면서 상대의 끝 너머에 있으면(끝과 끝이 마주 보는
-      배치), 상대의 축에 수직인 직선으로 자릅니다. 상대의 뾰족한 끝에서 `gap`만큼 떨어진 자리입니다.
+    - 상대의 긴 변에 나란한 직선: 상대의 가장자리에서 `gap`만큼 떨어진 자리. 막대의 가운데가 상대의 띠
+      (중심선을 길게 늘인 것) 밖에 있을 때 쓸 수 있습니다.
+    - 상대의 축에 수직인 직선: 상대의 끝(뾰족한 끝이면 그 끝)에서 `gap`만큼 떨어진 자리. 막대의 가운데가
+      축 방향으로 상대의 끝 너머에 있을 때 쓸 수 있습니다(끝과 끝이 마주 보는 배치).
+    - 둘 다 쓸 수 있으면 막대가 더 많이 남는 쪽을 고릅니다.
     - 막대의 가운데가 상대의 도형 안에 있으면(가로질러 놓인 배치) 깎지 않습니다. 이때는 겹침이 남습니다.
 
     자르고 나서 남는 것이 없으면 그 막대의 윤곽은 빈 목록입니다.
     """
-    whole = [bar_corners(shape["line"], shape["thickness"]) if shape["kind"] == "bar" else None for shape in shapes]
+    flats = [tuple(shape.get("flat", POINTED)) if shape["kind"] == "bar" else None for shape in shapes]
+    whole = [bar_corners(shape["line"], shape["thickness"], flats[index]) if shape["kind"] == "bar" else None for index, shape in enumerate(shapes)]
     result: list[list[FloatPoint] | None] = []
     for index, shape in enumerate(shapes):
         polygon = whole[index]
@@ -175,49 +199,60 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
             continue
         (x0, y0), (x1, y1) = shape["line"]
         mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+        cuts = []
         for other_index, other in enumerate(shapes):
             if other_index == index or other["rank"] >= shape["rank"]:
                 continue
-            if not polygon:  # 이미 남은 것이 없습니다
-                break
             half = other["thickness"] / 2
             if other["kind"] == "bar":
                 if not _convex_overlap(polygon, whole[other_index], 1e-9):
                     continue
                 (ox, oy), (px, py) = other["line"]
-                length = math.hypot(px - ox, py - oy)
-                nx, ny = -(py - oy) / length, (px - ox) / length
+                length = _length(px - ox, py - oy)
+                ux, uy = (px - ox) / length, (py - oy) / length
+                nx, ny = -uy, ux
                 side = (mx - ox) * nx + (my - oy) * ny
+                along = (mx - ox) * ux + (my - oy) * uy
+                start_flat, end_flat = flats[other_index]
+                if abs(side) <= half:
+                    # 가운데가 상대의 띠 안에 있습니다. 뾰족한 끝은 이 옆자리에서 끝점 너머로 (half − |side|)만큼 나갑니다.
+                    before = 0 if start_flat else half - abs(side)
+                    after = 0 if end_flat else half - abs(side)
+                    if -before <= along <= length + after:
+                        continue  # 상대의 도형 안: 가로질러 놓인 배치
+                candidates = []
                 if abs(side) > half:
                     sign = 1 if side > 0 else -1
-                    cut = _clip(polygon, ox, oy, sign * nx, sign * ny, half + gap)
-                else:
-                    # 가운데가 상대의 띠 안에 있습니다. 상대의 축을 따라 어디인지 봅니다.
-                    ux, uy = (px - ox) / length, (py - oy) / length
-                    along = (mx - ox) * ux + (my - oy) * uy
-                    reach = half - abs(side)  # 이 옆자리에서 뾰족한 끝이 끝점 너머로 나가는 길이
-                    if -reach <= along <= length + reach:
-                        continue  # 상대의 도형 안: 가로질러 놓인 배치
-                    if along < 0:
-                        cut = _clip(polygon, ox, oy, -ux, -uy, half + gap)
-                    else:
-                        cut = _clip(polygon, px, py, ux, uy, half + gap)
+                    candidates.append((ox, oy, sign * nx, sign * ny, half + gap))
+                if along < 0:
+                    candidates.append((ox, oy, -ux, -uy, (0 if start_flat else half) + gap))
+                if along > length:
+                    candidates.append((px, py, ux, uy, (0 if end_flat else half) + gap))
+                best = candidates[0]
+                for candidate in candidates[1:]:
+                    if _kept(polygon, candidate) > _kept(polygon, best):
+                        best = candidate
+                cuts.append(best)
             else:
                 ox, oy = other["at"]
                 if not _touches_circle(polygon, ox, oy, half):
                     continue
-                distance = math.hypot(mx - ox, my - oy)
+                distance = _length(mx - ox, my - oy)
                 if distance <= half:
                     continue
-                cut = _clip(polygon, ox, oy, (mx - ox) / distance, (my - oy) / distance, half + gap)
-            polygon = cut if len(cut) >= 3 and abs(_shoelace(cut)) > 1e-6 else []
+                cuts.append((ox, oy, (mx - ox) / distance, (my - oy) / distance, half + gap))
+        for cut in cuts:
+            if not polygon:  # 이미 남은 것이 없습니다
+                break
+            clipped = _clip(polygon, *cut)
+            polygon = clipped if len(clipped) >= 3 and abs(_shoelace(clipped)) > 1e-6 else []
         result.append(polygon)
     return result
 
 
-def too_little_left(line, thickness: float, outline) -> bool:
+def too_little_left(line, thickness: float, outline, flat=POINTED) -> bool:
     """깎고 난 윤곽이 막대의 원래 넓이의 `MIN_KEPT`보다 적게 남았는가. 빈 윤곽도 그렇습니다."""
-    return abs(_shoelace(list(outline))) < MIN_KEPT * abs(_shoelace(bar_corners(line, thickness)))
+    return abs(_shoelace(list(outline))) < MIN_KEPT * abs(_shoelace(bar_corners(line, thickness, flat)))
 
 
 def _shoelace(contour) -> float:
@@ -255,7 +290,7 @@ class SegmentStyle:
     """켜진 세그먼트가 어떻게 생겼는가. 어느 세그먼트를 켜는지와는 관계없습니다.
 
     말이 되지 않는 값(두께 0, 칸보다 좁은 폭, 세로 치수를 벗어나는 도형, 겹치는 쪽을 깎고 나면
-    거의 남지 않는 세그먼트)이면 `ValueError`를 냅니다.
+    거의 남지 않는 세그먼트, 깎고도 순서가 다른 세그먼트와 겹치는 굵기)이면 `ValueError`를 냅니다.
     """
 
     stroke: float = 18.0
@@ -296,6 +331,16 @@ class SegmentStyle:
                     f"세그먼트 {segment}: 겹치는 쪽을 깎고 나면 거의 남지 않습니다 "
                     f"(stroke {self.stroke:g}, gap {self.gap:g}). 두께나 틈을 줄여야 합니다"
                 )
+        # 아주 굵으면 세그먼트의 가운데가 다른 세그먼트의 도형 안에 들어가고, 그런 쌍은 깎지 않으므로 겹친 채 남습니다.
+        # 켜도 다른 세그먼트에 가려 보이지 않는 세그먼트가 생기므로 받지 않습니다.
+        trimmed = _layout(self.stroke, self.gap)
+        names = list(SEGMENT_LINES)
+        for position, first in enumerate(names):
+            for second in names[position + 1 :]:
+                if SEGMENT_RANK[first] != SEGMENT_RANK[second] and _convex_overlap(list(trimmed[first]), list(trimmed[second]), 1e-9):
+                    raise ValueError(
+                        f"세그먼트 {first}와 {second}: 겹치는 쪽을 깎고도 겹칩니다 (stroke {self.stroke:g}). 두께를 줄여야 합니다"
+                    )
         outlines = [self.outline(segment) for segment in SEGMENT_LINES]
         if any(len(outline) < 3 or signed_area(outline) == 0 for outline in outlines):
             raise ValueError(f"stroke({self.stroke:g})가 너무 가늘어 세그먼트의 도형이 사라집니다")
@@ -317,11 +362,9 @@ class SegmentStyle:
     def overlapping_pairs(self) -> list[tuple[str, str]]:
         """깎고 난 뒤에도 도형이 서로 겹치는 세그먼트의 쌍.
 
-        순서가 다른 세그먼트끼리는 깎아서 겹치지 않게 하므로, 남는 것은 보통 순서가 같은 세그먼트끼리의
-        겹침입니다(아주 굵은 두께에서 8자 테두리의 모서리가 겹칩니다). 그보다도 굵어서 세그먼트의 가운데가
-        다른 세그먼트의 도형 안에 들어가면(가로질러 놓인 것으로 보고 깎지 않습니다) 순서가 다른 쌍도 남습니다.
-        겹치는 두 세그먼트를 함께 켜면 한 글리프 안에서 윤곽이 겹치고, 폰트 빌더는 그런 글리프에
-        "윤곽이 겹친다"는 표시를 답니다.
+        순서가 다른 세그먼트끼리는 깎아서 겹치지 않게 하므로(깎고도 겹치는 굵기는 받지 않습니다), 남는 것은
+        순서가 같은 세그먼트끼리의 겹침입니다(아주 굵은 두께에서 8자 테두리의 모서리가 겹칩니다). 겹치는 두
+        세그먼트를 함께 켜면 한 글리프 안에서 윤곽이 겹치고, 폰트 빌더는 그런 글리프에 "윤곽이 겹친다"는 표시를 답니다.
         """
         outlines = {name: self.outline(name) for name in SEGMENT_LINES}
         names = list(outlines)

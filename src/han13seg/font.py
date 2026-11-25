@@ -33,6 +33,7 @@ fontTools와 brotli가 있어야 합니다: `pip install "han13seg[font]"`.
 from __future__ import annotations
 
 import calendar
+import hashlib
 import math
 import re
 import time
@@ -143,15 +144,16 @@ class AsciiGlyphs:
     """한글이 아닌 글자(인쇄되는 ASCII)의 글리프. 세그먼트 작업대가 내보낸 파일에서 옵니다(`segsystem.load`).
 
     `level`은 어느 단계의 세그먼트로 그릴지입니다(0이 가장 거친 단계). 주지 않으면 가장 세밀한 단계입니다.
-    `source`는 출처 표시입니다. 적으면 폰트의 버전 문자열에 덧붙습니다.
+    `source`는 출처 표시입니다. 적으면 폰트의 버전 문자열에 덧붙습니다. 파일에서 읽을 때는 `AsciiGlyphs.from_file`을
+    쓰면 출처 표시가 저절로 붙습니다(적지 않으면, 글리프가 달라도 버전 문자열이 같은 폰트가 나옵니다).
     `extras`가 거짓이면 추가(+) 묶음 없이 그립니다. 그때의 모양을 따로 정한 글자(마침표 · 쉼표)는 그 모양으로
     그려지고, 따로 정하지 않았는데 추가 묶음만 켜던 글자는 빈 칸이 됩니다(`blank_codes`).
 
     패키지에 든 표는 `AsciiGlyphs.builtin(13)`처럼 세그먼트의 수로 고릅니다.
 
     켜진 자리가 모두 추가(+) 묶음인 글자(마침표 · 쉼표)는 앞 칸에 붙을 수 있으면 폭 없이 칸과 칸 사이에
-    그려집니다. 붙을 수 없으면(앞에 칸이 없거나, 앞 칸에 이미 하나가 붙었거나, 앞 칸이 같은 세그먼트를 켜고
-    있으면) 제 칸을 가집니다. 세그먼트 작업대의 미리보기와 같은 규칙이고, 잠정 동작입니다.
+    그려집니다. 붙을 수 없으면(앞에 칸이 없거나, 앞이 빈 칸이거나, 앞 칸에 이미 하나가 붙었거나, 앞 칸이 같은
+    세그먼트를 켜고 있으면) 제 칸을 가집니다. 세그먼트 작업대의 미리보기와 같은 규칙이고, 잠정 동작입니다.
     """
 
     glyphs: segsystem.SegmentGlyphs
@@ -173,6 +175,18 @@ class AsciiGlyphs:
         """패키지에 든 표. `segments`는 세그먼트의 수(13 · 14 · 16)이고, 주지 않으면 기본 단계(16)입니다."""
         table = asciitable.table(segments)
         return cls(table.glyphs, table.level, f"ascii{table.segments}{'' if extras else '-noextra'} {table.sha256[:8]}", extras)
+
+    @classmethod
+    def from_file(cls, path: str | Path, level: int | None = None, *, extras: bool = True) -> AsciiGlyphs:
+        """세그먼트 글리프 파일에서 읽습니다. 읽을 수 없거나 말이 되지 않으면 `ValueError`를 냅니다.
+
+        출처 표시는 패키지에 든 표와 같은 꼴입니다: 그 단계의 세그먼트 수와 파일 내용의 해시 앞자리
+        (`ascii16 1a2b3c4d`). 파일의 이름이나 경로는 적지 않습니다.
+        """
+        raw = segsystem.read_bytes(path)
+        glyphs = segsystem.from_bytes(raw)
+        count = glyphs.system.counts()[cls(glyphs, level, extras=extras).resolved_level][0]  # 단계가 맞는지도 여기서 확인됩니다
+        return cls(glyphs, level, f"ascii{count}{'' if extras else '-noextra'} {hashlib.sha256(raw).hexdigest()[:8]}", extras)
 
     @property
     def resolved_level(self) -> int:
@@ -288,7 +302,7 @@ def _ascii_outlines(ascii_set: AsciiGlyphs, style: SegmentStyle) -> dict[str, li
     """그 단계에서 보이는 세그먼트의 윤곽(폰트 좌표). 겹치는 쪽을 깎은 것입니다. 이름의 순서는 체계에 적힌 순서."""
     visible = ascii_set.glyphs.system.frontier(ascii_set.resolved_level, extra=ascii_set.extras)
     shapes = [
-        {"kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight, "rank": item.rank}
+        {"kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight, "rank": item.rank, "flat": item.flat}
         for item in visible
     ]
     result: dict[str, list[Point] | _Dot] = {}
@@ -298,7 +312,7 @@ def _ascii_outlines(ascii_set: AsciiGlyphs, style: SegmentStyle) -> dict[str, li
             contour: list[Point] | _Dot = _Dot(cx, cy, max(1, round(shape["thickness"] * style.scale / 2)))
             points = [(cx, cy - contour.r), (cx, cy + contour.r)]
         else:
-            if too_little_left(item.line, shape["thickness"], outline):
+            if too_little_left(item.line, shape["thickness"], outline, item.flat):
                 raise ValueError(f"{item.id}: 겹치는 쪽을 깎고 나면 거의 남지 않습니다. 세그먼트의 자리나 깎임 순서, 두께 · 틈을 고쳐야 합니다")
             contour = points = clockwise(_tidy([style.to_font(x, y) for x, y in outline]))
             if len(points) < 3 or signed_area(points) == 0:
@@ -421,8 +435,9 @@ def glyph_names_for(text: str, *, ascii: AsciiGlyphs | None = DEFAULT_ASCII) -> 
     `space`, 폰트에 없는 글자는 `.notdef`로 적습니다. 실제 화면에서는 폰트에 없는 글자를
     텍스트 엔진이 다른 폰트로 넘기는 것이 보통입니다.
 
-    마침표 · 쉼표처럼 추가(+) 묶음만 켠 글자는, 앞에 칸이 있고 그 칸에 아직 붙은 것이 없고 그 칸이
-    같은 세그먼트를 켜고 있지 않으면 앞 칸에 붙습니다. 그렇지 않으면 제 칸을 가집니다.
+    마침표 · 쉼표처럼 추가(+) 묶음만 켠 글자는, 앞에 글자의 칸이 있고 그 칸에 아직 붙은 것이 없고 그 칸이
+    같은 세그먼트를 켜고 있지 않으면 앞 칸에 붙습니다. 그렇지 않으면 제 칸을 가집니다. 빈 칸(공백)에는
+    붙지 않습니다 — 브라우저가 줄의 처음과 끝에서 공백을 없애므로, 공백에 붙은 글자는 줄 밖으로 나갈 수 있습니다.
     """
     shown = _ascii_shown(ascii) if ascii else {}
     marks = set(_ascii_marks(ascii, shown)) if ascii else set()
@@ -435,7 +450,7 @@ def glyph_names_for(text: str, *, ascii: AsciiGlyphs | None = DEFAULT_ASCII) -> 
             host = set()
         elif char in (" ", _NBSP):
             names.append("space")
-            host = set()
+            host = None  # 빈 칸에는 붙지 않습니다
         elif code in shown:
             lit = set(shown[code])
             if code in marks and host is not None and not host & lit:
@@ -471,9 +486,10 @@ def _features(*, ghost: bool = False, ascii_cells: list[str] | None = None, atta
     """`ccmp`의 치환 규칙. 음절은 초성별 룩업 19개로 나눕니다(다중 치환).
 
     ASCII가 있으면 그 뒤에 룩업이 하나 붙습니다(`mark_attach`, 문맥 치환): 마침표 · 쉼표처럼 추가(+) 묶음만
-    켠 글자를, 붙을 수 있는 칸 바로 뒤에서 "앞 칸에 붙은 모양"으로 바꿉니다. 붙을 수 있는 칸은 한글의 칸 ·
-    빈 칸 · 같은 세그먼트를 켜지 않은 ASCII 칸입니다. 붙은 모양은 그 목록에 없으므로 한 칸에는 하나만 붙습니다.
-    음절이 칸으로 풀린 뒤에 적용됩니다.
+    켠 글자를, 붙을 수 있는 칸 바로 뒤에서 "앞 칸에 붙은 모양"으로 바꿉니다. 붙을 수 있는 칸은 한글의 칸과
+    같은 세그먼트를 켜지 않은 ASCII 칸입니다. 붙은 모양은 그 목록에 없으므로 한 칸에는 하나만 붙습니다.
+    빈 칸(공백)은 그 목록에 넣지 않습니다 — 브라우저는 글을 다 풀어 놓은 뒤에 줄의 처음과 끝의 공백을 없애므로,
+    공백에 붙은 글자가 줄 밖에 그려질 수 있습니다. 음절이 칸으로 풀린 뒤에 적용됩니다.
 
     꺼진 세그먼트가 보이는 폰트(`ghost`)에는 맨 끝에 룩업이 더 붙습니다: 칸 글리프마다 그 앞에
     `under`를 놓습니다. 풀린 칸에도 낱자모의 칸에도 똑같이 놓이고, 앞 칸에 붙은 글자에는 놓이지 않습니다.
@@ -491,7 +507,7 @@ def _features(*, ghost: bool = False, ascii_cells: list[str] | None = None, atta
         name = f"syllable_{(code - 0xAC00) // 588:02d}"
         lookups.setdefault(name, []).append(rule(_syllable_name(code), jamo.decompose(chr(code))))
     if attach:
-        plain = " ".join(["space", *map(cell_glyph_name, cells.GLYPH_MASKS)])
+        plain = " ".join(map(cell_glyph_name, cells.GLYPH_MASKS))
         lookups["mark_attach"] = [
             f"sub [{plain} {' '.join(hosts)}] {name}' by {attached};" if hosts else f"sub [{plain}] {name}' by {attached};"
             for name, (attached, hosts) in attach.items()

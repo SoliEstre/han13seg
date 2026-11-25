@@ -123,7 +123,8 @@ def _font(args: argparse.Namespace) -> int:
                         "--ascii-level 없이 만들면 가장 세밀한 단계로 만들어집니다"
                     )
                 level = matches[0]
-            ascii_set = font.AsciiGlyphs(loaded, level, extras=extras)
+            # 파일을 다시 읽어 출처 표시(세그먼트의 수 · 내용의 해시 앞자리)를 붙입니다 — 버전 문자열에 들어갑니다.
+            ascii_set = font.AsciiGlyphs.from_file(args.ascii, level, extras=extras)
     except ValueError as error:
         print(f"ASCII 글리프를 쓸 수 없습니다: {error}", file=sys.stderr)
         return 2
