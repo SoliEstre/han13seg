@@ -33,6 +33,7 @@
 | `src/han13seg/` | 글리프 검증기와 변환 코어 (Python) | 개발 중 |
 | `src/han13seg/font.py` | 폰트 빌더 (TrueType · WOFF2) | 개발 빌드 |
 | `src/han13seg/segments.py` | 세그먼트의 위치와 생김새 (폰트와 조정 도구가 함께 씁니다) | |
+| `src/han13seg/segsystem.py` | 세그먼트 작업대가 내보낸 파일(세그먼트 체계 · 글리프)을 읽고 검사합니다 | 시험판 |
 | `tools/segment-style/index.html` | 세그먼트 생김새 조정 도구. 브라우저에서 바로 엽니다 | |
 | `tools/segment-lab/index.html` | 세그먼트 작업대: 영문 · 숫자 · 기호의 글리프 에디터와 세그먼트 디자이너. 브라우저에서 바로 엽니다 | 시험판 |
 | `tools/gen_glyph_table.py` | 글리프 정의에서 코드가 쓰는 표를 만드는 스크립트 | |
@@ -173,6 +174,22 @@ python -m han13seg font --ghost-alpha 0.15 --out build/font   # 옅은 정도를
 - **Firefox는 공백만 든 글 조각을 그리지 않습니다**(빈 칸만 있는 줄, 공백만 든 `<span>` — `white-space: pre`나 U+00A0이어도 마찬가지입니다). 글자와 한 조각에 든 공백은 그립니다. 보이지 않는 장식선을 주면 공백만 든 글도 그립니다: `text-decoration: underline transparent`. Chrome · Edge에는 이것이 없어도 됩니다.
 - 확인한 환경: Windows의 Chrome · Edge · Firefox(옅은 층이 켜진 세그먼트 아래에 그려지는지 · 켜진 세그먼트가 글자색인지 · 빈 칸을 화면의 색으로 확인. Firefox의 빈 칸은 위의 장식선을 준 경우와 글자에 붙은 공백에서), DirectWrite · WPF(폭). Safari에서는 지금의 구조로는 아직 확인하지 못했습니다.
 - 이름(`Han13Seg Ghost`)과 옅은 정도는 잠정값입니다. Python에서는 `han13seg.font.write_font(out, ghost=GhostLayer(alpha=0.15))`.
+
+### 영문 · 숫자 · 기호 넣기 (시험판)
+
+세그먼트 작업대에서 정해 내보낸 글리프 파일을 주면, 인쇄되는 ASCII(U+0021–U+007E)가 폰트에 함께 들어갑니다. 주지 않으면 지금처럼 한글과 공백만 듭니다.
+
+```sh
+python -m han13seg font --ascii ascii16seg.json --out build/font                    # 가장 세밀한 단계로
+python -m han13seg font --ascii ascii13seg.json --ascii-level 13 --out build/font   # 13세그먼트 단계로
+python -m han13seg font --ghost --ascii ascii16seg.json --out build/font            # 꺼진 세그먼트 폰트에도
+```
+
+- 글리프는 그 단계에서 보이는 세그먼트로 그립니다(16이면 위 · 아래 · 가운데 가로가 둘로 나뉜 모습). 겹치는 세그먼트를 깎는 것은 한글과 같습니다.
+- 켜진 자리가 모두 추가(+) 묶음인 글자(마침표 · 쉼표)는 **폭이 없고**, 앞 칸과 다음 칸 사이에 그려집니다. 하드웨어에서 "16 + 2"가 한 자리인 것을 따른 잠정 동작입니다. 줄의 맨 앞에 오면 점의 절반이 줄 밖으로 나갑니다.
+- 꺼진 세그먼트 폰트에서는 ASCII 칸에 그 단계의 세그먼트 전부(추가 묶음 포함)가 옅게 깔립니다.
+- 파일은 만들 때 읽습니다. 글리프의 값은 이 레포에 들어 있지 않습니다. Python에서는 `han13seg.segsystem.load(path)`로 읽어 `han13seg.font.AsciiGlyphs(glyphs, level)`로 넘깁니다.
+- 변환 코어(`encode` · `decode`)는 아직 ASCII를 다루지 않습니다.
 
 ### 세그먼트의 생김새 조정
 

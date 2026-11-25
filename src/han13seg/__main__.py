@@ -92,8 +92,28 @@ def _font(args: argparse.Namespace) -> int:
     except ValueError as error:
         print(f"이 값으로는 폰트를 만들 수 없습니다: {error}", file=sys.stderr)
         return 2
+    ascii_set = None
+    if args.ascii is not None:
+        try:
+            from . import segsystem
+
+            loaded = segsystem.load(args.ascii)
+            level = None
+            if args.ascii_level is not None:
+                # 세그먼트의 수(13 · 14 · 16)로 단계를 고릅니다
+                counts = [plain for plain, _ in loaded.system.counts()]
+                if args.ascii_level not in counts:
+                    raise ValueError(f"이 파일에는 {args.ascii_level}세그먼트 단계가 없습니다 (있는 것: {', '.join(map(str, counts))})")
+                level = counts.index(args.ascii_level)
+            ascii_set = font.AsciiGlyphs(loaded, level)
+        except ValueError as error:
+            print(f"ASCII 글리프를 쓸 수 없습니다: {error}", file=sys.stderr)
+            return 2
     try:
-        paths = font.write_font(args.out, style=style, ghost=ghost)
+        paths = font.write_font(args.out, style=style, ghost=ghost, ascii=ascii_set)
+    except ValueError as error:  # 글리프의 도형을 만들 수 없는 경우
+        print(f"이 값으로는 폰트를 만들 수 없습니다: {error}", file=sys.stderr)
+        return 2
     except ImportError as error:  # WOFF2에는 brotli가 필요합니다
         print(f'WOFF2를 쓰려면 brotli가 필요합니다: pip install "han13seg[font]" ({error})', file=sys.stderr)
         return 2
@@ -153,6 +173,8 @@ def main(argv: list[str] | None = None) -> int:
     font.add_argument("--gap", type=float, help="겹치는 세그먼트를 깎아 낼 때 두는 틈 (기본값은 SegmentStyle에 있습니다)")
     font.add_argument("--ghost", action="store_true", help="꺼진 세그먼트가 옅게 보이는 폰트를 만듭니다 (Han13Seg Ghost)")
     font.add_argument("--ghost-alpha", type=float, metavar="0-1", help="옅은 층의 진하기. 주면 --ghost도 켜집니다 (기본 0.25)")
+    font.add_argument("--ascii", metavar="FILE", help="세그먼트 작업대가 내보낸 글리프 파일. 한글이 아닌 글자(ASCII)를 폰트에 넣습니다")
+    font.add_argument("--ascii-level", type=int, metavar="N", help="ASCII를 몇 세그먼트로 그릴지 (예: 13 · 14 · 16). 기본은 가장 세밀한 단계")
     font.set_defaults(run=_font)
 
     args = parser.parse_args(argv)

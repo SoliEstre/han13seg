@@ -9,6 +9,7 @@
 | 결합형 자모 U+1100 · U+1161 · U+11A8대 | 칸 글리프에 직접 매핑. 겹받침 종성은 두 칸으로 풉니다 |
 | 호환 자모 U+3131–U+3163 | 칸 글리프에 직접 매핑. 겹자음은 두 칸으로 풉니다 |
 | 공백 U+0020 · U+00A0 | 빈 칸 |
+| 인쇄되는 ASCII U+0021–U+007E | `AsciiGlyphs`를 줬을 때만. 세그먼트 작업대에서 정한 글리프를 그 단계의 세그먼트로 그립니다 |
 
 fontTools와 brotli가 있어야 합니다: `pip install "han13seg[font]"`.
 
@@ -28,10 +29,12 @@ fontTools와 brotli가 있어야 합니다: `pip install "han13seg[font]"`.
 from __future__ import annotations
 
 import calendar
+import math
 import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
@@ -39,8 +42,9 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.tables._g_l_y_f import flagOverlapSimple
 
-from . import cells, jamo
-from .segments import BOX_BOTTOM, BOX_LEFT, BOX_RIGHT, BOX_TOP, SEGMENT_LINES, Point, SegmentStyle, clockwise
+from . import cells, jamo, segsystem
+from .segments import BOX_BOTTOM, BOX_LEFT, BOX_RIGHT, BOX_TOP, SEGMENT_LINES, Point, SegmentStyle, clockwise, signed_area, trim_outlines
+from .segments import _convex_overlap, _tidy
 
 __all__ = [
     "UNITS_PER_EM",
@@ -48,6 +52,8 @@ __all__ = [
     "SegmentStyle",
     "FontNames",
     "GhostLayer",
+    "AsciiGlyphs",
+    "ascii_glyph_name",
     "GHOST_GLYPH",
     "UNDER_GLYPH",
     "glyph_order",
@@ -124,14 +130,61 @@ class GhostLayer:
             raise ValueError("alpha가 0이면 옅은 층이 보이지 않습니다")
 
 
-def _glyph(contours: list[list[Point]], *, overlapping: bool = False):
+@dataclass(frozen=True)
+class AsciiGlyphs:
+    """한글이 아닌 글자(인쇄되는 ASCII)의 글리프. 세그먼트 작업대가 내보낸 파일에서 옵니다(`segsystem.load`).
+
+    `level`은 어느 단계의 세그먼트로 그릴지입니다(0이 가장 거친 단계). 주지 않으면 가장 세밀한 단계입니다.
+    켜진 자리가 모두 추가(+) 묶음인 글자(마침표 · 쉼표)는 폭이 없고, 앞 칸과 다음 칸 사이에 그려집니다. 잠정 동작입니다.
+    """
+
+    glyphs: segsystem.SegmentGlyphs
+    level: int | None = None
+
+    def __post_init__(self) -> None:
+        levels = self.glyphs.system.levels
+        if self.level is not None and not (isinstance(self.level, int) and not isinstance(self.level, bool) and 0 <= self.level < levels):
+            raise ValueError(f"단계는 0에서 {levels - 1} 사이입니다: {self.level!r}")
+
+    @property
+    def resolved_level(self) -> int:
+        return self.glyphs.system.levels - 1 if self.level is None else self.level
+
+
+class _Dot(NamedTuple):
+    """점 세그먼트의 윤곽(폰트 좌표): 중심과 반지름."""
+
+    cx: int
+    cy: int
+    r: int
+
+
+def _dot_polygon(dot: _Dot) -> list[Point]:
+    """겹침을 따질 때 쓰는, 원에 가까운 16각형."""
+    return [(round(dot.cx + dot.r * math.cos(-i * math.pi / 8)), round(dot.cy + dot.r * math.sin(-i * math.pi / 8))) for i in range(16)]
+
+
+def _glyph(contours: list, *, overlapping: bool = False):
     """윤곽들로 글리프를 만듭니다. `overlapping`이면 "윤곽이 겹친다"는 표시를 답니다.
 
     겹친 윤곽은 같은 방향이라 그대로 채워집니다. 표시는 겹친 자리의 가장자리를 더 곱게
-    그리라고 래스터라이저에 알려 주는 것입니다(OVERLAP_SIMPLE).
+    그리라고 래스터라이저에 알려 주는 것입니다(OVERLAP_SIMPLE). 윤곽은 점의 목록(다각형)이거나 `_Dot`(원)입니다.
     """
     pen = TTGlyphPen(None)
     for contour in contours:
+        if isinstance(contour, _Dot):
+            # 원을 2차 곡선 여덟 조각으로 그립니다(시계 방향).
+            reach = contour.r / math.cos(math.pi / 8)
+
+            def at(step: float, radius: float, dot: _Dot = contour) -> Point:
+                angle = -step * math.pi / 4
+                return round(dot.cx + radius * math.cos(angle)), round(dot.cy + radius * math.sin(angle))
+
+            pen.moveTo(at(0, contour.r))
+            for step in range(8):
+                pen.qCurveTo(at(step + 0.5, reach), at(step + 1, contour.r))
+            pen.closePath()
+            continue
         pen.moveTo(contour[0])
         for point in contour[1:]:
             pen.lineTo(point)
@@ -181,6 +234,64 @@ def cell_glyph_name(key: str) -> str:
     return f"cell{ord(key):04X}"
 
 
+def ascii_glyph_name(code: int) -> str:
+    """ASCII 글자의 글리프 이름."""
+    return f"ascii{code:04X}"
+
+
+ASCII_GHOST_GLYPH = "ghostascii"  # ASCII 칸의 세그먼트 전부 — 옅은 층의 도형
+ASCII_UNDER_GLYPH = "underascii"  # ASCII 칸 앞에 놓이는, 폭도 윤곽도 없는 글리프
+
+
+def _ascii_outlines(ascii_set: AsciiGlyphs, style: SegmentStyle) -> dict[str, list[Point] | _Dot]:
+    """그 단계에서 보이는 세그먼트의 윤곽(폰트 좌표). 겹치는 쪽을 깎은 것입니다. 이름의 순서는 체계에 적힌 순서."""
+    visible = ascii_set.glyphs.system.frontier(ascii_set.resolved_level)
+    shapes = [
+        {"kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight, "rank": item.rank}
+        for item in visible
+    ]
+    result: dict[str, list[Point] | _Dot] = {}
+    for item, shape, outline in zip(visible, shapes, trim_outlines(shapes, style.gap)):
+        if item.kind == "dot":
+            cx, cy = style.to_font(*item.at)
+            contour: list[Point] | _Dot = _Dot(cx, cy, max(1, round(shape["thickness"] * style.scale / 2)))
+            points = [(cx, cy - contour.r), (cx, cy + contour.r)]
+        else:
+            contour = points = clockwise(_tidy([style.to_font(x, y) for x, y in outline]))
+            if len(points) < 3 or signed_area(points) == 0:
+                raise ValueError(f"{item.id}: 세그먼트의 도형이 사라집니다 (두께가 너무 가늘거나 깎여서 남는 것이 없습니다)")
+        if min(y for _, y in points) < -style.descent or max(y for _, y in points) > style.ascent:
+            raise ValueError(f"{item.id}: 세그먼트가 세로 치수 밖으로 나갑니다 (허용 {-style.descent}–{style.ascent})")
+        result[item.id] = contour
+    return result
+
+
+def _ascii_glyphs(ascii_set: AsciiGlyphs, style: SegmentStyle) -> tuple[dict[str, object], set[str]]:
+    """ASCII 글리프들과, 그 가운데 폭이 없는 것(앞 칸에 붙는 것)의 이름."""
+    system, level = ascii_set.glyphs.system, ascii_set.resolved_level
+    outlines = _ascii_outlines(ascii_set, style)
+    polygons = {name: _dot_polygon(contour) if isinstance(contour, _Dot) else contour for name, contour in outlines.items()}
+    names = list(outlines)
+    overlapping = {
+        frozenset((a, b)) for index, a in enumerate(names) for b in names[index + 1 :] if _convex_overlap(polygons[a], polygons[b])
+    }
+    glyphs: dict[str, object] = {}
+    marks: set[str] = set()
+    for code in sorted(ascii_set.glyphs.glyphs):
+        shown = ascii_set.glyphs.shown(code, level)
+        contours = [outlines[name] for name in shown]
+        # 켜진 자리가 모두 추가(+) 묶음이면 폭 없이, 한 칸 앞으로 당겨 그립니다. 앞 칸과 다음 칸 사이에 놓입니다.
+        if shown and all(system.root(name).extra for name in shown):
+            marks.add(ascii_glyph_name(code))
+            contours = [
+                contour._replace(cx=contour.cx - style.advance) if isinstance(contour, _Dot) else [(x - style.advance, y) for x, y in contour]
+                for contour in contours
+            ]
+        overlap = any(frozenset((a, b)) in overlapping for index, a in enumerate(shown) for b in shown[index + 1 :])
+        glyphs[ascii_glyph_name(code)] = _glyph(contours, overlapping=overlap)
+    return glyphs, marks
+
+
 def _final_name(code: int) -> str:
     return f"final{code:04X}"
 
@@ -200,7 +311,7 @@ _COMPOUND_COMPAT_CODES = sorted(ord(key) for key in jamo.COMPOUND_FINALS)
 _SYLLABLE_CODES = range(0xAC00, 0xD7A4)
 
 
-def glyph_order(*, ghost: bool = False) -> list[str]:
+def glyph_order(*, ghost: bool = False, ascii: AsciiGlyphs | None = None) -> list[str]:
     """폰트의 글리프 순서. 글리프 번호는 이 목록의 색인입니다.
 
     `.notdef` · `space` · `unshaped`(풀리지 않음 표시) · 칸 글리프 40개(글리프 표의 순서) ·
@@ -208,6 +319,7 @@ def glyph_order(*, ghost: bool = False) -> list[str]:
 
     꺼진 세그먼트가 보이는 폰트(`ghost=True`)는 그 뒤에 글리프 둘이 붙습니다: `ghost`(세그먼트 13개
     전부 — 옅은 층의 도형) · `under`(칸 글리프 앞에 놓이는 폭 없는 글리프). 앞쪽의 번호는 보통 폰트와 같습니다.
+    ASCII 글리프(`ascii`)는 맨 뒤에, 글자 코드의 순서로 붙습니다. 둘 다이면 ASCII 칸의 옅은 층 글리프 둘이 더 붙습니다.
     """
     order = [
         ".notdef",
@@ -220,6 +332,10 @@ def glyph_order(*, ghost: bool = False) -> list[str]:
     ]
     if ghost:
         order += [GHOST_GLYPH, UNDER_GLYPH]
+    if ascii:
+        order += [ascii_glyph_name(code) for code in sorted(ascii.glyphs.glyphs)]
+        if ghost:
+            order += [ASCII_GHOST_GLYPH, ASCII_UNDER_GLYPH]
     return order
 
 
@@ -258,7 +374,7 @@ def _character_map() -> dict[int, str]:
     return cmap
 
 
-def _features(*, ghost: bool = False) -> str:
+def _features(*, ghost: bool = False, ascii_cells: list[str] | None = None) -> str:
     """`ccmp`의 다중 치환 규칙. 음절은 초성별 룩업 19개로 나눕니다.
 
     꺼진 세그먼트가 보이는 폰트(`ghost`)에는 맨 끝에 룩업이 하나 더 붙습니다: 칸 글리프마다 그 앞에
@@ -278,6 +394,8 @@ def _features(*, ghost: bool = False) -> str:
         lookups.setdefault(name, []).append(rule(_syllable_name(code), jamo.decompose(chr(code))))
     if ghost:
         lookups["ghost_under"] = [f"sub {name} by {UNDER_GLYPH} {name};" for name in map(cell_glyph_name, cells.GLYPH_MASKS)]
+        if ascii_cells:  # ASCII 칸(폭이 있는 것)에도 그 칸의 옅은 층을 앞에 놓습니다
+            lookups["ascii_under"] = [f"sub {name} by {ASCII_UNDER_GLYPH} {name};" for name in ascii_cells]
 
     parts = ["languagesystem DFLT dflt;\nlanguagesystem hang dflt;\nlanguagesystem hang KOR;\n"]
     for name, rules in lookups.items():
@@ -314,12 +432,17 @@ def _version(package_version: str | None = None) -> tuple[float, str]:
 
 
 def build_font(
-    style: SegmentStyle | None = None, names: FontNames | None = None, *, ghost: GhostLayer | None = None
+    style: SegmentStyle | None = None,
+    names: FontNames | None = None,
+    *,
+    ghost: GhostLayer | None = None,
+    ascii: AsciiGlyphs | None = None,
 ) -> TTFont:
     """폰트를 만들어 `TTFont`로 돌려줍니다. 파일로 쓰려면 `write_font`를 씁니다."""
     style = style or SegmentStyle()
     names = names or (FontNames(family=GHOST_FAMILY) if ghost else FontNames())
-    order = glyph_order(ghost=ghost is not None)
+    order = glyph_order(ghost=ghost is not None, ascii=ascii)
+    zero_width = {UNDER_GLYPH, ASCII_UNDER_GLYPH}  # 폭이 없는 글리프
 
     glyphs = {
         ".notdef": _glyph(_notdef_contours(style)),
@@ -340,19 +463,33 @@ def build_font(
         everything = (1 << len(SEGMENT_LINES)) - 1
         glyphs[GHOST_GLYPH] = _glyph(_cell_contours(everything, style), overlapping=bool(overlapping))
         glyphs[UNDER_GLYPH] = _glyph([])
+    ascii_cells: list[str] = []
+    if ascii:
+        ascii_glyphs, marks = _ascii_glyphs(ascii, style)
+        glyphs.update(ascii_glyphs)
+        zero_width |= marks
+        ascii_cells = [name for name in ascii_glyphs if name not in marks]
+        if ghost:
+            everything_ascii = list(_ascii_outlines(ascii, style).values())
+            glyphs[ASCII_GHOST_GLYPH] = _glyph(everything_ascii, overlapping=True)
+            glyphs[ASCII_UNDER_GLYPH] = _glyph([])
     for name in order:
         glyphs.setdefault(name, placeholder)
 
     builder = FontBuilder(UNITS_PER_EM, isTTF=True)
     builder.setupGlyphOrder(order)
-    builder.setupCharacterMap(_character_map())
+    cmap = _character_map()
+    if ascii:
+        cmap.update({code: ascii_glyph_name(code) for code in ascii.glyphs.glyphs})
+    builder.setupCharacterMap(cmap)
     builder.setupGlyf(glyphs)
     glyf = builder.font["glyf"]
     # 모든 글리프의 폭이 같습니다(.notdef 포함). 고정폭 폰트로 표시하기 때문입니다.
-    # 하나의 예외: 꺼진 세그먼트가 보이는 폰트의 `under`는 폭이 없습니다(뒤따르는 칸 글리프와 같은 자리에 그려집니다).
+    # 예외: 꺼진 세그먼트가 보이는 폰트의 `under`(뒤따르는 칸 글리프와 같은 자리에 그려집니다)와,
+    # 앞 칸에 붙는 ASCII 글자(마침표 · 쉼표)는 폭이 없습니다.
     builder.setupHorizontalMetrics(
         {
-            name: (0 if name == UNDER_GLYPH else style.advance, glyf[name].xMin if glyf[name].numberOfContours else 0)
+            name: (0 if name in zero_width else style.advance, glyf[name].xMin if glyf[name].numberOfContours else 0)
             for name in order
         }
     )
@@ -403,8 +540,8 @@ def build_font(
     )
     os2 = builder.font["OS/2"]
     os2.recalcUnicodeRanges(builder.font)
-    # 공백 두 글자 때문에 켜지는 "기본 라틴 · 라틴-1" 표시를 끕니다. 이 폰트에는 라틴 글자가 없습니다.
-    os2.ulUnicodeRange1 &= ~0b11
+    # 공백 두 글자 때문에 켜지는 "기본 라틴 · 라틴-1" 표시를 끕니다. ASCII 글리프가 있으면 "기본 라틴"은 둡니다.
+    os2.ulUnicodeRange1 &= ~(0b10 if ascii else 0b11)
     os2.panose.bFamilyType = 2
     os2.panose.bProportion = 9  # 고정폭
     builder.setupPost(
@@ -414,13 +551,16 @@ def build_font(
         underlinePosition=-(style.descent // 2) + thickness // 2,
     )
 
-    addOpenTypeFeaturesFromString(builder.font, _features(ghost=ghost is not None))
+    addOpenTypeFeaturesFromString(builder.font, _features(ghost=ghost is not None, ascii_cells=ascii_cells))
 
     if ghost:
         # 색 층을 가진 글리프는 둘뿐입니다: 칸 앞에 놓이는 `under`와 빈 칸. 둘 다 옅은 13개만 그립니다.
         # 켜진 세그먼트는 색 층에 넣지 않습니다 — 칸 글리프를 보통의 글리프로 두어야 어느 엔진에서나
         # 글자색으로 그려집니다(색 층의 "글자색" 칠을 검정으로 그리는 엔진이 있습니다).
-        builder.setupCOLR({UNDER_GLYPH: [(GHOST_GLYPH, 0)], "space": [(GHOST_GLYPH, 0)]}, version=0)
+        layers = {UNDER_GLYPH: [(GHOST_GLYPH, 0)], "space": [(GHOST_GLYPH, 0)]}
+        if ascii:
+            layers[ASCII_UNDER_GLYPH] = [(ASCII_GHOST_GLYPH, 0)]
+        builder.setupCOLR(layers, version=0)
         builder.setupCPAL([[(ghost.red, ghost.green, ghost.blue, ghost.alpha)]])
 
     font = builder.font
@@ -444,16 +584,18 @@ def write_font(
     style: SegmentStyle | None = None,
     names: FontNames | None = None,
     ghost: GhostLayer | None = None,
+    ascii: AsciiGlyphs | None = None,
 ) -> dict[str, Path]:
     """폰트를 TrueType(.ttf)과 WOFF2(.woff2)로 씁니다. `{"ttf": 경로, "woff2": 경로}`를 돌려줍니다.
 
     `ghost`를 주면 꺼진 세그먼트가 옅게 보이는 폰트를 씁니다(이름을 주지 않으면 `Han13Seg Ghost`).
+    `ascii`를 주면 한글이 아닌 글자(인쇄되는 ASCII)의 글리프가 함께 들어갑니다.
     WOFF2에는 `brotli` 패키지가 필요합니다. 없으면 아무것도 쓰지 않고 `ImportError`를 냅니다.
     """
     import brotli  # noqa: F401  (없으면 파일을 쓰기 전에 알립니다)
 
     names = names or (FontNames(family=GHOST_FAMILY) if ghost else FontNames())
-    font = build_font(style, names, ghost=ghost)
+    font = build_font(style, names, ghost=ghost, ascii=ascii)
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)

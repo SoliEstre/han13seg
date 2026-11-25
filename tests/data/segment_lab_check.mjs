@@ -576,6 +576,21 @@ const facts = {
   data: DATA,
   // 한글의 13개 세그먼트를 함께 그릴 때의 윤곽 (겹치는 쪽을 깎은 것)
   polygons: Object.fromEntries(C.outlinesOf(Array.from(DATA.hangul.bits).map(letter => C.segmentMap(system).get(letter)), DATA.style.stroke, DATA.style.gap)),
+  // 체계를 고치고 글리프를 몇 개 정한 뒤 내보낸 것 (Python의 segsystem이 읽어 표를 다시 계산해 봅니다)
+  export: (() => {
+    let doc = C.cut(C.setInset(fresh(), 3), 'B', 0.4, 2);
+    doc = C.carve(doc, 'L', 0.5, 1, DATA.style.stroke);
+    doc = C.addSegment(doc, {kind: 'dot', at: [50, 5], from: 1});
+    doc = C.adopt(doc, 'P1', 'A', 2);
+    doc = C.addSegment(doc, {kind: 'bar', line: [[100, 20], [110, 40]], extra: true, weight: 0.5, rank: 3});
+    let seed = 7;
+    const next = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; }; // 윗자리를 씁니다
+    for (let step = 0; step < 160; step++) {
+      const level = next(doc.system.levels), visible = C.frontier(doc.system, level, true);
+      doc = C.toggle(doc, 0x21 + next(40), visible[next(visible.length)].id, 'any');
+    }
+    return C.exportGlyphs(doc, 'all', '2026-01-02T03:04:05.000Z');
+  })(),
   trim: (() => {
     const shapes = [
       ...C.frontier(system, 2, true).map(seg => ({kind: seg.kind, line: seg.line, at: seg.at, thickness: DATA.style.stroke * (seg.weight || 1), rank: seg.rank || 0})),
