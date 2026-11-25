@@ -200,7 +200,7 @@ python -m han13seg font --ascii-no-extra --out build/font         # 추가(+) �
   - 앞 칸이 같은 세그먼트를 이미 켜고 있을 때
   - `ccmp`가 꺼졌거나, 앞 글자와 다른 폰트 · 다른 글 조각으로 나뉘었을 때
 - 이 규칙은 세그먼트 작업대의 미리보기와 같습니다. 한글의 칸 뒤에도 붙습니다. 빈 칸 뒤에는 붙지 않습니다 — 브라우저는 줄의 처음과 끝에 있는 공백을 없애는데, 그 뒤에 글을 다시 풀지 않는 브라우저(Firefox)에서는 공백에 붙은 점이 줄 밖에 그려지기 때문입니다.
-- 확인한 환경: Windows의 Chrome · Edge · Firefox와 DirectWrite · WPF에서는 위의 규칙대로 붙습니다. GDI로 글을 그리는 옛 방식의 Windows 앱에서는 한글 바로 뒤의 마침표 · 쉼표가 붙지 않고 제 칸을 가지며, GDI+에서는 어디서도 붙지 않습니다(모두 제 칸). 붙지 않는 환경에서도 겹쳐 그려지지는 않습니다. Safari 27(Mac · iPhone)에서도 붙습니다(캔버스에서 잰 폭으로 확인).
+- 확인한 환경: Windows의 Chrome · Edge · Firefox와 DirectWrite · WPF에서는 위의 규칙대로 붙습니다. GDI로 글을 그리는 옛 방식의 Windows 앱에서는 한글 바로 뒤의 마침표 · 쉼표가 붙지 않고 제 칸을 가지며, GDI+에서는 어디서도 붙지 않습니다(모두 제 칸). 붙지 않는 환경에서도 겹쳐 그려지지는 않습니다. Safari 27(Mac · iPhone)에서도 붙습니다(문서에 놓인 글의 폭으로 확인).
 - `--ascii-no-extra`로 만들면 추가(+) 묶음 없이 그립니다(점과 꼬리를 낼 수 없는 디스플레이처럼). 마침표 · 쉼표는 글리프 파일에 따로 정해 둔 "추가 묶음을 껐을 때의 모양"으로 제 칸에 그려집니다. 그 모양을 정해 두지 않아 아무것도 켜지지 않는 글자는 빈 칸으로 들어가고, 만들 때 알려 줍니다.
 - 꺼진 세그먼트 폰트(`--ghost`)에도 함께 듭니다. ASCII 칸에는 그 단계의 세그먼트 전부(추가 묶음 포함)가 옅게 깔립니다.
 - Python에서는 `han13seg.asciitable.table(16)`으로 표를 읽습니다. 폰트 빌더에는 `write_font(out)`(기본) · `write_font(out, ascii=AsciiGlyphs.builtin(13))` · `write_font(out, ascii=AsciiGlyphs.builtin(16, extras=False))`(추가 묶음 없이) · `write_font(out, ascii=None)`(넣지 않기)처럼 넘기고, 파일에서 읽은 글리프는 `AsciiGlyphs.from_file(path, level)`로 넘깁니다(버전 문자열에 그 단계의 세그먼트 수와 파일의 해시 앞자리가 적힙니다. 경로는 적히지 않습니다).
