@@ -88,7 +88,12 @@ def _font(args: argparse.Namespace) -> int:
         print(f"이 값으로는 폰트를 만들 수 없습니다: {error}", file=sys.stderr)
         return 2
     try:
-        paths = font.write_font(args.out, style=style)
+        ghost = font.GhostLayer(alpha=args.ghost_alpha) if args.ghost_alpha is not None else font.GhostLayer() if args.ghost else None
+    except ValueError as error:
+        print(f"이 값으로는 폰트를 만들 수 없습니다: {error}", file=sys.stderr)
+        return 2
+    try:
+        paths = font.write_font(args.out, style=style, ghost=ghost)
     except ImportError as error:  # WOFF2에는 brotli가 필요합니다
         print(f'WOFF2를 쓰려면 brotli가 필요합니다: pip install "han13seg[font]" ({error})', file=sys.stderr)
         return 2
@@ -145,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
     font.add_argument("--out", default="build/font", help="결과를 둘 폴더 (기본: build/font)")
     font.add_argument("--stroke", type=float, help="세그먼트의 두께 (기본값은 SegmentStyle에 있습니다)")
     font.add_argument("--advance", type=int, help="칸 하나의 폭, 폰트 단위 (1000 = 글자 크기)")
+    font.add_argument("--ghost", action="store_true", help="꺼진 세그먼트가 옅게 보이는 폰트를 만듭니다 (Han13Seg Ghost)")
+    font.add_argument("--ghost-alpha", type=float, metavar="0-1", help="옅은 층의 진하기. 주면 --ghost도 켜집니다 (기본 0.25)")
     font.set_defaults(run=_font)
 
     args = parser.parse_args(argv)

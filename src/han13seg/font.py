@@ -16,6 +16,12 @@ fontTools와 brotli가 있어야 합니다: `pip install "han13seg[font]"`.
 
 어느 세그먼트를 켜는지는 글리프 표가 정합니다. 켜진 세그먼트의 생김새는 `SegmentStyle`
 (`han13seg.segments`에 있고 여기서도 쓸 수 있습니다), 폰트의 이름은 `FontNames`가 정합니다.
+
+`GhostLayer`를 주면 꺼진 세그먼트가 옅게 보이는 폰트가 됩니다(빈 칸에는 세그먼트 13개가 모두
+옅게 보입니다). 색 폰트 테이블(COLR 버전 0 · CPAL)로 넣으며, 색 폰트를 그리지 않는 환경에서는
+보통 폰트와 똑같이 보입니다.
+
+    python -m han13seg font --ghost --out build/font
 """
 
 from __future__ import annotations
@@ -40,6 +46,9 @@ __all__ = [
     "SEGMENT_LINES",
     "SegmentStyle",
     "FontNames",
+    "GhostLayer",
+    "GHOST_GLYPH",
+    "lit_glyph_name",
     "glyph_order",
     "cell_glyph_name",
     "glyph_names_for",
@@ -84,6 +93,34 @@ class FontNames:
     def postscript(self) -> str:
         """PostScript 이름(name 6). 파일 이름으로도 씁니다."""
         return f"{self.family}-{self.style}".replace(" ", "")
+
+
+GHOST_FAMILY = "Han13Seg Ghost"  # 꺼진 세그먼트가 보이는 폰트의 잠정 이름
+GHOST_GLYPH = "ghost"  # 세그먼트 13개가 모두 든 글리프. 옅은 층으로 깔립니다
+_FOREGROUND = 0xFFFF  # COLR에서 "글자색"을 뜻하는 팔레트 번호
+
+
+@dataclass(frozen=True)
+class GhostLayer:
+    """꺼진 세그먼트를 옅게 보이는 층의 색. 0에서 1 사이의 값입니다. 잠정값입니다.
+
+    색은 폰트에 고정됩니다. 글자색을 따라가지 못합니다(COLR 버전 0에는 "글자색을 옅게"가 없습니다).
+    밝은 바탕과 어두운 바탕 모두에서 보이도록 반투명한 회색을 기본으로 둡니다. 웹에서는
+    CSS의 `@font-palette-values`(`override-colors: 0 <색>`)로 바꿔 쓸 수 있습니다.
+    """
+
+    red: float = 0.5
+    green: float = 0.5
+    blue: float = 0.5
+    alpha: float = 0.25
+
+    def __post_init__(self) -> None:
+        for label in ("red", "green", "blue", "alpha"):
+            value = getattr(self, label)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+                raise ValueError(f"{label}는 0에서 1 사이의 수여야 합니다: {value!r}")
+        if round(self.alpha * 255) == 0:
+            raise ValueError("alpha가 0이면 옅은 층이 보이지 않습니다")
 
 
 def _glyph(contours: list[list[Point]], *, overlapping: bool = False):
@@ -143,6 +180,11 @@ def cell_glyph_name(key: str) -> str:
     return f"cell{ord(key):04X}"
 
 
+def lit_glyph_name(key: str) -> str:
+    """꺼진 세그먼트가 보이는 폰트에서, 자모 키의 켜진 세그먼트만 든 층 글리프의 이름."""
+    return f"lit{ord(key):04X}"
+
+
 def _final_name(code: int) -> str:
     return f"final{code:04X}"
 
@@ -162,13 +204,16 @@ _COMPOUND_COMPAT_CODES = sorted(ord(key) for key in jamo.COMPOUND_FINALS)
 _SYLLABLE_CODES = range(0xAC00, 0xD7A4)
 
 
-def glyph_order() -> list[str]:
+def glyph_order(*, ghost: bool = False) -> list[str]:
     """폰트의 글리프 순서. 글리프 번호는 이 목록의 색인입니다.
 
     `.notdef` · `space` · `unshaped`(풀리지 않음 표시) · 칸 글리프 40개(글리프 표의 순서) ·
     겹받침 종성 11개 · 겹자음 호환 자모 11개 · 완성형 음절 11,172개.
+
+    꺼진 세그먼트가 보이는 폰트(`ghost=True`)는 그 뒤에 층으로 쓰는 글리프가 붙습니다:
+    `ghost`(세그먼트 13개 전부) · 켜진 세그먼트만 든 글리프 40개. 앞쪽의 번호는 보통 폰트와 같습니다.
     """
-    return [
+    order = [
         ".notdef",
         "space",
         "unshaped",
@@ -177,6 +222,9 @@ def glyph_order() -> list[str]:
         *(_compat_name(code) for code in _COMPOUND_COMPAT_CODES),
         *(_syllable_name(code) for code in _SYLLABLE_CODES),
     ]
+    if ghost:
+        order += [GHOST_GLYPH, *(lit_glyph_name(key) for key in cells.GLYPH_MASKS)]
+    return order
 
 
 def glyph_names_for(text: str) -> list[str]:
@@ -263,11 +311,13 @@ def _version(package_version: str | None = None) -> tuple[float, str]:
     return round(major + number / 1000, 3), f"Version {major}.{number:03d}; {package_version}; glyphs {source}"
 
 
-def build_font(style: SegmentStyle | None = None, names: FontNames | None = None) -> TTFont:
+def build_font(
+    style: SegmentStyle | None = None, names: FontNames | None = None, *, ghost: GhostLayer | None = None
+) -> TTFont:
     """폰트를 만들어 `TTFont`로 돌려줍니다. 파일로 쓰려면 `write_font`를 씁니다."""
     style = style or SegmentStyle()
-    names = names or FontNames()
-    order = glyph_order()
+    names = names or (FontNames(family=GHOST_FAMILY) if ghost else FontNames())
+    order = glyph_order(ghost=ghost is not None)
 
     glyphs = {
         ".notdef": _glyph(_notdef_contours(style)),
@@ -282,8 +332,15 @@ def build_font(style: SegmentStyle | None = None, names: FontNames | None = None
     pen = TTGlyphPen(glyphs)
     pen.addComponent("unshaped", (1, 0, 0, 1, 0, 0))
     placeholder = pen.glyph()
-    for name in order[len(glyphs) :]:
-        glyphs[name] = placeholder
+    if ghost:
+        # 층으로 쓰는 글리프. 옅은 층은 세그먼트 13개를 한 글리프에 담습니다 — 세그먼트끼리 겹치는
+        # 자리가 두 번 칠해져 진해지지 않도록, 층 하나로 한 번에 칠합니다.
+        everything = (1 << len(SEGMENT_LINES)) - 1
+        glyphs[GHOST_GLYPH] = _glyph(_cell_contours(everything, style), overlapping=bool(overlapping))
+        for key, mask in cells.GLYPH_MASKS.items():
+            glyphs[lit_glyph_name(key)] = _glyph(_cell_contours(mask, style), overlapping=_cell_overlaps(mask, overlapping))
+    for name in order:
+        glyphs.setdefault(name, placeholder)
 
     builder = FontBuilder(UNITS_PER_EM, isTTF=True)
     builder.setupGlyphOrder(order)
@@ -354,6 +411,16 @@ def build_font(style: SegmentStyle | None = None, names: FontNames | None = None
 
     addOpenTypeFeaturesFromString(builder.font, _features())
 
+    if ghost:
+        # 칸 글리프마다 층 둘: 아래에 옅은 13개, 위에 글자색의 켜진 세그먼트. 빈 칸은 옅은 층만.
+        # 칸 글리프 자신의 윤곽(켜진 세그먼트)은 색 폰트를 그리지 않는 환경에서 보이는 모양입니다.
+        layers = {
+            cell_glyph_name(key): [(GHOST_GLYPH, 0), (lit_glyph_name(key), _FOREGROUND)] for key in cells.GLYPH_MASKS
+        }
+        layers["space"] = [(GHOST_GLYPH, 0)]
+        builder.setupCOLR(layers, version=0)
+        builder.setupCPAL([[(ghost.red, ghost.green, ghost.blue, ghost.alpha)]])
+
     font = builder.font
     # 힌팅이 없는 폰트의 관례: 모든 크기에서 격자 맞춤과 부드러운 표시를 켭니다.
     gasp = newTable("gasp")
@@ -370,16 +437,21 @@ def build_font(style: SegmentStyle | None = None, names: FontNames | None = None
 
 
 def write_font(
-    out_dir: str | Path, *, style: SegmentStyle | None = None, names: FontNames | None = None
+    out_dir: str | Path,
+    *,
+    style: SegmentStyle | None = None,
+    names: FontNames | None = None,
+    ghost: GhostLayer | None = None,
 ) -> dict[str, Path]:
     """폰트를 TrueType(.ttf)과 WOFF2(.woff2)로 씁니다. `{"ttf": 경로, "woff2": 경로}`를 돌려줍니다.
 
+    `ghost`를 주면 꺼진 세그먼트가 옅게 보이는 폰트를 씁니다(이름을 주지 않으면 `Han13Seg Ghost`).
     WOFF2에는 `brotli` 패키지가 필요합니다. 없으면 아무것도 쓰지 않고 `ImportError`를 냅니다.
     """
     import brotli  # noqa: F401  (없으면 파일을 쓰기 전에 알립니다)
 
-    names = names or FontNames()
-    font = build_font(style, names)
+    names = names or (FontNames(family=GHOST_FAMILY) if ghost else FontNames())
+    font = build_font(style, names, ghost=ghost)
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)

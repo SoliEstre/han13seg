@@ -145,6 +145,28 @@ python -m han13seg font --out build/font
 
 확인한 환경은 Windows의 Chrome · Edge · Firefox와 텍스트 엔진(DirectWrite · GDI · WPF), 그리고 macOS의 Safari입니다. iOS · iPadOS는 아직 확인하지 못했습니다.
 
+### 꺼진 세그먼트가 옅게 보이는 폰트
+
+```sh
+python -m han13seg font --ghost --out build/font     # build/font/Han13SegGhost-Regular.ttf · .woff2
+python -m han13seg font --ghost-alpha 0.15 --out build/font   # 옅은 정도를 바꿔서
+```
+
+글자마다 꺼진 세그먼트가 옅게 깔리고, 빈 칸(공백)에는 세그먼트 13개가 모두 옅게 보입니다. 글자의 대응 · 풀림 · 폭은 보통 폰트와 같습니다.
+
+- 색 폰트 테이블(COLR 버전 0 · CPAL)로 넣었습니다. 칸마다 층이 둘입니다: 아래에 옅은 13개, 위에 글자색의 켜진 세그먼트.
+- 옅은 층의 색은 폰트에 고정됩니다(기본은 반투명한 회색 — 밝은 바탕과 어두운 바탕 모두에서 보입니다). 글자색을 따라가지는 못합니다. 웹에서는 CSS로 바꿀 수 있습니다:
+
+```css
+@font-palette-values --lamp { font-family: "Han13Seg Ghost"; override-colors: 0 rgb(255 138 61 / 0.16); }
+.display { font-family: "Han13Seg Ghost"; font-palette: --lamp; white-space: pre; }
+```
+
+- 색 폰트를 그리지 않는 환경에서는 보통 폰트와 똑같이 보입니다(옅은 층만 빠집니다).
+- 줄의 처음과 끝에 있는 공백은 브라우저가 없애므로 그 자리의 빈 칸은 보이지 않습니다. 보이게 하려면 `white-space: pre`(또는 `break-spaces`)를 쓰거나 줄바꿈 없는 공백(U+00A0)을 씁니다.
+- 확인한 환경: Windows의 Chrome · Edge · Firefox(옅은 층 · 글자색 · 빈 칸을 화면의 색으로 확인). Safari와 그 밖의 앱에서는 아직 확인하지 못했습니다.
+- 이름(`Han13Seg Ghost`)과 옅은 정도는 잠정값입니다. Python에서는 `han13seg.font.write_font(out, ghost=GhostLayer(alpha=0.15))`.
+
 ### 세그먼트의 생김새 조정
 
 `tools/segment-style/index.html`을 브라우저로 엽니다. 설치할 것이 없습니다. 두께(`stroke`)와 칸 폭(`advance`)을 움직이면 문장, 크기별 미리보기, 글리프 40개가 바로 다시 그려집니다. 미리보기는 폰트 빌더와 같은 식으로 그리므로, 보이는 대로 폰트가 나옵니다.

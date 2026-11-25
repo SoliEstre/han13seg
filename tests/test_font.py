@@ -58,6 +58,17 @@ def built():
     return paths, open_font(paths["ttf"])
 
 
+@functools.lru_cache(maxsize=1)
+def built_ghost():
+    """꺼진 세그먼트가 보이는 폰트를 한 번만 만듭니다."""
+    directory = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(directory.cleanup)
+    paths = font.write_font(directory.name, ghost=font.GhostLayer())
+    ttf = TTFont(paths["ttf"])
+    ttf.setGlyphOrder(font.glyph_order(ghost=True))
+    return paths, ttf
+
+
 def contours_of(ttf, name: str) -> list[list[tuple[int, int]]]:
     glyph = ttf["glyf"][name]
     if glyph.numberOfContours <= 0:
@@ -386,6 +397,111 @@ class OutputTest(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(sorted(p.suffix for p in Path(directory).iterdir()), [".ttf", ".woff2"])
             self.assertIn(".woff2", out.getvalue())
+
+
+@unittest.skipUnless(font, "fontTools 또는 brotli가 없습니다")
+class GhostTest(unittest.TestCase):
+    """꺼진 세그먼트가 옅게 보이는 폰트 (COLR 버전 0 · CPAL)."""
+
+    def test_file_names_and_family(self):
+        paths, ttf = built_ghost()
+        self.assertEqual((paths["ttf"].name, paths["woff2"].name), ("Han13SegGhost-Regular.ttf", "Han13SegGhost-Regular.woff2"))
+        self.assertEqual(windows_names(ttf)[1], "Han13Seg Ghost")
+        self.assertEqual(windows_names(ttf)[6], "Han13SegGhost-Regular")
+
+    def test_layer_glyphs_come_after_the_ordinary_ones(self):
+        # 앞쪽의 글리프 번호가 보통 폰트와 같아야 글자 대응과 치환이 그대로 맞습니다.
+        plain, ghost = font.glyph_order(), font.glyph_order(ghost=True)
+        self.assertEqual(ghost[: len(plain)], plain)
+        self.assertEqual(ghost[len(plain) :], [font.GHOST_GLYPH, *(font.lit_glyph_name(key) for key in cells.GLYPH_MASKS)])
+        self.assertEqual(len(set(ghost)), len(ghost))
+
+    def test_every_cell_has_a_faint_layer_under_a_foreground_layer(self):
+        _, ttf = built_ghost()
+        colr = ttf["COLR"]
+        self.assertEqual(colr.version, 0)
+        layers = {name: [(layer.name, layer.colorID) for layer in records] for name, records in colr.ColorLayers.items()}
+        expected = {
+            font.cell_glyph_name(key): [(font.GHOST_GLYPH, 0), (font.lit_glyph_name(key), 0xFFFF)] for key in cells.GLYPH_MASKS
+        }
+        expected["space"] = [(font.GHOST_GLYPH, 0)]  # 빈 칸에는 옅은 층만
+        self.assertEqual(layers, expected)
+
+    def test_palette_holds_the_faint_colour(self):
+        _, ttf = built_ghost()
+        colours = [[(c.red, c.green, c.blue, c.alpha) for c in palette] for palette in ttf["CPAL"].palettes]
+        self.assertEqual(colours, [[(128, 128, 128, 64)]])  # 반투명한 회색
+        custom = font.build_font(ghost=font.GhostLayer(red=1, green=0.5, blue=0, alpha=0.1))
+        ((colour,),) = custom["CPAL"].palettes
+        self.assertEqual((colour.red, colour.green, colour.blue, colour.alpha), (255, 128, 0, 26))
+
+    def test_layer_outlines(self):
+        _, ttf = built_ghost()
+        style = font.SegmentStyle()
+        # 옅은 층은 세그먼트 13개를 한 글리프에 담습니다.
+        self.assertEqual(contours_of(ttf, font.GHOST_GLYPH), [style.outline(segment) for segment in font.SEGMENT_LINES])
+        for key in cells.GLYPH_MASKS:
+            self.assertEqual(contours_of(ttf, font.lit_glyph_name(key)), contours_of(ttf, font.cell_glyph_name(key)), key)
+
+    def test_without_colour_support_it_is_the_ordinary_font(self):
+        # 색 폰트를 그리지 않는 환경은 칸 글리프 자신의 윤곽을 그립니다. 윤곽 · 글자 대응 · 치환이 보통 폰트와 같아야 합니다.
+        _, plain = built()
+        _, ghost = built_ghost()
+        for name in font.glyph_order()[:70]:
+            self.assertEqual(contours_of(ghost, name), contours_of(plain, name), name)
+        self.assertEqual(contours_of(ghost, "space"), [])
+        self.assertEqual(ghost.getBestCmap(), plain.getBestCmap())
+        self.assertEqual(ghost.getTableData("GSUB"), plain.getTableData("GSUB"))
+        for tag in ("hhea", "OS/2", "post", "gasp"):
+            self.assertEqual(ghost.getTableData(tag), plain.getTableData(tag), tag)
+
+    def test_every_glyph_keeps_the_cell_width(self):
+        _, ttf = built_ghost()
+        self.assertEqual({advance for advance, _ in ttf["hmtx"].metrics.values()}, {font.SegmentStyle().advance})
+        self.assertEqual(len(ttf["hmtx"].metrics), len(font.glyph_order(ghost=True)))
+
+    def test_ordinary_font_has_no_colour_tables(self):
+        _, ttf = built()
+        self.assertNotIn("COLR", ttf)
+        self.assertNotIn("CPAL", ttf)
+        self.assertEqual(len(ttf.getGlyphOrder()), len(font.glyph_order()))
+
+    def test_same_input_gives_the_same_bytes(self):
+        paths, _ = built_ghost()
+        with tempfile.TemporaryDirectory() as directory:
+            again = font.write_font(directory, ghost=font.GhostLayer())
+            for kind in ("ttf", "woff2"):
+                self.assertEqual(again[kind].read_bytes(), paths[kind].read_bytes(), kind)
+
+    def test_woff2_keeps_the_colour_tables(self):
+        paths, ttf = built_ghost()
+        web = TTFont(paths["woff2"])
+        self.assertEqual(web.getTableData("COLR"), ttf.getTableData("COLR"))
+        self.assertEqual(web.getTableData("CPAL"), ttf.getTableData("CPAL"))
+        self.assertEqual(len(web["COLR"].ColorLayers), len(cells.GLYPH_MASKS) + 1)
+
+    def test_colours_out_of_range_are_refused(self):
+        for values in ({"alpha": 0}, {"alpha": 1.5}, {"red": -0.1}, {"blue": "0.5"}, {"green": True}, {"alpha": 0.001}):
+            with self.assertRaises(ValueError, msg=str(values)):
+                font.GhostLayer(**values)
+
+    def test_custom_names_still_apply(self):
+        ttf = font.build_font(names=font.FontNames(family="Lamp"), ghost=font.GhostLayer())
+        self.assertEqual(windows_names(ttf)[1], "Lamp")
+        self.assertIn("COLR", ttf)
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(main(["font", "--ghost", "--out", directory]), 0)
+                self.assertEqual(main(["font", "--ghost-alpha", "0.4", "--out", directory]), 0)
+            self.assertIn("Han13SegGhost-Regular.ttf", out.getvalue())
+            ttf = TTFont(Path(directory) / "Han13SegGhost-Regular.ttf")
+            self.assertEqual(ttf["CPAL"].palettes[0][0].alpha, 102)
+            self.assertFalse((Path(directory) / "Han13Seg-Regular.ttf").exists())
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(main(["font", "--ghost-alpha", "7", "--out", directory]), 2)
+            self.assertIn("alpha", err.getvalue())
 
 
 @unittest.skipUnless(font and hb, "폰트 도구 또는 uharfbuzz가 없습니다")
