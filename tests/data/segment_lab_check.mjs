@@ -322,7 +322,12 @@ check('미리보기: 추가 묶음만 켜진 글자는 앞 칸에 붙습니다',
     eq(shape(C.layout(doc, 'A.A,', mode(2, true), false, DATA.hangul)), 'aB aDP aB aDPCM'),
     eq(shape(C.layout(doc, 'A.A', mode(2, false), true, DATA.hangul)), 'aB a aB'), // 추가 묶음을 끄면 빈 칸입니다
     eq(shape(C.layout(doc, '.A..', mode(2, true), true, DATA.hangul)), 'aDP aB+DP aDP'), // 붙을 칸이 없으면 제 칸을 씁니다
-    eq(shape(C.layout(doc, ' .\n.', mode(2, true), true, DATA.hangul)), 'b aDP b aDP'), // 빈 칸에는 붙지 않습니다. 줄의 처음에서도 제 칸입니다
+    // 빈 칸 바로 뒤에서는 그 빈 칸의 자리에 놓입니다(빈 칸은 없어지고 글자가 칸을 가집니다). 줄의 처음에서는 제 칸입니다
+    eq(shape(C.layout(doc, ' .\n.', mode(2, true), true, DATA.hangul)), 'aDP b aDP'),
+    eq(C.layout(doc, ' .', mode(2, true), true, DATA.hangul).map(cell => [cell.type, cell.overBlank === true, cell.marks.length]), [['ascii', true, 0]]),
+    eq(shape(C.layout(doc, '  .', mode(2, true), true, DATA.hangul)), 'b aDP'), // 바로 앞의 빈 칸 하나만
+    eq(shape(C.layout(doc, ' .', mode(2, true), false, DATA.hangul)), 'b aDP'), // "앞 칸에 붙이기"를 끄면 빈 칸도 그대로입니다
+    eq(shape(C.layout(doc, ' .', mode(2, false), true, DATA.hangul)), 'b a'), // 추가 묶음을 끄면 보통의 칸입니다(따로 정한 모양이 없으면 빈 칸)
     eq(shape(C.layout(doc, '가.', mode(2, true), true, DATA.hangul)).split(' ').pop().endsWith('+DP'), true), // 한글의 칸에는 붙습니다
   );
 });
@@ -417,7 +422,8 @@ check('연달아 오는 마침표 · 쉼표는 서로 겹쳐 붙지 않습니다
     eq(at('A...'), 'aB+DP aDP aDP'), eq(at('...'), 'aDP aDP aDP'), eq(at('.,'), 'aDP aDPCM'), eq(at('A.,'), 'aB+DP aDPCM'),
     eq(at('AX'), 'aB aCDP'), // 섞인 글자는 붙지 않습니다
     eq(at('X.'), 'aCDP aDP'), // 앞 칸이 그 점을 이미 켜고 있으면 붙지 않습니다
-    eq(at('A' + String.fromCharCode(0xA0) + '.'), 'aB b aDP'), eq(at('A .'), 'aB b aDP'), // 빈 칸(공백 · 줄바꿈 없는 공백)에는 붙지 않습니다
+    eq(at('A' + String.fromCharCode(0xA0) + '.'), 'aB aDP'), eq(at('A .'), 'aB aDP'), // 빈 칸(공백 · 줄바꿈 없는 공백) 바로 뒤: 그 빈 칸의 자리에
+    eq(at('A ..'), 'aB aDP aDP'), eq(at('A .,'), 'aB aDP aDPCM'), // 그 칸은 이미 그 점을 켜고 있습니다
   );
 });
 check('나뉜 막대의 끝점을 옮기면 조각이 같은 비율로 따라옵니다', () => {
@@ -674,6 +680,27 @@ check('깎고 남은 넓이는 그 막대의 굵기 배율로 따지고, 점의 
     eq(worn(11), []), // 제 넓이의 16%쯤이 남습니다 (굵은 막대의 넓이로 따지면 10%에 못 미치는 자리)
     eq(worn(10), ['B']), // 5%쯤만 남습니다
     eq([cutBy(0), cutBy(2)], [5, 6]),
+  );
+});
+check('지금의 체계가 처음 체계와 같은지 알 수 있습니다', () => {
+  const start = fresh();
+  const old = C.normalizeDoc({system: Object.assign({}, DATA.system, {segments: DATA.system.segments.map(seg => {
+    if (!['A1', 'A2', 'D1', 'D2'].includes(seg.id)) return seg;
+    const made = Object.assign({}, seg); // 앞의 처음 체계: 위 · 아래 가로의 조각이 뾰족하고 떨어져 있었습니다
+    delete made.flat;
+    made.line = seg.id.endsWith('1') ? [seg.line[0], [seg.line[1][0] - 10, seg.line[1][1]]] : [[seg.line[0][0] + 10, seg.line[0][1]], seg.line[1]];
+    return made;
+  })}), glyphs: {}});
+  return all(
+    eq(C.sameSystem(start.system, DATA.system), true),
+    eq(C.sameSystem(C.setName(start, '다른 이름').system, DATA.system), true), // 이름은 보지 않습니다
+    eq(C.sameSystem(old.system, DATA.system), false),
+    eq(C.sameSystem(C.cut(start, 'B', 0.5, 2).system, DATA.system), false),
+    eq(C.sameSystem(C.updateSegment(start, 'I', {rank: 2}).system, DATA.system), false),
+    eq(C.sameSystem(C.updateSegment(start, 'B', {flat: 'end'}).system, DATA.system), false),
+    eq(C.sameSystem(C.setInset(start, 8).system, DATA.system), false),
+    // 처음 체계로 되돌리면 글리프는 남고 체계는 같아집니다
+    eq(C.sameSystem(C.normalizeDoc({system: DATA.system, glyphs: C.toggle(old, A, 'A1', 'any').glyphs, bare: {}}).system, DATA.system), true),
   );
 });
 check('점도 깎임 순서를 가지고, 고칠 수 있습니다', () => {

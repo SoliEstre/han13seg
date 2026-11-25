@@ -65,6 +65,7 @@ __all__ = [
     "UNDER_GLYPH",
     "ASCII_GHOST_GLYPH",
     "ASCII_UNDER_GLYPH",
+    "SPACE_GONE_GLYPH",
     "glyph_order",
     "cell_glyph_name",
     "glyph_names_for",
@@ -152,8 +153,9 @@ class AsciiGlyphs:
     패키지에 든 표는 `AsciiGlyphs.builtin(13)`처럼 세그먼트의 수로 고릅니다.
 
     켜진 자리가 모두 추가(+) 묶음인 글자(마침표 · 쉼표)는 앞 칸에 붙을 수 있으면 폭 없이 칸과 칸 사이에
-    그려집니다. 붙을 수 없으면(앞에 칸이 없거나, 앞이 빈 칸이거나, 앞 칸에 이미 하나가 붙었거나, 앞 칸이 같은
-    세그먼트를 켜고 있으면) 제 칸을 가집니다. 세그먼트 작업대의 미리보기와 같은 규칙이고, 잠정 동작입니다.
+    그려집니다. 붙을 수 없으면(앞에 칸이 없거나, 앞 칸에 이미 하나가 붙었거나, 앞 칸이 같은 세그먼트를 켜고
+    있으면) 제 칸을 가집니다. 빈 칸 바로 뒤에서는 그 빈 칸의 자리에 놓입니다(빈 칸의 점이 켜진 모습 — `" .5"`는
+    두 칸). 세그먼트 작업대의 미리보기와 같은 규칙이고, 잠정 동작입니다.
     """
 
     glyphs: segsystem.SegmentGlyphs
@@ -296,6 +298,7 @@ def attached_glyph_name(code: int) -> str:
 
 ASCII_GHOST_GLYPH = "ghostascii"  # ASCII 칸의 세그먼트 전부 — 옅은 층의 도형
 ASCII_UNDER_GLYPH = "underascii"  # ASCII 칸 앞에 놓이는, 폭도 윤곽도 없는 글리프
+SPACE_GONE_GLYPH = "spacegone"  # 마침표 · 쉼표 바로 앞의 빈 칸이 바뀌는, 폭도 윤곽도 없는 글리프 (그 글자가 빈 칸의 자리에 놓입니다)
 
 
 def _ascii_outlines(ascii_set: AsciiGlyphs, style: SegmentStyle) -> dict[str, list[Point] | _Dot]:
@@ -401,7 +404,7 @@ def glyph_order(*, ghost: bool = False, ascii: AsciiGlyphs | None = DEFAULT_ASCI
     겹받침 종성 11개 · 겹자음 호환 자모 11개 · 완성형 음절 11,172개.
 
     ASCII 글리프(`ascii`)는 그 뒤에 붙습니다: 제 칸을 가진 모양이 글자 코드의 순서로, 이어서 앞 칸에 붙은
-    모양(마침표 · 쉼표)이 코드의 순서로.
+    모양(마침표 · 쉼표)이 코드의 순서로, 그런 글자가 있으면 끝에 `spacegone`(그 글자 앞에서 폭이 없어진 빈 칸).
 
     꺼진 세그먼트가 보이는 폰트(`ghost=True`)는 맨 뒤에 글리프가 더 붙습니다: `ghost`(세그먼트 13개
     전부 — 옅은 층의 도형) · `under`(칸 글리프 앞에 놓이는 폭 없는 글리프), ASCII가 있으면 ASCII 칸의 것 둘도.
@@ -417,8 +420,11 @@ def glyph_order(*, ghost: bool = False, ascii: AsciiGlyphs | None = DEFAULT_ASCI
         *(_syllable_name(code) for code in _SYLLABLE_CODES),
     ]
     if ascii:
+        marks = _ascii_marks(ascii)
         order += [ascii_glyph_name(code) for code in sorted(ascii.glyphs.glyphs)]
-        order += [attached_glyph_name(code) for code in _ascii_marks(ascii)]
+        order += [attached_glyph_name(code) for code in marks]
+        if marks:
+            order.append(SPACE_GONE_GLYPH)
     if ghost:
         order += [GHOST_GLYPH, UNDER_GLYPH]
         if ascii:
@@ -429,28 +435,32 @@ def glyph_order(*, ghost: bool = False, ascii: AsciiGlyphs | None = DEFAULT_ASCI
 def glyph_names_for(text: str, *, ascii: AsciiGlyphs | None = DEFAULT_ASCII) -> list[str]:
     """텍스트가 이 폰트에서 풀려야 하는 글리프 이름의 열.
 
-    칸 하나에 이름 하나입니다. 앞 칸에 붙은 글자(`attached…`)만 제 칸이 없습니다.
+    칸 하나에 이름 하나입니다. 앞 칸에 붙은 글자(`attached…`)와, 마침표 · 쉼표에 자리를 내준 빈 칸
+    (`spacegone`)만 제 칸이 없습니다.
 
     한글과 U+0020에 대해서는 `cells.encode`와 같은 칸 열입니다. 공백(U+0020 · U+00A0)은
     `space`, 폰트에 없는 글자는 `.notdef`로 적습니다. 실제 화면에서는 폰트에 없는 글자를
     텍스트 엔진이 다른 폰트로 넘기는 것이 보통입니다.
 
     마침표 · 쉼표처럼 추가(+) 묶음만 켠 글자는, 앞에 글자의 칸이 있고 그 칸에 아직 붙은 것이 없고 그 칸이
-    같은 세그먼트를 켜고 있지 않으면 앞 칸에 붙습니다. 그렇지 않으면 제 칸을 가집니다. 빈 칸(공백)에는
-    붙지 않습니다 — 브라우저가 줄의 처음과 끝에서 공백을 없애므로, 공백에 붙은 글자는 줄 밖으로 나갈 수 있습니다.
+    같은 세그먼트를 켜고 있지 않으면 앞 칸에 붙습니다. 그렇지 않으면 제 칸을 가집니다. 빈 칸(공백) 바로
+    뒤에서는 그 빈 칸의 자리에 놓입니다: 빈 칸은 `spacegone`(폭 없음)이 되고 그 글자가 제 칸을 가집니다.
     """
     shown = _ascii_shown(ascii) if ascii else {}
     marks = set(_ascii_marks(ascii, shown)) if ascii else set()
     names: list[str] = []
     host: set[str] | None = None  # 바로 앞의 칸이 켠 세그먼트. 붙을 수 없는 자리이면 None
-    for char in jamo.decompose(text):
+    chars = jamo.decompose(text)
+    for index, char in enumerate(chars):
         code = ord(char)
         if char in cells.GLYPH_MASKS:
             names.append(cell_glyph_name(char))
             host = set()
         elif char in (" ", _NBSP):
-            names.append("space")
-            host = None  # 빈 칸에는 붙지 않습니다
+            # 바로 뒤가 마침표 · 쉼표이면 빈 칸이 자리를 내줍니다. 그 글자는 붙지 않고 제 칸을 가집니다.
+            gives_way = index + 1 < len(chars) and ord(chars[index + 1]) in marks
+            names.append(SPACE_GONE_GLYPH if gives_way else "space")
+            host = None
         elif code in shown:
             lit = set(shown[code])
             if code in marks and host is not None and not host & lit:
@@ -485,11 +495,15 @@ def _character_map() -> dict[int, str]:
 def _features(*, ghost: bool = False, ascii_cells: list[str] | None = None, attach: dict[str, tuple[str, list[str]]] | None = None) -> str:
     """`ccmp`의 치환 규칙. 음절은 초성별 룩업 19개로 나눕니다(다중 치환).
 
-    ASCII가 있으면 그 뒤에 룩업이 하나 붙습니다(`mark_attach`, 문맥 치환): 마침표 · 쉼표처럼 추가(+) 묶음만
-    켠 글자를, 붙을 수 있는 칸 바로 뒤에서 "앞 칸에 붙은 모양"으로 바꿉니다. 붙을 수 있는 칸은 한글의 칸과
-    같은 세그먼트를 켜지 않은 ASCII 칸입니다. 붙은 모양은 그 목록에 없으므로 한 칸에는 하나만 붙습니다.
-    빈 칸(공백)은 그 목록에 넣지 않습니다 — 브라우저는 글을 다 풀어 놓은 뒤에 줄의 처음과 끝의 공백을 없애므로,
-    공백에 붙은 글자가 줄 밖에 그려질 수 있습니다. 음절이 칸으로 풀린 뒤에 적용됩니다.
+    ASCII가 있으면 그 뒤에 룩업이 둘 붙습니다(문맥 치환). 음절이 칸으로 풀린 뒤에 적용됩니다.
+
+    - `mark_attach`: 마침표 · 쉼표처럼 추가(+) 묶음만 켠 글자를, 붙을 수 있는 칸 바로 뒤에서 "앞 칸에 붙은
+      모양"으로 바꿉니다. 붙을 수 있는 칸은 한글의 칸과 같은 세그먼트를 켜지 않은 ASCII 칸입니다. 붙은 모양은
+      그 목록에 없으므로 한 칸에는 하나만 붙습니다.
+    - `blank_mark`: 그런 글자 바로 앞의 빈 칸(공백)을 폭 없는 `spacegone`으로 바꿉니다. 글자는 제 칸을 가진
+      모양 그대로이므로, 보이는 것은 "빈 칸의 점이 켜진 것"입니다. 빈 칸을 붙을 수 있는 칸으로 두지 않는 까닭:
+      브라우저(Firefox)는 글을 다 풀어 놓은 뒤에 줄의 처음과 끝의 공백을 없애고 다시 풀지 않아서, 공백에 붙은
+      폭 없는 글자가 줄 밖에 그려집니다. 이 방식에서는 공백이 없어져도 글자의 칸이 그대로 남습니다.
 
     꺼진 세그먼트가 보이는 폰트(`ghost`)에는 맨 끝에 룩업이 더 붙습니다: 칸 글리프마다 그 앞에
     `under`를 놓습니다. 풀린 칸에도 낱자모의 칸에도 똑같이 놓이고, 앞 칸에 붙은 글자에는 놓이지 않습니다.
@@ -508,6 +522,7 @@ def _features(*, ghost: bool = False, ascii_cells: list[str] | None = None, atta
         lookups.setdefault(name, []).append(rule(_syllable_name(code), jamo.decompose(chr(code))))
     if attach:
         plain = " ".join(map(cell_glyph_name, cells.GLYPH_MASKS))
+        lookups["blank_mark"] = [f"sub space' [{' '.join(attach)}] by {SPACE_GONE_GLYPH};"]
         lookups["mark_attach"] = [
             f"sub [{plain} {' '.join(hosts)}] {name}' by {attached};" if hosts else f"sub [{plain}] {name}' by {attached};"
             for name, (attached, hosts) in attach.items()
@@ -596,6 +611,9 @@ def build_font(
         glyphs.update(parts.glyphs)
         ascii_cells, attach = parts.cells, parts.attach
         zero_width |= {attached for attached, _ in attach.values()}
+        if attach:  # 마침표 · 쉼표 바로 앞의 빈 칸이 바뀌는 글리프: 폭도 윤곽도 없습니다
+            glyphs[SPACE_GONE_GLYPH] = _glyph([])
+            zero_width.add(SPACE_GONE_GLYPH)
         if ghost:
             glyphs[ASCII_GHOST_GLYPH] = _glyph(parts.everything, overlapping=parts.overlaps)
             glyphs[ASCII_UNDER_GLYPH] = _glyph([])
@@ -611,8 +629,8 @@ def build_font(
     builder.setupGlyf(glyphs)
     glyf = builder.font["glyf"]
     # 모든 글리프의 폭이 같습니다(.notdef 포함). 고정폭 폰트로 표시하기 때문입니다.
-    # 예외: 꺼진 세그먼트가 보이는 폰트의 `under`(뒤따르는 칸 글리프와 같은 자리에 그려집니다)와,
-    # 앞 칸에 붙은 모양의 ASCII 글자(마침표 · 쉼표)는 폭이 없습니다.
+    # 예외: 꺼진 세그먼트가 보이는 폰트의 `under`(뒤따르는 칸 글리프와 같은 자리에 그려집니다),
+    # 앞 칸에 붙은 모양의 ASCII 글자(마침표 · 쉼표), 그런 글자에 자리를 내준 빈 칸(`spacegone`)은 폭이 없습니다.
     builder.setupHorizontalMetrics(
         {
             name: (0 if name in zero_width else style.advance, glyf[name].xMin if glyf[name].numberOfContours else 0)

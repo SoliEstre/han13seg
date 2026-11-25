@@ -731,8 +731,10 @@ function hangulKeys(char, jamo) {
 // 미리보기 문장을 칸의 열로 풉니다.
 //   attach가 켜져 있으면, 켜진 자리가 모두 추가(+) 묶음인 글자(마침표 · 쉼표)는 새 칸을 차지하지 않고 앞 칸에 붙습니다.
 //   한 칸에는 하나만 붙고, 앞 칸이 같은 세그먼트를 이미 켜고 있으면 제 칸을 씁니다("..."은 점 셋으로 보입니다).
-//   빈 칸(공백)에는 붙지 않습니다 — 브라우저가 줄의 처음과 끝에서 공백을 없애기 때문에, 폰트에서는 공백에 붙은
-//   글자가 줄 밖으로 나갈 수 있습니다. 폰트(mark_attach)와 같은 규칙입니다.
+//   빈 칸(공백) 바로 뒤에서는 그 빈 칸의 자리에 놓입니다: 빈 칸은 없어지고 그 글자가 칸을 가집니다(overBlank).
+//   보이는 모습은 "빈 칸의 점이 켜진 것"과 같습니다(" .5"는 두 칸). 폰트가 빈 칸의 폭을 없애고 글자에 제 칸을 주는
+//   방식이라서 이렇게 맞춥니다 — 브라우저가 줄의 처음과 끝에서 공백을 없애도 글자가 줄 밖으로 나가지 않습니다.
+//   폰트(blank_mark · mark_attach)와 같은 규칙입니다.
 function layout(doc, text, mode, attach, hangul) {
   const cells = [];
   const extraRoots = new Set(doc.system.segments.filter(seg => seg.parent == null && seg.extra).map(seg => seg.id));
@@ -744,9 +746,12 @@ function layout(doc, text, mode, attach, hangul) {
     if (code >= FIRST_CODE && code <= LAST_CODE) {
       const ids = shownIds(doc, code, mode);
       const prev = cells[cells.length - 1];
+      const mark = attach && ids.length > 0 && ids.every(isExtra);
+      // 빈 칸 바로 뒤: 그 빈 칸의 자리에 놓입니다.
+      if (mark && prev && prev.type === 'blank') { cells[cells.length - 1] = {type: 'ascii', code, ids, marks: [], overBlank: true}; continue; }
       // 붙일 수 있는 경우: 앞 칸이 있고, 아직 붙은 것이 없고, 앞 칸이 같은 세그먼트를 이미 켜고 있지 않을 때.
-      const free = prev && prev.type !== 'break' && prev.type !== 'blank' && !prev.marks.length && !(prev.ids || []).some(id => ids.includes(id));
-      if (attach && ids.length && ids.every(isExtra) && free) prev.marks = ids;
+      const free = prev && prev.type !== 'break' && !prev.marks.length && !(prev.ids || []).some(id => ids.includes(id));
+      if (mark && free) prev.marks = ids;
       else cells.push({type: 'ascii', code, ids, marks: []});
       continue;
     }
@@ -815,6 +820,12 @@ function segmentOut(seg) {
 }
 function systemBody(system) {
   return {name: system.name, levels: system.levels, inset: system.inset, segments: system.segments.map(segmentOut)};
+}
+// 두 체계가 같은가 (세그먼트의 자리 · 나무 · 순서 · 끝 모양 · 단계의 수 · 끝 여백. 이름은 보지 않습니다).
+// 불러온 파일의 체계가 지금의 처음 체계와 다른지 알려 주는 데 씁니다.
+function sameSystem(first, second) {
+  const body = system => JSON.stringify(Object.assign(systemBody(normalizeSystem(system)), {name: ''}));
+  return body(first) === body(second);
 }
 // 브라우저에 저장해 둘 때의 작업 내용. 내보낼 때와 같이 깎임 순서를 언제나 적습니다.
 function storedDoc(doc) { return {system: systemBody(doc.system), glyphs: clone(doc.glyphs), bare: clone(doc.bare || {})}; }
@@ -911,6 +922,6 @@ const CORE = {
   litOf, litFor, hasBare, editsBare, bareShape, stateOf, isShown, shownIds, tidy, setGlyph, setBare, toggle,
   checkSystem, normalizeSystem, normalizeDoc, floorLevel,
   cut, carve, toDot, addSegment, removeSegment, unsplit, adopt, updateSegment, renameSegment, setInset, setName, addLevel, removeLevel,
-  hangulKeys, layout, review, exportSystem, tableFor, exportGlyphs, importText, storedDoc,
+  hangulKeys, layout, review, exportSystem, tableFor, exportGlyphs, importText, storedDoc, sameSystem,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = CORE; // Node.js에서 시험할 때. 브라우저에서는 아무 일도 하지 않습니다

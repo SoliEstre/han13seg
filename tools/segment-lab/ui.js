@@ -436,6 +436,10 @@ function renderData() {
   const modes = modesOf(doc.system);
   $('glyphSummary').textContent = `글자 ${Object.keys(doc.glyphs).length}개${Object.keys(doc.bare || {}).length ? ' (추가 세그먼트를 껐을 때의 모양을 따로 정한 글자 ' + Object.keys(doc.bare).length + '개)' : ''} · 낮은 단계의 표는 "${view.rule === 'any' ? '하나라도 켜졌으면 켜짐' : '모두 켜져야 켜짐'}" 규칙으로 계산`;
   $('systemSummary').textContent = modes.map(mode => `${mode.count}${mode.extra ? '+' + mode.extra : ''}`).join(' → ') + '세그먼트';
+  // 내보내는 파일에는 지금의 체계가 그대로 들어갑니다. 처음 체계와 다르면 알려 줍니다(불러온 파일의 체계이거나 디자이너에서 고친 것).
+  $('systemNote').textContent = sameSystem(doc.system, DATA.system)
+    ? '지금의 세그먼트 체계는 처음 체계와 같습니다.'
+    : '지금의 세그먼트 체계는 처음 체계와 다릅니다 — 불러온 파일에 든 체계이거나 디자이너에서 고친 것입니다. 내보내는 파일에는 이 체계가 그대로 들어갑니다. 처음 체계로 바꾸려면 아래 "세그먼트 체계를 처음 상태로"를 두 번 누르세요(글리프는 남습니다).';
   $('source').textContent = `${DATA.source.sha256} (${DATA.source.exportedAt})`;
 }
 async function copyText(text, done) {
@@ -459,7 +463,8 @@ function download(name, text) {
 function importFrom(text) {
   attempt(() => {
     const result = importText(text, doc);
-    toast(result.kind === 'glyphs' ? '글리프와 세그먼트 체계를 불러왔습니다' : `세그먼트 체계를 불러왔습니다${result.dropped ? ` (새 체계에 없는 조각 ${result.dropped}개가 글리프에서 빠졌습니다)` : ''}`);
+    const differs = sameSystem(result.doc.system, DATA.system) ? '' : ' — 이 체계는 처음 체계와 다릅니다';
+    toast((result.kind === 'glyphs' ? '글리프와 세그먼트 체계를 불러왔습니다' : `세그먼트 체계를 불러왔습니다${result.dropped ? ` (새 체계에 없는 조각 ${result.dropped}개가 글리프에서 빠졌습니다)` : ''}`) + differs);
     return result.doc;
   });
 }
