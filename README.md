@@ -198,6 +198,7 @@ python -m han13seg font --ascii my-glyphs.json --out build/font   # 세그먼트
   - 앞 칸이 같은 세그먼트를 이미 켜고 있을 때
   - `ccmp`가 꺼졌거나, 앞 글자와 다른 폰트 · 다른 글 조각으로 나뉘었을 때
 - 이 규칙은 세그먼트 작업대의 미리보기와 같습니다. 한글의 칸과 빈 칸 뒤에도 붙습니다.
+- 확인한 환경: Windows의 Chrome · Edge · Firefox와 DirectWrite · WPF에서는 위의 규칙대로 붙습니다. GDI로 글을 그리는 옛 방식의 Windows 앱에서는 한글 바로 뒤의 마침표 · 쉼표가 붙지 않고 제 칸을 가지며, GDI+에서는 어디서도 붙지 않습니다(모두 제 칸). 붙지 않는 환경에서도 겹쳐 그려지지는 않습니다. Safari에서는 아직 확인하지 못했습니다.
 - 꺼진 세그먼트 폰트(`--ghost`)에도 함께 듭니다. ASCII 칸에는 그 단계의 세그먼트 전부(추가 묶음 포함)가 옅게 깔립니다.
 - Python에서는 `han13seg.asciitable.table(16)`으로 표를 읽습니다. 폰트 빌더에는 `write_font(out)`(기본) · `write_font(out, ascii=AsciiGlyphs.builtin(13))` · `write_font(out, ascii=None)`(넣지 않기)처럼 넘기고, 파일에서 읽은 글리프는 `AsciiGlyphs(han13seg.segsystem.load(path), level)`로 넘깁니다.
 - 변환 코어(`encode` · `decode`)는 아직 ASCII를 다루지 않습니다.
