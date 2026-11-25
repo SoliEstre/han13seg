@@ -13,6 +13,9 @@
 
 작업대의 계산 구간(`tools/segment-lab/core.js`)과 같은 규칙입니다. 한쪽을 고치면 다른 쪽도 고칩니다.
 파일을 읽기만 하고 고치지 않습니다. 외부 패키지가 필요 없습니다.
+
+작업대는 불러온 값을 다듬어 받지만(모르는 조각을 빼고, 좌표를 소수 둘째 자리로 맞추는 등), 여기서는
+다듬지 않고 말이 되지 않는 파일을 거절합니다. 어느 경우든 `ValueError`로 알립니다.
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ __all__ = [
     "GLYPH_FORMAT",
     "FIRST_CODE",
     "LAST_CODE",
+    "LEGACY_RANKS",
     "Segment",
     "SegmentSystem",
     "SegmentGlyphs",
@@ -46,13 +50,30 @@ MIN_LENGTH = 2
 RULES = ("any", "all")
 _ID = re.compile(r"[A-Za-z][A-Za-z0-9]{0,5}\Z")
 
+# 깎임 순서(`rank`)가 생기기 전에 내보낸 파일 — 세그먼트 어디에도 `rank`가 적혀 있지 않은 파일 — 에 주는 순서.
+# 그때의 처음 체계를 지금 그리는 값입니다: 가운데 세로는 1, 대각선은 2, 나머지는 0. 막대에만 주고,
+# 조각은 뿌리의 값을 따릅니다. 작업대는 이제 `rank`를 언제나 적으므로(0도), 새 파일에는 해당하지 않습니다.
+LEGACY_RANKS = {"H": 2, "I": 1, "J": 2, "K": 2, "L": 1, "M": 2}
+
 
 def _number(value) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:  # 소수로 옮길 수 없을 만큼 큰 정수
+        return False
 
 
-def _integer(value) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
+def _whole(value) -> int | None:
+    """정수 값이면 그 정수를, 아니면 `None`. JSON에서는 3과 3.0이 같은 수이므로 둘 다 받습니다."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return None
 
 
 def _point(value) -> tuple[float, float]:
@@ -165,15 +186,22 @@ class SegmentGlyphs:
 
 
 def parse_system(data) -> SegmentSystem:
-    """세그먼트 체계를 읽고 검사합니다. 말이 되지 않으면 `ValueError`를 냅니다."""
+    """세그먼트 체계를 읽고 검사합니다. 말이 되지 않으면 `ValueError`를 냅니다.
+
+    세그먼트 어디에도 깎임 순서(`rank`)가 적혀 있지 않으면 그 항목이 생기기 전의 파일로 보고,
+    `LEGACY_RANKS`의 순서를 줍니다.
+    """
     if not isinstance(data, dict) or not isinstance(data.get("segments"), list):
         raise ValueError("세그먼트 체계의 모양이 아닙니다 (segments 목록이 없습니다)")
-    levels = data.get("levels")
-    if not _integer(levels) or not 1 <= levels <= MAX_LEVELS:
+    levels = _whole(data.get("levels"))
+    if levels is None or not 1 <= levels <= MAX_LEVELS:
         raise ValueError(f"단계는 1개에서 {MAX_LEVELS}개까지입니다")
     if not 1 <= len(data["segments"]) <= MAX_SEGMENTS:
         raise ValueError(f"세그먼트는 1개에서 {MAX_SEGMENTS}개까지입니다")
+    # 어디에도 깎임 순서가 적혀 있지 않으면, 그 항목이 생기기 전의 파일입니다.
+    legacy = all("rank" not in raw for raw in data["segments"] if isinstance(raw, dict))
     seen: dict[str, Segment] = {}
+    roots: dict[str, str] = {}  # 세그먼트 → 그 뿌리
     for raw in data["segments"]:
         if not isinstance(raw, dict) or not isinstance(raw.get("id"), str) or not _ID.match(raw["id"]):
             raise ValueError("세그먼트 이름은 영문자로 시작하는 영문 · 숫자 6자까지입니다")
@@ -198,24 +226,29 @@ def parse_system(data) -> SegmentSystem:
         weight = raw.get("weight", 1)
         if not (_number(weight) and WEIGHT_MIN <= weight <= WEIGHT_MAX):
             raise ValueError(f"{name}: 굵기 배율은 {WEIGHT_MIN}에서 {WEIGHT_MAX} 사이입니다")
-        rank = raw.get("rank", 0)
-        if not (_integer(rank) and 0 <= rank <= MAX_RANK):
+        rank = _whole(raw.get("rank", 0))
+        if rank is None or not 0 <= rank <= MAX_RANK:
             raise ValueError(f"{name}: 깎임 순서는 0에서 {MAX_RANK} 사이의 정수입니다")
         parent = raw.get("parent")
-        extra, start = raw.get("extra", False), raw.get("from", 0)
+        extra, start = raw.get("extra", False), _whole(raw.get("from", 0))
         if parent is not None:
-            if parent not in seen:
+            if not isinstance(parent, str) or parent not in seen:
                 raise ValueError(f"{name}: 어미 세그먼트가 앞에 없습니다")
             if seen[parent].kind != "bar":
                 raise ValueError(f"{name}: 점 세그먼트는 조각을 가질 수 없습니다")
             if "extra" in raw or "from" in raw:
                 raise ValueError(f"{name}: 조각에는 추가 묶음이나 시작 단계를 적지 않습니다")
-        elif not isinstance(extra, bool) or not (_integer(start) and 0 <= start < levels):
+        elif not isinstance(extra, bool) or start is None or not 0 <= start < levels:
             raise ValueError(f"{name}: 추가 묶음 표시나 시작 단계가 올바르지 않습니다")
         split = raw.get("split")
-        if split is not None and not (_integer(split) and 0 <= split < levels):
-            raise ValueError(f"{name}: 절단 단계가 범위를 벗어납니다")
-        seen[name] = Segment(name, raw["kind"], shape.get("line"), shape.get("at"), weight, rank, parent, split, bool(extra), start)
+        if split is not None:
+            split = _whole(split)
+            if split is None or not 0 <= split < levels:
+                raise ValueError(f"{name}: 절단 단계가 범위를 벗어납니다")
+        roots[name] = name if parent is None else roots[parent]
+        if legacy and raw["kind"] == "bar":
+            rank = LEGACY_RANKS.get(roots[name], 0)
+        seen[name] = Segment(name, raw["kind"], shape.get("line"), shape.get("at"), weight, rank, parent, split, bool(extra), start or 0)
     parents = {item.parent for item in seen.values() if item.parent is not None}
     for item in seen.values():
         if (item.id in parents) != (item.split is not None):
@@ -247,9 +280,10 @@ def parse(data) -> SegmentGlyphs:
     known = set(order)
     glyphs: dict[int, tuple[str, ...]] = {}
     for raw in data["glyphs"]:
-        if not isinstance(raw, dict) or not _integer(raw.get("code")) or not FIRST_CODE <= raw["code"] <= LAST_CODE:
+        code = _whole(raw.get("code")) if isinstance(raw, dict) else None
+        if code is None or not FIRST_CODE <= code <= LAST_CODE:
             raise ValueError("글리프의 글자 코드가 올바르지 않습니다 (0x21–0x7E)")
-        code, atoms = raw["code"], raw.get("atoms")
+        atoms = raw.get("atoms")
         if code in glyphs:
             raise ValueError(f"글자가 두 번 나옵니다: U+{code:04X}")
         if not isinstance(atoms, list) or not atoms or not all(isinstance(atom, str) for atom in atoms):
@@ -265,7 +299,7 @@ def parse(data) -> SegmentGlyphs:
 def load(path: str | Path) -> SegmentGlyphs:
     """세그먼트 글리프 파일을 읽습니다. 읽을 수 없거나 말이 되지 않으면 `ValueError`를 냅니다."""
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))  # 맨 앞의 BOM은 있어도 됩니다
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
         raise ValueError(f"세그먼트 글리프 파일을 읽을 수 없습니다: {error}") from None
     return parse(data)

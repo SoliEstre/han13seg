@@ -602,6 +602,31 @@ check('점도 깎임 순서를 가지고, 고칠 수 있습니다', () => {
     eq(C.segmentMap(C.updateSegment(doc, 'DP', {rank: 3}).system).get('DP').rank, 3),
   );
 });
+// 깎임 순서가 생기기 전의 파일처럼: 세그먼트 어디에도 rank가 없는 체계
+function withoutRanks(system) {
+  const raw = C.clone(system);
+  for (const seg of raw.segments) delete seg.rank;
+  return raw;
+}
+const ranksOf = system => Object.fromEntries(system.segments.map(seg => [seg.id, seg.rank || 0]));
+check('깎임 순서가 없던 때의 파일은 처음 체계의 순서로 읽고, 내보낼 때는 순서를 언제나 적습니다', () => {
+  const body = C.exportSystem(fresh(), 'now');
+  const zeroed = fresh().system.segments.reduce((doc, seg) => (seg.rank ? C.updateSegment(doc, seg.id, {rank: 0}) : doc), fresh());
+  const again = C.importText(JSON.stringify(C.exportSystem(zeroed, 'now')), zeroed).doc; // 모두 0으로 고친 체계: 0이 적혀 있으므로 그대로
+  const cutH = C.cut(C.setInset(fresh(), 4), 'H', 0.5, 2);
+  const old = C.normalizeSystem(withoutRanks(C.exportSystem(cutH, 'now')));
+  const stored = JSON.parse(JSON.stringify(C.storedDoc(zeroed)));
+  return all(
+    eq(body.segments.every(seg => Number.isInteger(seg.rank)), true),
+    eq(ranksOf(C.normalizeSystem(withoutRanks(body))), ranksOf(fresh().system)),
+    eq(C.normalizeSystem(withoutRanks(body)), fresh().system),
+    eq(Object.values(ranksOf(again.system)).every(rank => rank === 0), true),
+    eq(Object.values(ranksOf(C.normalizeDoc(stored).system)).every(rank => rank === 0), true), // 저장해 둔 상태도 같습니다
+    eq(C.normalizeDoc(JSON.parse(JSON.stringify(C.storedDoc(cutH)))), cutH),
+    eq([old.segments.find(seg => seg.id === 'H1').rank, old.segments.find(seg => seg.id === 'H2').rank], [2, 2]), // 조각은 뿌리를 따릅니다
+    eq(C.normalizeSystem(Object.assign(withoutRanks(body), {segments: withoutRanks(body).segments.map((seg, index) => (index ? seg : Object.assign({rank: 0}, seg)))})).segments.some(seg => seg.rank), false),
+  );
+});
 
 // ---------- 테스트(Python)가 맞춰 볼 것들 ----------
 const system = fresh().system;
@@ -634,6 +659,25 @@ const facts = {
       {kind: 'bar', line: [[10, 86], [90, 86.5]], thickness: 5, rank: 4},
     ];
     return {shapes, gap: 2.25, outlines: C.trimOutlines(shapes, 2.25)};
+  })(),
+  // 깎임 순서가 없던 때의 파일을 읽으면 (Python의 판독 모듈이 같은 순서를 줘야 합니다)
+  legacyRanks: C.LEGACY_RANKS,
+  legacy: (() => {
+    const cases = [];
+    const add = (label, raw) => cases.push({label, raw, ranks: ranksOf(C.normalizeSystem(raw))});
+    add('처음 체계', withoutRanks(C.exportSystem(fresh(), 'now')));
+    let doc = C.cut(C.setInset(fresh(), 4), 'H', 0.5, 2);
+    doc = C.carve(doc, 'L', 0.5, 1, DATA.style.stroke);
+    doc = C.toDot(doc, 'K');
+    doc = C.addSegment(doc, {kind: 'bar', line: [[100, 20], [110, 40]]});
+    add('자르고 · 점으로 떼고 · 점으로 바꾸고 · 새로 놓은 체계', withoutRanks(C.exportSystem(doc, 'now')));
+    const some = withoutRanks(C.exportSystem(fresh(), 'now'));
+    some.segments[2].rank = 0;
+    add('한 군데에 0이 적힌 체계', some);
+    const marked = withoutRanks(C.exportSystem(fresh(), 'now'));
+    marked.segments[0].rank = 3;
+    add('한 군데에만 순서가 적힌 체계', marked);
+    return cases;
   })(),
   // 깎기 계산의 갈림길마다 (테스트가 넘겨준 경우들)
   trimCases: TRIM_CASES.map(item => C.trimOutlines(item.shapes, item.gap)),

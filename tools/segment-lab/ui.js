@@ -26,7 +26,7 @@ let drag = null; // 디자이너에서 끌고 있는 것
 // ---------- 상태 ----------
 
 function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({doc, view})); } catch (error) { /* 저장할 수 없는 환경: 그대로 씁니다 */ }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({doc: storedDoc(doc), view})); } catch (error) { /* 저장할 수 없는 환경: 그대로 씁니다 */ }
 }
 function restore() {
   try {

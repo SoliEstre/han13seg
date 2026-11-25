@@ -513,6 +513,11 @@ function checkSystem(system) {
   return system;
 }
 
+// 깎임 순서(rank)가 생기기 전에 내보낸 파일 · 저장해 둔 상태 — 세그먼트 어디에도 rank가 적혀 있지 않은 것 — 에 주는 순서.
+// 그때의 처음 체계를 지금 그리는 값입니다: 가운데 세로는 1, 대각선은 2, 나머지는 0. 막대에만 주고, 조각은 뿌리의 값을 따릅니다.
+// 내보낼 때와 저장할 때는 rank를 언제나 적으므로(0도), 새로 쓴 것에는 해당하지 않습니다. Python의 segsystem.LEGACY_RANKS와 같습니다.
+const LEGACY_RANKS = {H: 2, I: 1, J: 2, K: 2, L: 1, M: 2};
+
 // 밖에서 온 값(파일 · 붙여넣기 · 저장해 둔 상태)을 받아들일 때: 아는 항목만 옮기고 검사합니다.
 function normalizeSystem(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('세그먼트 체계의 모양이 아닙니다');
@@ -534,6 +539,14 @@ function normalizeSystem(raw) {
     if (item.split !== undefined && item.split !== null) seg.split = item.split;
     return seg;
   });
+  if (raw.segments.every(item => item.rank === undefined)) { // 깎임 순서가 생기기 전의 것
+    const roots = new Map();
+    for (const seg of segments) {
+      const root = seg.parent != null && roots.has(seg.parent) ? roots.get(seg.parent) : seg.id;
+      roots.set(seg.id, root);
+      if (seg.kind === 'bar' && typeof root === 'string' && Object.prototype.hasOwnProperty.call(LEGACY_RANKS, root)) seg.rank = LEGACY_RANKS[root];
+    }
+  }
   return checkSystem({
     name: typeof raw.name === 'string' ? raw.name.slice(0, 60) : '',
     levels: raw.levels,
@@ -884,9 +897,23 @@ function review(doc, mode, hangul) {
 
 // ---------- 내보내기 · 불러오기 ----------
 
-function systemBody(system) {
-  return {name: system.name, levels: system.levels, inset: system.inset, segments: clone(system.segments)};
+// 밖으로 내보내는 세그먼트. 깎임 순서는 0이어도 적습니다 — rank가 하나도 없는 것은 옛 파일로 읽히기 때문입니다.
+function segmentOut(seg) {
+  const out = {id: seg.id, kind: seg.kind};
+  if (seg.kind === 'bar') out.line = clone(seg.line); else out.at = clone(seg.at);
+  if (seg.weight !== undefined) out.weight = seg.weight;
+  out.rank = seg.rank || 0;
+  if (seg.parent != null) out.parent = seg.parent;
+  if (seg.extra !== undefined) out.extra = seg.extra;
+  if (seg.from !== undefined) out.from = seg.from;
+  if (seg.split !== undefined) out.split = seg.split;
+  return out;
 }
+function systemBody(system) {
+  return {name: system.name, levels: system.levels, inset: system.inset, segments: system.segments.map(segmentOut)};
+}
+// 브라우저에 저장해 둘 때의 작업 내용. 내보낼 때와 같이 깎임 순서를 언제나 적습니다.
+function storedDoc(doc) { return {system: systemBody(doc.system), glyphs: clone(doc.glyphs)}; }
 function exportSystem(doc, stamp) {
   return Object.assign({format: SYSTEM_FORMAT, version: FORMAT_VERSION, exportedAt: stamp}, systemBody(doc.system), {
     // 아래는 위에서 계산한 것입니다. 읽는 쪽은 segments를 기준으로 삼습니다.
@@ -969,13 +996,13 @@ function cleanView(saved, system) {
 
 const CORE = {
   cleanView,
-  LIMITS, ID_PATTERN, FIRST_CODE, LAST_CODE, SYSTEM_FORMAT, GLYPH_FORMAT, allCodes, r2, clone,
+  LIMITS, LEGACY_RANKS, ID_PATTERN, FIRST_CODE, LAST_CODE, SYSTEM_FORMAT, GLYPH_FORMAT, allCodes, r2, clone,
   segmentMap, childrenOf, descendantsOf, leavesOf, rootOf, atomsOf, frontier, modesOf,
   measure, along, nearest, barPolygon, trimOutlines, outlinesOf, wornOut, centerOf,
   litOf, stateOf, isShown, shownIds, tidy, setGlyph, toggle,
   checkSystem, normalizeSystem, normalizeDoc, floorLevel,
   cut, carve, toDot, addSegment, removeSegment, unsplit, adopt, updateSegment, renameSegment, setInset, setName, addLevel, removeLevel,
-  hangulKeys, layout, review, exportSystem, tableFor, exportGlyphs, importText,
+  hangulKeys, layout, review, exportSystem, tableFor, exportGlyphs, importText, storedDoc,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = CORE; // Node.js에서 시험할 때. 브라우저에서는 아무 일도 하지 않습니다
 // --- core:end
@@ -1008,7 +1035,7 @@ let drag = null; // 디자이너에서 끌고 있는 것
 // ---------- 상태 ----------
 
 function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({doc, view})); } catch (error) { /* 저장할 수 없는 환경: 그대로 씁니다 */ }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({doc: storedDoc(doc), view})); } catch (error) { /* 저장할 수 없는 환경: 그대로 씁니다 */ }
 }
 function restore() {
   try {

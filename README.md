@@ -230,6 +230,8 @@ python -m han13seg font --gap 3 --out build/font     # 깎은 자리의 틈을 �
 | `han13seg-segment-system` | 세그먼트 체계: 세그먼트의 위치(`line` · `at`)와 나무(`parent` · `split`), 겹칠 때 깎이는 순서(`rank`), 단계의 수 |
 | `han13seg-segment-glyphs` | 세그먼트 체계와 글리프. 글리프의 정본은 `atoms`(켜진 맨 끝 조각)이고, `tables`는 단계마다의 표를 거기서 계산한 것입니다 |
 
+깎임 순서는 세그먼트마다 언제나 적습니다(0도). **세그먼트 어디에도 `rank`가 없는 파일**은 그 항목이 생기기 전에 내보낸 것으로 보고, 처음 체계의 순서(가운데 세로 1 · 대각선 2, 조각은 뿌리를 따름)로 읽습니다 — 작업대와 `han13seg.segsystem`이 같은 규칙입니다. 작업대는 불러온 파일을 다듬어 받고(모르는 조각을 빼고, 좌표를 소수 둘째 자리로 맞추는 등), `han13seg.segsystem`은 다듬지 않고 말이 되지 않는 파일을 거절합니다.
+
 세그먼트의 좌표는 글리프 에디터와 같은 칸(가로 4–96, 세로 4–168)을 씁니다. 막대의 뾰족한 끝은 중심선의 끝점보다 두께의 절반만큼 더 나갑니다. 자른 조각은 자른 자리에서 "끝 여백"만큼 물러나는데, 처음 값 10은 기존 세그먼트가 모서리에서 물러난 만큼과 같습니다.
 
 이 페이지는 생성물입니다. `tools/segment-lab/`의 `template.html`(틀) · `core.js`(계산) · `ui.js`(화면)를 고쳤거나, `SegmentStyle`의 기본값 · 글리프 JSON을 바꿨으면 `python tools/gen_segment_lab_page.py`로 다시 만듭니다(글리프 JSON을 바꿨을 때는 `python tools/gen_glyph_table.py`를 먼저). 폰트는 아직 이 파일들을 읽지 않습니다.

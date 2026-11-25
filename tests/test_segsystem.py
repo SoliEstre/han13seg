@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from han13seg import segsystem
+from han13seg import segments, segsystem
 
 from . import ROOT
 from .test_segment_lab import CHECK_SCRIPT, CORE, PAGE, load_generator
@@ -63,6 +63,89 @@ class SystemTest(unittest.TestCase):
         self.assertEqual((system.segment("A").split, system.segment("A1").parent), (2, "A"))
 
 
+    def test_a_segment_appears_from_its_starting_level(self):
+        data = sample()
+        data["system"]["segments"].append({"id": "Z", "kind": "dot", "at": [50, 90], "from": 1})
+        data["system"]["segments"].append({"id": "Y", "kind": "bar", "line": [[30, 100], [70, 140]], "extra": True, "from": 2})
+        system = segsystem.parse(data).system
+        present = lambda level: {item.id for item in system.frontier(level)} & {"Z", "Y"}  # noqa: E731
+        self.assertEqual([present(level) for level in range(3)], [set(), {"Z"}, {"Z", "Y"}])
+        self.assertEqual(system.counts(), [(13, 2), (15, 2), (17, 3)])
+        self.assertEqual((system.segment("Z").start, system.segment("A").start), (1, 0))
+
+    def test_limits_are_inclusive(self):
+        def accepted(change) -> bool:
+            data = sample()
+            change(data)
+            try:
+                segsystem.parse(data)
+            except ValueError:
+                return False
+            return True
+
+        def segment(data, name):
+            return next(item for item in data["system"]["segments"] if item["id"] == name)
+
+        many = lambda count: lambda d: d["system"]["segments"].extend(  # noqa: E731
+            {"id": f"N{index}", "kind": "dot", "at": [index, 5]} for index in range(count - len(d["system"]["segments"]))
+        )
+        cases = [
+            (lambda d: segment(d, "B").update(rank=9), True), (lambda d: segment(d, "B").update(rank=10), False),
+            (lambda d: segment(d, "B").update(rank=-1), False),
+            (lambda d: segment(d, "B").update(weight=0.1), True), (lambda d: segment(d, "B").update(weight=0.09), False),
+            (lambda d: segment(d, "B").update(weight=3), True), (lambda d: segment(d, "B").update(weight=3.01), False),
+            (lambda d: d["system"].update(levels=6), True), (lambda d: d["system"].update(levels=7), False),
+            (lambda d: segment(d, "B").update({"from": 2}), True), (lambda d: segment(d, "B").update({"from": 3}), False),
+            (lambda d: segment(d, "B").update(line=[[-60, 22], [88, 76]]), True), (lambda d: segment(d, "B").update(line=[[-60.01, 22], [88, 76]]), False),
+            (lambda d: segment(d, "B").update(line=[[88, 22], [88, 260]]), True), (lambda d: segment(d, "B").update(line=[[88, 22], [88, 260.01]]), False),
+            (lambda d: segment(d, "B").update(line=[[0, 0], [2, 0]]), True), (lambda d: segment(d, "B").update(line=[[0, 0], [1.99, 0]]), False),
+            (many(96), True), (many(97), False),
+            (lambda d: d["glyphs"][0].update(code=0x21), True), (lambda d: d["glyphs"][0].update(code=0x20), False),
+            (lambda d: d["glyphs"][0].update(code=0x7E), True), (lambda d: d["glyphs"][0].update(code=0x7F), False),
+        ]
+        for index, (change, expected) in enumerate(cases):
+            self.assertEqual(accepted(change), expected, index)
+
+
+class LegacyRankTest(unittest.TestCase):
+    """깎임 순서(`rank`)가 생기기 전에 내보낸 파일: 세그먼트 어디에도 rank가 없습니다."""
+
+    def old_file(self) -> dict:
+        data = sample()
+        for item in data["system"]["segments"]:
+            item.pop("rank", None)
+        return data
+
+    def ranks(self, data) -> dict:
+        return {item.id: item.rank for item in segsystem.parse_system(data["system"]).segments if item.rank}
+
+    def test_the_first_system_gets_its_ranks_back(self):
+        self.assertEqual(segsystem.LEGACY_RANKS, {name: rank for name, rank in segments.SEGMENT_RANK.items() if rank})
+        self.assertEqual(self.ranks(self.old_file()), segsystem.LEGACY_RANKS)
+        self.assertEqual(segsystem.parse(self.old_file()), segsystem.parse(sample()))  # 지금의 처음 체계와 같아집니다
+
+    def test_pieces_follow_their_root_and_only_bars_get_a_rank(self):
+        data = self.old_file()
+        pieces = data["system"]["segments"]
+        next(item for item in pieces if item["id"] == "H")["split"] = 2
+        pieces.append({"id": "H1", "kind": "bar", "line": [[24, 26], [30, 44]], "parent": "H"})
+        pieces.append({"id": "H2", "kind": "dot", "at": [36, 62], "parent": "H"})
+        pieces.append({"id": "X", "kind": "bar", "line": [[30, 100], [70, 140]]})  # 처음 체계에 없는 이름
+        index = next(i for i, item in enumerate(pieces) if item["id"] == "K")
+        pieces[index] = {"id": "K", "kind": "dot", "at": [31, 124]}  # 이름은 같아도 점에는 주지 않습니다
+        expected = dict(segsystem.LEGACY_RANKS, H1=2)
+        del expected["K"]
+        self.assertEqual(self.ranks(data), expected)
+
+    def test_any_written_rank_makes_it_a_new_file(self):
+        # 0이라도 한 군데 적혀 있으면 지금의 형식입니다: 적히지 않은 곳은 0입니다.
+        data = self.old_file()
+        data["system"]["segments"][0]["rank"] = 0
+        self.assertEqual(self.ranks(data), {})
+        data["system"]["segments"][1]["rank"] = 4
+        self.assertEqual(self.ranks(data), {data["system"]["segments"][1]["id"]: 4})
+
+
 class GlyphTest(unittest.TestCase):
     def test_coarse_levels_are_computed_from_the_pieces(self):
         glyphs = segsystem.parse(sample())
@@ -85,6 +168,8 @@ class GlyphTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "glyphs.json"
             path.write_text(json.dumps(sample()), encoding="utf-8")
+            self.assertEqual(segsystem.load(path).shown(46, 2), ["DP"])
+            path.write_bytes(bytes([0xEF, 0xBB, 0xBF]) + json.dumps(sample()).encode("utf-8"))  # 맨 앞에 BOM이 붙은 파일
             self.assertEqual(segsystem.load(path).shown(46, 2), ["DP"])
             path.write_text("{", encoding="utf-8")
             with self.assertRaises(ValueError):
@@ -138,6 +223,68 @@ class GlyphTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 segsystem.parse(value)
 
+    def test_whole_numbers_written_as_decimals_are_whole_numbers(self):
+        # JSON에서 3과 3.0은 같은 수입니다. 다른 도구가 고쳐 쓴 파일에 흔합니다.
+        data = sample()
+        data["version"] = 1.0
+        data["system"]["levels"] = 3.0
+        for item in data["system"]["segments"]:
+            for key in ("rank", "split", "from"):
+                if key in item:
+                    item[key] = float(item[key])
+        data["system"]["segments"].append({"id": "Z", "kind": "dot", "at": [50, 90], "from": 1.0, "rank": 2.0})
+        data["glyphs"][0]["code"] = 65.0
+        plain = sample()
+        plain["system"]["segments"].append({"id": "Z", "kind": "dot", "at": [50, 90], "from": 1, "rank": 2})
+        parsed = segsystem.parse(data)
+        self.assertEqual(parsed, segsystem.parse(plain))
+        self.assertTrue(all(type(value) is int for item in parsed.system.segments for value in (item.rank, item.start)))
+        self.assertTrue(all(type(code) is int for code in parsed.glyphs))
+        for key, value in (("levels", 2.5), ("levels", float("inf")), ("levels", float("nan"))):
+            with self.assertRaises(ValueError, msg=str(value)):
+                segsystem.parse(sample(system=dict(sample()["system"], **{key: value})))
+
+    def test_no_value_can_make_it_fail_any_other_way(self):
+        # 어떤 값이 어느 자리에 오든 ValueError로 알립니다. 다른 오류가 새어 나오면 명령줄 도구가 안내문 없이 끝납니다.
+        odd = [None, True, False, 0, -1, 7, 2.5, 10**400, -(10**400), 1e308, float("inf"), float("nan"), "", "A", "ZZ", [], [1], ["A"], [[1, 2], [3, 4]], {}, {"id": "A"}]
+
+        def places(data):
+            yield lambda value: data.update(format=value)
+            yield lambda value: data.update(version=value)
+            yield lambda value: data.update(rule=value)
+            yield lambda value: data.update(system=value)
+            yield lambda value: data.update(glyphs=value)
+            for key in ("name", "levels", "inset", "segments"):
+                yield lambda value, key=key: data["system"].update({key: value})
+            for name in ("A", "A1", "DP", "CM"):
+                item = next(item for item in data["system"]["segments"] if item["id"] == name)
+                for key in ("id", "kind", "line", "at", "weight", "rank", "parent", "split", "extra", "from"):
+                    yield lambda value, item=item, key=key: item.update({key: value})
+            yield lambda value: data["system"]["segments"].__setitem__(3, value)
+            for key in ("char", "code", "atoms"):
+                yield lambda value, key=key: data["glyphs"][0].update({key: value})
+            yield lambda value: data["glyphs"][0].update(atoms=[value])
+            yield lambda value: data["glyphs"].__setitem__(1, value)
+            yield lambda value: next(item for item in data["system"]["segments"] if item["id"] == "B").update(line=[[0, value], [50, 50]])
+            yield lambda value: next(item for item in data["system"]["segments"] if item["id"] == "DP").update(at=[value, 5])
+
+        tried = accepted = 0
+        count = sum(1 for _ in places(sample()))
+        for index in range(count):
+            for value in odd:
+                data = sample()
+                change = list(places(data))[index]
+                change(value)
+                tried += 1
+                try:
+                    segsystem.parse(data)
+                    accepted += 1
+                except ValueError:
+                    pass
+        self.assertGreater(tried, 1000)
+        self.assertGreater(accepted, 20)  # 뜻이 없는 항목(name · inset · char)과 우연히 맞는 값은 받아들여집니다
+        self.assertLess(accepted, tried / 5)
+
 
 @unittest.skipUnless(NODE, "Node.js가 없습니다")
 class ToolParityTest(unittest.TestCase):
@@ -165,7 +312,27 @@ class ToolParityTest(unittest.TestCase):
         self.assertGreater(checked, 100)
         # 체계를 고친 것(자르기 · 점으로 떼기 · 조각으로 넣기)이 들어 있어야 뜻이 있습니다.
         self.assertNotEqual(glyphs.system.counts(), [(13, 2), (14, 2), (16, 2)])
+        # 내보낸 파일에는 세그먼트마다 깎임 순서가 적혀 있습니다(0도). 적힌 그대로 읽습니다.
+        self.assertTrue(all("rank" in item for item in self.export["system"]["segments"]))
+        self.assertEqual({item.id: item.rank for item in glyphs.system.segments}, {item["id"]: item["rank"] for item in self.export["system"]["segments"]})
         self.assertTrue(any(glyphs.state(code, item.id) == "partial" for code in glyphs.glyphs for item in glyphs.system.frontier(0)))
+
+
+@unittest.skipUnless(NODE, "Node.js가 없습니다")
+class LegacyParityTest(unittest.TestCase):
+    """깎임 순서가 없던 때의 파일을 작업대와 같은 규칙으로 읽는지."""
+
+    def test_old_files_get_the_same_ranks_on_both_sides(self):
+        run = subprocess.run([NODE, str(CHECK_SCRIPT), str(PAGE), str(CORE)], capture_output=True, encoding="utf-8", timeout=120)
+        self.assertEqual(run.returncode, 0, run.stderr[-800:])
+        facts = json.loads(run.stdout)["facts"]
+        self.assertEqual(facts["legacyRanks"], segsystem.LEGACY_RANKS)
+        self.assertGreaterEqual(len(facts["legacy"]), 3)
+        for case in facts["legacy"]:
+            ours = {item.id: item.rank for item in segsystem.parse_system(case["raw"]).segments}
+            self.assertEqual(ours, case["ranks"], case["label"])
+        self.assertTrue(any(any(case["ranks"].values()) for case in facts["legacy"]))
+        self.assertTrue(any(not any(case["ranks"].values()) for case in facts["legacy"]))
 
 
 class RepositoryTest(unittest.TestCase):
