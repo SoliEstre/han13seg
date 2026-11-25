@@ -209,7 +209,7 @@ class CoreScriptTest(unittest.TestCase):
 
     def test_every_check_passes(self):
         checks = self.result["checks"]
-        self.assertGreaterEqual(len(checks), 49)
+        self.assertGreaterEqual(len(checks), 52)
         self.assertEqual([f"{check['name']}: {check['detail']}" for check in checks if not check["ok"]], [])
 
     def test_the_script_read_the_same_page_data(self):

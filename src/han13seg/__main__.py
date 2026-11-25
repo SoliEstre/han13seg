@@ -94,15 +94,17 @@ def _font(args: argparse.Namespace) -> int:
     except ValueError as error:
         print(f"이 값으로는 폰트를 만들 수 없습니다: {error}", file=sys.stderr)
         return 2
-    if args.no_ascii and (args.ascii is not None or args.ascii_level is not None):
-        print("--no-ascii는 --ascii · --ascii-level과 함께 쓸 수 없습니다", file=sys.stderr)
+    if args.no_ascii and (args.ascii is not None or args.ascii_level is not None or args.ascii_no_extra):
+        print("--no-ascii는 --ascii · --ascii-level · --ascii-no-extra와 함께 쓸 수 없습니다", file=sys.stderr)
         return 2
+    extras = not args.ascii_no_extra
     try:
         if args.no_ascii:
             ascii_set = None
         elif args.ascii is None:
             # 패키지에 든 표. 세그먼트의 수(13 · 14 · 16)로 고르고, 주지 않으면 기본 단계입니다.
-            ascii_set = font.AsciiGlyphs.builtin(args.ascii_level) if args.ascii_level is not None else font.DEFAULT_ASCII
+            segments_count = args.ascii_level if args.ascii_level is not None else font.asciitable.DEFAULT_SEGMENTS
+            ascii_set = font.AsciiGlyphs.builtin(segments_count, extras=extras) if (args.ascii_level is not None or not extras) else font.DEFAULT_ASCII
         else:
             from . import segsystem
 
@@ -121,7 +123,7 @@ def _font(args: argparse.Namespace) -> int:
                         "--ascii-level 없이 만들면 가장 세밀한 단계로 만들어집니다"
                     )
                 level = matches[0]
-            ascii_set = font.AsciiGlyphs(loaded, level)
+            ascii_set = font.AsciiGlyphs(loaded, level, extras=extras)
     except ValueError as error:
         print(f"ASCII 글리프를 쓸 수 없습니다: {error}", file=sys.stderr)
         return 2
@@ -138,6 +140,9 @@ def _font(args: argparse.Namespace) -> int:
         return 2
     for path in paths.values():
         print(f"{path} ({path.stat().st_size:,} bytes)")
+    blank = ascii_set.blank_codes() if ascii_set else []
+    if blank:  # 추가 묶음 없이 그리는데, 그때의 모양을 따로 정하지 않은 글자
+        print(f"알림: 이 구성에서는 아무것도 켜지지 않아 빈 칸으로 들어간 글자가 있습니다: {' '.join(chr(code) for code in blank)}", file=sys.stderr)
     return 0
 
 
@@ -191,6 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     font.add_argument("--ghost-alpha", type=float, metavar="0-1", help="옅은 층의 진하기. 주면 --ghost도 켜집니다 (기본 0.25)")
     font.add_argument("--ascii", metavar="FILE", help="한글이 아닌 글자(ASCII)의 글리프를 이 파일에서 읽습니다 (세그먼트 작업대가 내보낸 파일). 기본은 패키지에 든 표")
     font.add_argument("--ascii-level", type=int, metavar="N", help="ASCII를 몇 세그먼트로 그릴지 (13 · 14 · 16). 기본은 16. 파일을 줬을 때의 기본은 그 파일의 가장 세밀한 단계")
+    font.add_argument("--ascii-no-extra", action="store_true", help="ASCII를 추가(+) 묶음 없이 그립니다. 마침표 · 쉼표는 그때의 모양을 따로 정해 둔 것으로 그려집니다")
     font.add_argument("--no-ascii", action="store_true", help="ASCII를 넣지 않습니다 (한글과 공백만)")
     font.set_defaults(run=_font)
 

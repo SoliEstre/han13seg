@@ -146,6 +146,47 @@ class LegacyRankTest(unittest.TestCase):
         self.assertEqual(self.ranks(data), {data["system"]["segments"][1]["id"]: 4})
 
 
+def with_shapes_for_no_extra() -> dict:
+    """시험용 글리프에, 추가(+) 묶음을 껐을 때의 모양을 지어 넣은 것."""
+    data = sample()
+    by_code = {item["code"]: item for item in data["glyphs"]}
+    by_code[46]["noExtra"] = ["F", "C"]  # 마침표: 조각 둘
+    by_code[120]["noExtra"] = []  # x: 아무것도 켜지 않음
+    return data
+
+
+class NoExtraTest(unittest.TestCase):
+    """추가(+) 묶음을 껐을 때의 모양을 따로 정한 글자."""
+
+    def test_the_shape_is_used_only_when_extras_are_off(self):
+        glyphs = segsystem.parse(with_shapes_for_no_extra())
+        self.assertEqual(glyphs.no_extra, {46: ("C", "F"), 120: ()})  # 체계에 적힌 순서로 정리됩니다
+        self.assertEqual((glyphs.shown(46, 2), glyphs.shown(46, 2, extra=False)), (["DP"], ["C", "F"]))
+        self.assertEqual(glyphs.shown(46, 0, extra=False), ["C", "F"])
+        self.assertEqual((glyphs.shown(120, 2), glyphs.shown(120, 2, extra=False)), (["H", "M", "DP"], []))
+        # 따로 정하지 않은 글자는 추가 묶음의 조각만 빠집니다.
+        self.assertEqual(glyphs.shown(44, 2, extra=False), [])
+        self.assertEqual(glyphs.shown(65, 2, extra=False), ["A1", "A2", "B", "G1"])
+        self.assertEqual((glyphs.lit(46), glyphs.lit(46, extra=False), glyphs.lit(44, extra=False)), (("DP",), ("C", "F"), ("DP", "CM")))
+        self.assertEqual((glyphs.state(46, "F"), glyphs.state(46, "F", extra=False)), ("off", "on"))
+        self.assertEqual(segsystem.parse(sample()).no_extra, {})
+
+    def test_coarse_levels_follow_the_rule(self):
+        data = with_shapes_for_no_extra()
+        next(item for item in data["glyphs"] if item["code"] == 46)["noExtra"] = ["G1", "A1", "A2"]
+        glyphs = segsystem.parse(data)
+        self.assertEqual(glyphs.shown(46, 0, extra=False), ["A", "G"])
+        self.assertEqual(glyphs.shown(46, 0, extra=False, rule="all"), ["A"])
+        self.assertEqual(glyphs.shown(46, 1, extra=False), ["A", "G1"])
+
+    def test_nonsense_shapes_are_refused(self):
+        for value in ("F", [1], ["ZZ"], ["A"], ["DP"], ["F", "CM"], None, {"F": 1}, 5):
+            data = sample()
+            data["glyphs"][1]["noExtra"] = value
+            with self.assertRaises(ValueError, msg=repr(value)):
+                segsystem.parse(data)
+
+
 class GlyphTest(unittest.TestCase):
     def test_coarse_levels_are_computed_from_the_pieces(self):
         glyphs = segsystem.parse(sample())
@@ -261,8 +302,9 @@ class GlyphTest(unittest.TestCase):
                 for key in ("id", "kind", "line", "at", "weight", "rank", "parent", "split", "extra", "from"):
                     yield lambda value, item=item, key=key: item.update({key: value})
             yield lambda value: data["system"]["segments"].__setitem__(3, value)
-            for key in ("char", "code", "atoms"):
+            for key in ("char", "code", "atoms", "noExtra"):
                 yield lambda value, key=key: data["glyphs"][0].update({key: value})
+            yield lambda value: data["glyphs"][0].update(noExtra=[value])
             yield lambda value: data["glyphs"][0].update(atoms=[value])
             yield lambda value: data["glyphs"].__setitem__(1, value)
             yield lambda value: next(item for item in data["system"]["segments"] if item["id"] == "B").update(line=[[0, value], [50, 50]])
@@ -312,6 +354,9 @@ class ToolParityTest(unittest.TestCase):
         self.assertGreater(checked, 100)
         # 체계를 고친 것(자르기 · 점으로 떼기 · 조각으로 넣기)이 들어 있어야 뜻이 있습니다.
         self.assertNotEqual(glyphs.system.counts(), [(13, 2), (14, 2), (16, 2)])
+        # 추가 묶음을 껐을 때의 모양을 따로 정한 글자가 들어 있어야, 추가 묶음을 뺀 표의 비교가 뜻이 있습니다.
+        self.assertEqual(sorted(len(atoms) for atoms in glyphs.no_extra.values()), [0, 1, 5])
+        self.assertEqual({code: list(atoms) for code, atoms in glyphs.no_extra.items()}, {item["code"]: item["noExtra"] for item in self.export["glyphs"] if "noExtra" in item})
         # 내보낸 파일에는 세그먼트마다 깎임 순서가 적혀 있습니다(0도). 적힌 그대로 읽습니다.
         self.assertTrue(all("rank" in item for item in self.export["system"]["segments"]))
         self.assertEqual({item.id: item.rank for item in glyphs.system.segments}, {item["id"]: item["rank"] for item in self.export["system"]["segments"]})

@@ -144,6 +144,8 @@ class AsciiGlyphs:
 
     `level`은 어느 단계의 세그먼트로 그릴지입니다(0이 가장 거친 단계). 주지 않으면 가장 세밀한 단계입니다.
     `source`는 출처 표시입니다. 적으면 폰트의 버전 문자열에 덧붙습니다.
+    `extras`가 거짓이면 추가(+) 묶음 없이 그립니다. 그때의 모양을 따로 정한 글자(마침표 · 쉼표)는 그 모양으로
+    그려지고, 따로 정하지 않았는데 추가 묶음만 켜던 글자는 빈 칸이 됩니다(`blank_codes`).
 
     패키지에 든 표는 `AsciiGlyphs.builtin(13)`처럼 세그먼트의 수로 고릅니다.
 
@@ -155,6 +157,7 @@ class AsciiGlyphs:
     glyphs: segsystem.SegmentGlyphs
     level: int | None = None
     source: str = ""
+    extras: bool = True
 
     def __post_init__(self) -> None:
         levels = self.glyphs.system.levels
@@ -162,16 +165,22 @@ class AsciiGlyphs:
             raise ValueError(f"단계는 0에서 {levels - 1} 사이입니다: {self.level!r}")
         if not isinstance(self.source, str) or not all(32 <= ord(char) <= 126 and char != ";" for char in self.source):
             raise ValueError(f"출처 표시는 ASCII 글자로 적습니다 (';' 없이): {self.source!r}")
+        if not isinstance(self.extras, bool):
+            raise ValueError(f"extras는 참 · 거짓으로 적습니다: {self.extras!r}")
 
     @classmethod
-    def builtin(cls, segments: int = asciitable.DEFAULT_SEGMENTS) -> AsciiGlyphs:
+    def builtin(cls, segments: int = asciitable.DEFAULT_SEGMENTS, *, extras: bool = True) -> AsciiGlyphs:
         """패키지에 든 표. `segments`는 세그먼트의 수(13 · 14 · 16)이고, 주지 않으면 기본 단계(16)입니다."""
         table = asciitable.table(segments)
-        return cls(table.glyphs, table.level, f"ascii{table.segments} {table.sha256[:8]}")
+        return cls(table.glyphs, table.level, f"ascii{table.segments}{'' if extras else '-noextra'} {table.sha256[:8]}", extras)
 
     @property
     def resolved_level(self) -> int:
         return self.glyphs.system.levels - 1 if self.level is None else self.level
+
+    def blank_codes(self) -> list[int]:
+        """이 구성에서 아무것도 켜지지 않는 글자의 코드. 추가 묶음 없이 그릴 때, 그때의 모양을 따로 정하지 않은 마침표 같은 글자입니다."""
+        return [code for code, lit in _ascii_shown(self).items() if not lit]
 
 
 # 폰트의 기본 구성에 드는 ASCII 글리프: 패키지에 든 표의 기본 단계(16세그먼트).
@@ -277,7 +286,7 @@ ASCII_UNDER_GLYPH = "underascii"  # ASCII 칸 앞에 놓이는, 폭도 윤곽도
 
 def _ascii_outlines(ascii_set: AsciiGlyphs, style: SegmentStyle) -> dict[str, list[Point] | _Dot]:
     """그 단계에서 보이는 세그먼트의 윤곽(폰트 좌표). 겹치는 쪽을 깎은 것입니다. 이름의 순서는 체계에 적힌 순서."""
-    visible = ascii_set.glyphs.system.frontier(ascii_set.resolved_level)
+    visible = ascii_set.glyphs.system.frontier(ascii_set.resolved_level, extra=ascii_set.extras)
     shapes = [
         {"kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight, "rank": item.rank}
         for item in visible
@@ -303,7 +312,7 @@ def _ascii_outlines(ascii_set: AsciiGlyphs, style: SegmentStyle) -> dict[str, li
 def _ascii_shown(ascii_set: AsciiGlyphs) -> dict[int, list[str]]:
     """글자의 코드 → 고른 단계에서 켜지는 세그먼트의 이름. 코드의 순서입니다."""
     level = ascii_set.resolved_level
-    return {code: ascii_set.glyphs.shown(code, level) for code in sorted(ascii_set.glyphs.glyphs)}
+    return {code: ascii_set.glyphs.shown(code, level, extra=ascii_set.extras) for code in sorted(ascii_set.glyphs.glyphs)}
 
 
 def _ascii_marks(ascii_set: AsciiGlyphs, shown: dict[int, list[str]] | None = None) -> list[int]:

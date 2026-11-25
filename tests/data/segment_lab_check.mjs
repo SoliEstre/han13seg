@@ -605,6 +605,74 @@ check('점도 깎임 순서를 가지고, 고칠 수 있습니다', () => {
     eq(C.segmentMap(C.updateSegment(doc, 'DP', {rank: 3}).system).get('DP').rank, 3),
   );
 });
+check('추가 묶음을 껐을 때의 모양을 글자마다 따로 정할 수 있습니다', () => {
+  let doc = C.setGlyph(fresh(), DOT, ['DP']);
+  doc = C.setGlyph(doc, A, ['A1', 'A2', 'B', 'DP']);
+  const off = mode(2, false), on = mode(2, true);
+  let own = C.setBare(doc, DOT, ['F', 'C']); // 지어낸 모양
+  own = C.setBare(own, A, []); // 빈 모양: 아무것도 켜지 않음
+  return all(
+    eq(C.shownIds(doc, DOT, off), []), eq(C.shownIds(doc, A, off), ['A1', 'A2', 'B']), // 따로 정하지 않으면 추가 묶음만 빠집니다
+    eq(C.hasBare(doc, DOT), false), eq(C.hasBare(own, DOT), true),
+    eq(C.shownIds(own, DOT, off), ['C', 'F']), eq(C.shownIds(own, DOT, mode(0, false)), ['C', 'F']),
+    eq(C.shownIds(own, DOT, on), ['DP']), // 추가 묶음을 켜면 보통의 모양입니다
+    eq(C.shownIds(own, A, off), []), eq(C.shownIds(own, A, on), ['A1', 'A2', 'B', 'DP']),
+    eq(Array.from(C.litFor(own, DOT, off)), ['C', 'F']), eq(Array.from(C.litFor(own, DOT, on)), ['DP']),
+    eq(C.setBare(doc, DOT, ['F', 'DP', 'CM']).bare[DOT], ['F']), // 추가 묶음의 조각은 이 모양에 들어가지 않습니다
+    // 고치기: 따로 정한 모양을 고칠 때는 그 모양만 바뀝니다
+    eq(C.toggle(own, DOT, 'G', 'any', true).bare[DOT], ['C', 'F', 'G1', 'G2']),
+    eq(C.toggle(own, DOT, 'G', 'any', true).glyphs[DOT], ['DP']),
+    eq(C.toggle(own, DOT, 'C', 'any', true).bare[DOT], ['F']),
+    eq(C.toggle(own, DOT, 'G', 'any', false).glyphs[DOT], ['G1', 'G2', 'DP']),
+    eq(C.toggle(own, DOT, 'G', 'any', false).bare[DOT], ['C', 'F']),
+    eq(C.toggle(doc, DOT, 'G', 'any', true).glyphs[DOT], ['G1', 'G2', 'DP']), // 따로 정하지 않은 글자에서는 보통의 모양을 고칩니다
+    eq(C.hasBare(C.toggle(doc, DOT, 'G', 'any', true), DOT), false),
+    // 없애기 · 모양을 정하지 않은 글자 · 보통의 모양을 지운 글자
+    eq(C.hasBare(C.setBare(own, DOT, null), DOT), false),
+    throws(() => C.setBare(doc, B, ['F']), '먼저'),
+    eq(C.hasBare(C.setGlyph(own, DOT, []), DOT), false),
+  );
+});
+check('세그먼트 체계를 고치면 따로 정한 모양도 따라옵니다', () => {
+  const doc = C.setBare(C.setGlyph(C.setInset(fresh(), 4), DOT, ['DP']), DOT, ['F', 'H', 'C']);
+  const cut = C.cut(doc, 'F', 0.5, 2);
+  const half = C.toggle(cut, DOT, 'F1', 'any', true); // 조각 하나를 꺼서 일부만 켜진 상태
+  const adopted = C.adopt(C.addSegment(doc, {kind: 'dot', at: [12, 49]}), 'P1', 'F', 2);
+  return all(
+    eq(cut.bare[DOT], ['C', 'F1', 'F2', 'H']), // 자르면 두 조각이 켜집니다
+    eq(half.bare[DOT], ['C', 'F2', 'H']),
+    eq(C.unsplit(half, 'F', 'any').bare[DOT], ['C', 'F', 'H']), eq(C.unsplit(half, 'F', 'all').bare[DOT], ['C', 'H']),
+    eq(C.unsplit(half, 'F', 'all').glyphs[DOT], ['DP']),
+    eq(C.renameSegment(doc, 'H', 'HX').bare[DOT], ['C', 'F', 'HX']),
+    eq(C.removeSegment(doc, 'C').bare[DOT], ['F', 'H']),
+    eq(C.updateSegment(doc, 'C', {extra: true}).bare[DOT], ['F', 'H']), // 추가 묶음으로 옮긴 세그먼트는 이 모양에서 빠집니다
+    eq(adopted.bare[DOT], ['C', 'P1', 'H']), // 온전히 켜져 있던 세그먼트에 넣은 조각은 켜집니다
+    eq(C.addLevel(doc).bare[DOT], ['C', 'F', 'H']),
+    eq(C.removeLevel(cut, 2, 'any').bare[DOT], ['C', 'F', 'H']),
+  );
+});
+check('따로 정한 모양은 내보내기 · 불러오기 · 저장 · 점검 · 미리보기에 들어갑니다', () => {
+  let doc = C.setBare(C.setGlyph(fresh(), DOT, ['DP']), DOT, ['F', 'C']);
+  doc = C.setBare(C.setGlyph(doc, A, ['A1', 'DP']), A, []);
+  const file = C.exportGlyphs(doc, 'any', 'now');
+  const item = code => file.glyphs.find(glyph => glyph.code === code);
+  const row = (level, extra, code) => file.tables.find(table => table.level === level && table.extra === extra).glyphs.find(glyph => glyph.code === code).segments;
+  return all(
+    eq(item(DOT).noExtra, ['C', 'F']), eq(item(A).noExtra, []), eq(item(DOT).atoms, ['DP']),
+    eq('noExtra' in C.exportGlyphs(C.setGlyph(fresh(), DOT, ['DP']), 'any', 'now').glyphs[0], false), // 따로 정하지 않은 글자에는 적지 않습니다
+    eq(row(2, false, DOT), ['C', 'F']), eq(row(2, true, DOT), ['DP']), eq(row(0, false, DOT), ['C', 'F']), eq(row(2, false, A), []),
+    eq(C.importText(JSON.stringify(file), fresh()).doc, doc),
+    eq(C.normalizeDoc(JSON.parse(JSON.stringify(C.storedDoc(doc)))), doc),
+    eq(C.importText(JSON.stringify(C.exportSystem(doc, 'now')), doc).doc, doc), // 체계만 든 파일을 불러와도 그대로입니다
+    eq(C.review(doc, mode(2, false), null).bare, [DOT, A]),
+    eq(C.review(doc, mode(2, false), null).emptyHere, [A]), eq(C.review(doc, mode(2, true), null).emptyHere, []),
+    // 추가 묶음을 끈 미리보기: 마침표는 따로 정한 모양으로 제 칸을 가집니다
+    eq(C.layout(doc, 'A.', mode(2, false), true, null).map(cell => [cell.type, cell.ids]), [['ascii', []], ['ascii', ['C', 'F']]]),
+    eq(C.layout(doc, ' .', mode(2, true), true, null).map(cell => [cell.type, cell.marks]), [['blank', ['DP']]]),
+    // 모르는 조각 · 모양을 정하지 않은 글자의 것은 받아들일 때 버립니다
+    eq(C.normalizeDoc({system: DATA.system, glyphs: [{code: DOT, atoms: ['DP'], noExtra: ['F', 'ZZ', 7]}, {code: B, noExtra: ['F']}]}).bare, {[DOT]: ['F']}),
+  );
+});
 // 깎임 순서가 생기기 전의 파일처럼: 세그먼트 어디에도 rank가 없는 체계
 function withoutRanks(system) {
   const raw = C.clone(system);
@@ -652,6 +720,12 @@ const facts = {
       const level = next(doc.system.levels), visible = C.frontier(doc.system, level, true);
       doc = C.toggle(doc, 0x21 + next(40), visible[next(visible.length)].id, 'any');
     }
+    // 추가 묶음을 껐을 때의 모양을 따로 정한 글자 셋 (지어낸 모양: 조각 하나 · 빈 모양 · 조각 여럿)
+    const plain = C.atomsOf(doc.system).filter(id => !C.rootOf(doc.system, id).extra);
+    const defined = Object.keys(doc.glyphs).map(Number);
+    doc = C.setBare(doc, defined[0], [plain[0]]);
+    doc = C.setBare(doc, defined[1], []);
+    doc = C.setBare(doc, defined[2], plain.slice(3, 8));
     return C.exportGlyphs(doc, 'all', '2026-01-02T03:04:05.000Z');
   })(),
   trim: (() => {

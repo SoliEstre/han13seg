@@ -188,6 +188,7 @@ python -m han13seg font --out build/font                          # 기본: ASCI
 python -m han13seg font --ascii-level 13 --out build/font         # 13세그먼트 단계로 (14도 있습니다)
 python -m han13seg font --no-ascii --out build/font               # 한글과 공백만
 python -m han13seg font --ascii my-glyphs.json --out build/font   # 세그먼트 작업대에서 내보낸 다른 파일의 글리프로
+python -m han13seg font --ascii-no-extra --out build/font         # 추가(+) 묶음 없이
 ```
 
 - 글리프는 `spec/glyphs/ascii-13seg-glyphs.json` · `ascii-14seg-glyphs.json` · `ascii-16seg-glyphs.json`이 정합니다(세그먼트의 수마다 파일 하나). 코드가 쓰는 표(`src/han13seg/_ascii_table.py`)는 거기서 만든 생성물이고, 손으로 고치지 않습니다: `python tools/gen_ascii_table.py`로 다시 만들고 `--check`로 대조합니다.
@@ -199,8 +200,9 @@ python -m han13seg font --ascii my-glyphs.json --out build/font   # 세그먼트
   - `ccmp`가 꺼졌거나, 앞 글자와 다른 폰트 · 다른 글 조각으로 나뉘었을 때
 - 이 규칙은 세그먼트 작업대의 미리보기와 같습니다. 한글의 칸과 빈 칸 뒤에도 붙습니다.
 - 확인한 환경: Windows의 Chrome · Edge · Firefox와 DirectWrite · WPF에서는 위의 규칙대로 붙습니다. GDI로 글을 그리는 옛 방식의 Windows 앱에서는 한글 바로 뒤의 마침표 · 쉼표가 붙지 않고 제 칸을 가지며, GDI+에서는 어디서도 붙지 않습니다(모두 제 칸). 붙지 않는 환경에서도 겹쳐 그려지지는 않습니다. Safari에서는 아직 확인하지 못했습니다.
+- `--ascii-no-extra`로 만들면 추가(+) 묶음 없이 그립니다(점과 꼬리를 낼 수 없는 디스플레이처럼). 마침표 · 쉼표는 글리프 파일에 따로 정해 둔 "추가 묶음을 껐을 때의 모양"으로 제 칸에 그려집니다. 그 모양을 정해 두지 않아 아무것도 켜지지 않는 글자는 빈 칸으로 들어가고, 만들 때 알려 줍니다.
 - 꺼진 세그먼트 폰트(`--ghost`)에도 함께 듭니다. ASCII 칸에는 그 단계의 세그먼트 전부(추가 묶음 포함)가 옅게 깔립니다.
-- Python에서는 `han13seg.asciitable.table(16)`으로 표를 읽습니다. 폰트 빌더에는 `write_font(out)`(기본) · `write_font(out, ascii=AsciiGlyphs.builtin(13))` · `write_font(out, ascii=None)`(넣지 않기)처럼 넘기고, 파일에서 읽은 글리프는 `AsciiGlyphs(han13seg.segsystem.load(path), level)`로 넘깁니다.
+- Python에서는 `han13seg.asciitable.table(16)`으로 표를 읽습니다. 폰트 빌더에는 `write_font(out)`(기본) · `write_font(out, ascii=AsciiGlyphs.builtin(13))` · `write_font(out, ascii=AsciiGlyphs.builtin(16, extras=False))`(추가 묶음 없이) · `write_font(out, ascii=None)`(넣지 않기)처럼 넘기고, 파일에서 읽은 글리프는 `AsciiGlyphs(han13seg.segsystem.load(path), level)`로 넘깁니다.
 - 변환 코어(`encode` · `decode`)는 아직 ASCII를 다루지 않습니다.
 
 ### 세그먼트의 생김새 조정
@@ -230,7 +232,7 @@ python -m han13seg font --gap 3 --out build/font     # 깎은 자리의 틈을 �
 | 3 | 16 | 위 가로(A)와 아래 가로(D)를 둘로 |
 | 추가(+) | +2 | 마침표의 점(DP)과 쉼표의 꼬리(CM). 칸과 칸 사이에 놓입니다. 켜고 끌 수 있습니다 |
 
-- **글리프 에디터** — 글자를 고르고 세그먼트를 눌러 켜고 끕니다. 글리프는 가장 잘게 나눈 조각으로 기억하므로, 단계를 바꿔 보기만 해서는 아무것도 잃지 않습니다. 낮은 단계에서 켠 세그먼트는 높은 단계에서도 같은 모양입니다(조각이 모두 켜집니다). 높은 단계에서 조각 일부만 켠 세그먼트는 낮은 단계에서 켜진 것으로 볼지 꺼진 것으로 볼지를 고릅니다 — 낮은 단계로 내려갈 때 모양을 잃는 자리는 이것 하나입니다.
+- **글리프 에디터** — 글자를 고르고 세그먼트를 눌러 켜고 끕니다. 글리프는 가장 잘게 나눈 조각으로 기억하므로, 단계를 바꿔 보기만 해서는 아무것도 잃지 않습니다. 낮은 단계에서 켠 세그먼트는 높은 단계에서도 같은 모양입니다(조각이 모두 켜집니다). 높은 단계에서 조각 일부만 켠 세그먼트는 낮은 단계에서 켜진 것으로 볼지 꺼진 것으로 볼지를 고릅니다 — 낮은 단계로 내려갈 때 모양을 잃는 자리는 이것 하나입니다. 추가 세그먼트를 끄면 보통은 그 조각만 빠진 모양이 됩니다. 마침표 · 쉼표처럼 그러면 아무것도 남지 않는 글자는, 추가 세그먼트를 끈 채로 "추가 세그먼트를 껐을 때의 모양 따로 정하기"를 눌러 그때의 모양을 그 글자에만 따로 정합니다.
 - **세그먼트 디자이너** — 세그먼트를 옮기고, 누른 자리에서 자르고, 한 부분을 점으로 떼어 내고, 새 막대나 점을 놓고, 따로 놓은 세그먼트를 다른 세그먼트의 조각으로 넣습니다. 굵어서 겹치는 세그먼트는 "깎임 순서"가 큰 쪽이 깎여 그려집니다(같은 단계에서 함께 보이는 것끼리 따집니다. 폰트와 같은 계산입니다). 점은 깎이지 않지만 순서는 가집니다 — 자기보다 순서가 큰 막대를 깎습니다. 깎고 나면 거의 남지 않는 세그먼트가 생기면 디자이너가 알려 줍니다(그 단계는 폰트로 만들 수 없습니다). 체계를 고치면 이미 정한 글리프가 따라옵니다(자른 세그먼트가 켜져 있었으면 두 조각이 켜집니다).
 - **점검** — 고른 단계에서 모양이 같아지는 글자, 아무것도 켜지지 않는 글자, 한글 자모와 켜진 자리가 같은 글자를 알려 줍니다.
 - **내보내기 · 불러오기** — JSON으로 복사하거나 파일로 저장합니다. 작업 내용은 그 브라우저에만 저장되므로, 남겨 두려면 파일로 저장합니다.
@@ -240,7 +242,7 @@ python -m han13seg font --gap 3 --out build/font     # 깎은 자리의 틈을 �
 | `format` | 내용 |
 |---|---|
 | `han13seg-segment-system` | 세그먼트 체계: 세그먼트의 위치(`line` · `at`)와 나무(`parent` · `split`), 겹칠 때 깎이는 순서(`rank`), 단계의 수 |
-| `han13seg-segment-glyphs` | 세그먼트 체계와 글리프. 글리프의 정본은 `atoms`(켜진 맨 끝 조각)이고, `tables`는 단계마다의 표를 거기서 계산한 것입니다 |
+| `han13seg-segment-glyphs` | 세그먼트 체계와 글리프. 글리프의 정본은 `atoms`(켜진 맨 끝 조각)와, 따로 정한 글자에만 있는 `noExtra`(추가 묶음을 껐을 때 켜지는 조각)입니다. `tables`는 단계마다의 표를 거기서 계산한 것입니다 |
 
 깎임 순서는 세그먼트마다 언제나 적습니다(0도). **세그먼트 어디에도 `rank`가 없는 파일**은 그 항목이 생기기 전에 내보낸 것으로 보고, 처음 체계의 순서(가운데 세로 1 · 대각선 2, 조각은 뿌리를 따름)로 읽습니다 — 작업대와 `han13seg.segsystem`이 같은 규칙입니다. 작업대는 불러온 파일을 다듬어 받고(모르는 조각을 빼고, 좌표를 소수 둘째 자리로 맞추는 등), `han13seg.segsystem`은 다듬지 않고 말이 되지 않는 파일을 거절합니다.
 

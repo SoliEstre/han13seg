@@ -48,7 +48,7 @@ class AsciiTable:
     def shown(self, code: int, *, extra: bool = True) -> list[str]:
         """글자 하나에서 켜지는 세그먼트의 이름(체계에 적힌 순서). 표에 없는 글자는 빈 목록입니다.
 
-        `extra`가 거짓이면 추가(+) 묶음을 뺍니다.
+        `extra`가 거짓이면 추가(+) 묶음을 뺍니다. 그때의 모양을 따로 정한 글자(마침표 · 쉼표)는 그 모양으로 봅니다.
         """
         return self.glyphs.shown(code, self.level, extra=extra)
 
@@ -61,14 +61,17 @@ def _build(segments: int, entry: dict) -> AsciiTable:
             "version": 1,
             "system": entry["system"],
             "rule": entry["rule"],
-            "glyphs": [{"code": code, "atoms": list(atoms)} for code, atoms in entry["glyphs"].items()],
+            "glyphs": [
+                {"code": code, "atoms": list(atoms), **({"noExtra": list(entry["noExtra"][code])} if code in entry["noExtra"] else {})}
+                for code, atoms in entry["glyphs"].items()
+            ],
         }
     )
     level = entry["level"]
     counts = [plain for plain, _ in parsed.system.counts()]
     if not (isinstance(level, int) and not isinstance(level, bool) and 0 <= level < len(counts) and counts[level] == segments):
         raise ValueError(f"생성물이 어긋났습니다: {segments}세그먼트 표의 단계가 맞지 않습니다")
-    glyphs = dataclasses.replace(parsed, glyphs=MappingProxyType(dict(parsed.glyphs)))
+    glyphs = dataclasses.replace(parsed, glyphs=MappingProxyType(dict(parsed.glyphs)), no_extra=MappingProxyType(dict(parsed.no_extra)))
     return AsciiTable(segments, level, glyphs, entry["source"], entry["sha256"], entry["exportedAt"])
 
 

@@ -212,7 +212,16 @@ function centerOf(seg) {
 
 // ---------- 글리프 ----------
 
+// 글자의 모양은 둘까지 있습니다.
+//   glyphs[code] — 보통의 모양: 켜진 맨 끝 조각의 목록
+//   bare[code]   — 추가(+) 묶음을 껐을 때의 모양. 따로 정한 글자에만 있습니다(빈 목록이면 "아무것도 켜지 않음").
+//                  없으면, 보통의 모양에서 추가 묶음의 조각만 빠진 것이 그 모양입니다.
 function litOf(doc, code) { return new Set(doc.glyphs[code] || []); }
+function hasBare(doc, code) { return Boolean(doc.bare) && doc.bare[code] !== undefined; }
+// 어떤 모드에서 볼 때의 켜진 조각. 추가 묶음을 끈 모드에서 그때의 모양을 따로 정한 글자이면 그 모양입니다.
+function litFor(doc, code, mode) {
+  return mode.extra === false && hasBare(doc, code) ? new Set(doc.bare[code]) : litOf(doc, code);
+}
 // 세그먼트 하나의 상태: 그 아래 잎이 다 켜졌으면 on, 다 꺼졌으면 off, 섞였으면 partial.
 function stateOf(system, lit, id) {
   const leaves = leavesOf(system, id);
@@ -225,33 +234,50 @@ function stateOf(system, lit, id) {
 // 낮은 단계로 내려갈 때 정보를 잃는 자리가 여기 하나입니다. 다른 규칙이 필요하면 여기를 고칩니다.
 function isShown(state, rule) { return state === 'on' || (state === 'partial' && rule === 'any'); }
 function shownIds(doc, code, mode) {
-  const lit = litOf(doc, code);
+  const lit = litFor(doc, code, mode);
   return frontier(doc.system, mode.level, mode.extra)
     .filter(seg => isShown(stateOf(doc.system, lit, seg.id), mode.rule)).map(seg => seg.id);
 }
 // 글리프를 잎의 순서대로 정리하고, 없어진 잎을 뺍니다.
+// 추가 묶음을 껐을 때의 모양에는 추가 묶음의 조각을 두지 않고, 보통의 모양이 없는 글자에는 그 모양도 두지 않습니다.
 function tidy(doc) {
   const order = atomsOf(doc.system);
-  const glyphs = {};
+  const extra = new Set(order.filter(id => rootOf(doc.system, id).extra));
+  const glyphs = {}, bare = {};
   for (const code of Object.keys(doc.glyphs)) {
     const lit = new Set(doc.glyphs[code]);
     const list = order.filter(id => lit.has(id));
     if (list.length) glyphs[code] = list;
   }
+  for (const code of Object.keys(doc.bare || {})) {
+    if (glyphs[code] === undefined) continue;
+    const lit = new Set(doc.bare[code]);
+    bare[code] = order.filter(id => lit.has(id) && !extra.has(id));
+  }
   doc.glyphs = glyphs;
+  doc.bare = bare;
   return doc;
 }
 function setGlyph(doc, code, atoms) {
   const glyphs = Object.assign({}, doc.glyphs);
   glyphs[code] = Array.from(atoms);
-  return tidy({system: doc.system, glyphs});
+  return tidy({system: doc.system, glyphs, bare: Object.assign({}, doc.bare)});
+}
+// 추가 묶음을 껐을 때의 모양을 따로 정합니다. atoms가 null이면 따로 정한 것을 없앱니다(보통의 모양을 따릅니다).
+function setBare(doc, code, atoms) {
+  if (doc.glyphs[code] === undefined) fail('먼저 이 글자의 모양을 정하세요');
+  const bare = Object.assign({}, doc.bare);
+  if (atoms === null) delete bare[code]; else bare[code] = Array.from(atoms);
+  return tidy({system: doc.system, glyphs: Object.assign({}, doc.glyphs), bare});
 }
 // 보이는 세그먼트 하나를 누릅니다. 그 아래 잎이 모두 함께 바뀝니다.
-function toggle(doc, code, id, rule) {
-  const lit = litOf(doc, code);
+// inBare가 참이면 추가 묶음을 껐을 때의 모양(따로 정한 글자에서만)을 고칩니다.
+function toggle(doc, code, id, rule, inBare) {
+  const target = Boolean(inBare) && hasBare(doc, code);
+  const lit = target ? new Set(doc.bare[code]) : litOf(doc, code);
   const on = isShown(stateOf(doc.system, lit, id), rule);
   for (const leaf of leavesOf(doc.system, id)) { if (on) lit.delete(leaf); else lit.add(leaf); }
-  return setGlyph(doc, code, lit);
+  return target ? setBare(doc, code, lit) : setGlyph(doc, code, lit);
 }
 
 // ---------- 세그먼트 체계 검사 ----------
@@ -346,21 +372,29 @@ function normalizeDoc(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('작업 내용의 모양이 아닙니다');
   const system = normalizeSystem(raw.system);
   const atoms = new Set(atomsOf(system));
-  const glyphs = {};
+  const glyphs = {}, bare = {};
+  const clean = list => list.filter(id => typeof id === 'string' && atoms.has(id));
   const put = (code, list) => {
     if (!isInt(code) || code < FIRST_CODE || code > LAST_CODE || !Array.isArray(list)) return;
-    const lit = list.filter(id => typeof id === 'string' && atoms.has(id));
+    const lit = clean(list);
     if (lit.length) glyphs[code] = lit;
   };
+  // 추가 묶음을 껐을 때의 모양: 파일에서는 글자마다의 noExtra, 저장해 둔 상태에서는 bare
+  const putBare = (code, list) => { if (isInt(code) && Array.isArray(list)) bare[code] = clean(list); };
   if (Array.isArray(raw.glyphs)) {
     for (const item of raw.glyphs) {
       if (!item || typeof item !== 'object') continue;
-      put(isInt(item.code) ? item.code : (typeof item.char === 'string' && item.char.length === 1 ? item.char.charCodeAt(0) : NaN), item.atoms);
+      const code = isInt(item.code) ? item.code : (typeof item.char === 'string' && item.char.length === 1 ? item.char.charCodeAt(0) : NaN);
+      put(code, item.atoms);
+      putBare(code, item.noExtra);
     }
   } else if (raw.glyphs && typeof raw.glyphs === 'object') {
     for (const key of Object.keys(raw.glyphs)) put(Number(key), raw.glyphs[key]);
   }
-  return tidy({system, glyphs});
+  if (raw.bare && typeof raw.bare === 'object' && !Array.isArray(raw.bare)) {
+    for (const key of Object.keys(raw.bare)) putBare(Number(key), raw.bare[key]);
+  }
+  return tidy({system, glyphs, bare});
 }
 
 // ---------- 세그먼트 체계 고치기 ----------
@@ -368,9 +402,16 @@ function normalizeDoc(raw) {
 
 function edit(doc, change) {
   const next = clone(doc);
+  if (!next.bare) next.bare = {};
   change(next, next.system);
   checkSystem(next.system);
   return tidy(next);
+}
+// 글자의 모양마다(보통의 모양과, 추가 묶음을 껐을 때의 모양) 같은 일을 합니다. change: 조각의 목록 → 조각의 목록
+function eachShape(next, change) {
+  for (const shapes of [next.glyphs, next.bare]) {
+    for (const code of Object.keys(shapes)) shapes[code] = change(shapes[code]);
+  }
 }
 function need(system, id) {
   const seg = segmentMap(system).get(id);
@@ -399,9 +440,7 @@ function splitInto(next, seg, pieces, level) {
   seg.split = level;
   system.segments.splice(system.segments.indexOf(seg) + 1, 0, ...pieces);
   // 켜져 있던 세그먼트는 조각이 모두 켜진 것으로 옮깁니다. 모양이 그대로 남습니다.
-  for (const code of Object.keys(next.glyphs)) {
-    if (next.glyphs[code].includes(seg.id)) next.glyphs[code] = next.glyphs[code].concat(pieces.map(piece => piece.id));
-  }
+  eachShape(next, list => (list.includes(seg.id) ? list.concat(pieces.map(piece => piece.id)) : list));
 }
 function checkSplitLevel(system, seg, level) {
   if (!isInt(level) || level < floorLevel(system, seg) || level >= system.levels) fail('이 단계에서는 자를 수 없습니다');
@@ -480,12 +519,12 @@ function removeSegment(doc, id) {
 function unsplit(doc, id, rule) {
   const seg = need(doc.system, id);
   if (seg.split === undefined) fail('나뉘지 않은 세그먼트입니다');
-  const keep = Object.keys(doc.glyphs).filter(code => isShown(stateOf(doc.system, litOf(doc, code), id), rule));
   return edit(doc, (next, system) => {
+    // 조각을 없애기 전에, 그 세그먼트가 켜진 것으로 보이던 모양에는 세그먼트 자체를 켜 둡니다.
+    eachShape(next, list => (isShown(stateOf(system, new Set(list), id), rule) ? list.concat(id) : list));
     const gone = new Set(descendantsOf(system, id).map(item => item.id));
     system.segments = system.segments.filter(item => !gone.has(item.id));
     delete need(system, id).split;
-    for (const code of keep) next.glyphs[code] = (next.glyphs[code] || []).concat(id);
   });
 }
 // 따로 놓인 세그먼트를 다른 세그먼트의 조각으로 넣습니다("기존 세그먼트에서 할당").
@@ -500,9 +539,7 @@ function adopt(doc, id, parentId, level) {
     if (parent.split === undefined) checkSplitLevel(system, parent, level);
     // 어미가 온전히 켜져 있던 글리프에서는 새 조각도 켭니다. 거친 단계에서 본 모양이 그대로 남습니다.
     const leaves = leavesOf(system, id);
-    for (const code of Object.keys(next.glyphs)) {
-      if (stateOf(system, new Set(next.glyphs[code]), parentId) === 'on') next.glyphs[code] = next.glyphs[code].concat(leaves);
-    }
+    eachShape(next, list => (stateOf(system, new Set(list), parentId) === 'on' ? list.concat(leaves) : list));
     if (parent.split === undefined) parent.split = level;
     delete seg.extra;
     delete seg.from;
@@ -560,7 +597,7 @@ function renameSegment(doc, id, name) {
     if (segmentMap(system).has(name)) fail(`이미 있는 이름입니다: ${name}`);
     need(system, id).id = name;
     for (const seg of system.segments) if (seg.parent === id) seg.parent = name;
-    for (const code of Object.keys(next.glyphs)) next.glyphs[code] = next.glyphs[code].map(atom => (atom === id ? name : atom));
+    eachShape(next, list => list.map(atom => (atom === id ? name : atom)));
   });
 }
 function setInset(doc, value) { return edit(doc, (next, system) => { system.inset = value; }); }
@@ -647,10 +684,11 @@ function layout(doc, text, mode, attach, hangul) {
 // 지금 모드에서 글리프 표를 훑어 봅니다.
 //   groups: 모양이 같은 글자들 · emptyHere: 정의는 있는데 이 모드에서는 아무것도 안 켜지는 글자
 //   partial: 이 모드에서 일부만 켜진 세그먼트가 있는 글자 · twins: 한글 자모와 켜진 자리가 같은 글자
+//   bare: 추가 묶음을 껐을 때의 모양을 따로 정한 글자
 //   comparable: 한글과 비교할 수 있었는지(한글의 세그먼트 이름을 가진 뿌리가 모두 있는지)
 function review(doc, mode, hangul) {
   const system = doc.system, bySignature = new Map();
-  const result = {defined: 0, missing: [], emptyHere: [], groups: [], partial: [], twins: [], comparable: false};
+  const result = {defined: 0, missing: [], emptyHere: [], groups: [], partial: [], twins: [], bare: [], comparable: false};
   const visible = frontier(system, mode.level, mode.extra);
   const hangulBySet = new Map();
   const letters = hangul ? Array.from(hangul.bits) : [];
@@ -664,10 +702,11 @@ function review(doc, mode, hangul) {
   }
   const rootLeaves = comparable ? new Set(letters.flatMap(letter => leavesOf(system, letter))) : new Set();
   for (const code of allCodes()) {
-    const atoms = doc.glyphs[code];
-    if (!atoms) { result.missing.push(code); continue; }
+    if (!doc.glyphs[code]) { result.missing.push(code); continue; }
     result.defined += 1;
-    const lit = new Set(atoms);
+    if (hasBare(doc, code)) result.bare.push(code); // 추가 묶음을 껐을 때의 모양을 따로 정한 글자
+    const lit = litFor(doc, code, mode);
+    const atoms = Array.from(lit);
     const states = visible.map(seg => stateOf(system, lit, seg.id));
     if (states.includes('partial')) result.partial.push(code);
     const signature = visible.filter((_, index) => isShown(states[index], mode.rule)).map(seg => seg.id).join(' ');
@@ -701,7 +740,7 @@ function systemBody(system) {
   return {name: system.name, levels: system.levels, inset: system.inset, segments: system.segments.map(segmentOut)};
 }
 // 브라우저에 저장해 둘 때의 작업 내용. 내보낼 때와 같이 깎임 순서를 언제나 적습니다.
-function storedDoc(doc) { return {system: systemBody(doc.system), glyphs: clone(doc.glyphs)}; }
+function storedDoc(doc) { return {system: systemBody(doc.system), glyphs: clone(doc.glyphs), bare: clone(doc.bare || {})}; }
 function exportSystem(doc, stamp) {
   return Object.assign({format: SYSTEM_FORMAT, version: FORMAT_VERSION, exportedAt: stamp}, systemBody(doc.system), {
     // 아래는 위에서 계산한 것입니다. 읽는 쪽은 segments를 기준으로 삼습니다.
@@ -740,7 +779,11 @@ function exportGlyphs(doc, rule, stamp) {
     format: GLYPH_FORMAT, version: FORMAT_VERSION, exportedAt: stamp,
     system: systemBody(doc.system),
     // 글리프의 정본은 atoms(켜진 맨 끝 조각)입니다.
-    glyphs: allCodes().filter(code => doc.glyphs[code]).map(code => ({char: String.fromCharCode(code), code, atoms: doc.glyphs[code].slice()})),
+    // 추가 묶음을 껐을 때의 모양을 따로 정한 글자에는 noExtra가 더 붙습니다.
+    glyphs: allCodes().filter(code => doc.glyphs[code]).map(code => Object.assign(
+      {char: String.fromCharCode(code), code, atoms: doc.glyphs[code].slice()},
+      hasBare(doc, code) ? {noExtra: doc.bare[code].slice()} : {},
+    )),
     // tables는 atoms에서 계산한 것입니다: 단계마다, 추가 묶음을 넣었을 때와 뺐을 때.
     rule, tables,
   };
@@ -753,9 +796,9 @@ function importText(text, current) {
   if (!data || typeof data !== 'object') fail('작업대에서 내보낸 파일이 아닙니다');
   if (data.format === GLYPH_FORMAT) return {doc: normalizeDoc({system: data.system, glyphs: data.glyphs}), kind: 'glyphs', dropped: 0};
   if (data.format === SYSTEM_FORMAT) {
-    const doc = normalizeDoc({system: data, glyphs: current.glyphs});
-    const before = Object.values(current.glyphs).reduce((sum, list) => sum + list.length, 0);
-    const after = Object.values(doc.glyphs).reduce((sum, list) => sum + list.length, 0);
+    const doc = normalizeDoc({system: data, glyphs: current.glyphs, bare: current.bare});
+    const count = work => [work.glyphs, work.bare || {}].reduce((sum, shapes) => sum + Object.values(shapes).reduce((part, list) => part + list.length, 0), 0);
+    const before = count(current), after = count(doc);
     return {doc, kind: 'system', dropped: before - after};
   }
   return fail('작업대에서 내보낸 파일이 아닙니다 (format이 다릅니다)');
@@ -787,7 +830,7 @@ const CORE = {
   LIMITS, LEGACY_RANKS, ID_PATTERN, FIRST_CODE, LAST_CODE, SYSTEM_FORMAT, GLYPH_FORMAT, allCodes, r2, clone,
   segmentMap, childrenOf, descendantsOf, leavesOf, rootOf, atomsOf, frontier, modesOf,
   measure, along, nearest, barPolygon, trimOutlines, outlinesOf, wornOut, centerOf,
-  litOf, stateOf, isShown, shownIds, tidy, setGlyph, toggle,
+  litOf, litFor, hasBare, stateOf, isShown, shownIds, tidy, setGlyph, setBare, toggle,
   checkSystem, normalizeSystem, normalizeDoc, floorLevel,
   cut, carve, toDot, addSegment, removeSegment, unsplit, adopt, updateSegment, renameSegment, setInset, setName, addLevel, removeLevel,
   hangulKeys, layout, review, exportSystem, tableFor, exportGlyphs, importText, storedDoc,

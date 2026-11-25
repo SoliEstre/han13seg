@@ -109,6 +109,10 @@ def _entry(count: int, path: Path) -> tuple[list[str], int]:
     for code in sorted(glyphs.glyphs):
         atoms = ", ".join(f'"{atom}"' for atom in glyphs.glyphs[code])
         lines.append(f"            0x{code:02X}: [{atoms}],  # {chr(code)}")
+    lines += ["        },", '        "noExtra": {']
+    for code in sorted(glyphs.no_extra):
+        atoms = ", ".join(f'"{atom}"' for atom in glyphs.no_extra[code])
+        lines.append(f"            0x{code:02X}: [{atoms}],  # {chr(code)}")
     lines += ["        },", "    },"]
     return lines, len(glyphs.glyphs)
 
@@ -135,7 +139,8 @@ def _render(sources: dict[int, Path]) -> tuple[str, dict[int, int]]:
         "",
         "# 세그먼트의 수 → 그 수로 그릴 때의 글리프.",
         "# `system`은 세그먼트 체계, `level`은 체계의 단계 가운데 그 수에 해당하는 것,",
-        "# `glyphs`는 글자의 코드 → 켜진 맨 끝 조각입니다. 항목의 이름은 세그먼트 글리프 파일과 같습니다.",
+        "# `glyphs`는 글자의 코드 → 켜진 맨 끝 조각, `noExtra`는 추가(+) 묶음을 껐을 때의 모양을 따로 정한 글자의 것입니다.",
+        "# 항목의 이름은 세그먼트 글리프 파일과 같습니다.",
         "TABLES = {",
     ]
     return "\n".join([*header, *entries, "}", ""]), sizes

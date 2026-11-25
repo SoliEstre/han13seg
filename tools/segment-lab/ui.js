@@ -38,6 +38,8 @@ function restore() {
   } catch (error) { /* 저장된 값이 깨져 있으면 처음 상태로 엽니다 */ }
 }
 function currentMode() { return {level: view.level, extra: view.extra, rule: view.rule}; }
+// 지금 고치는 것이 "추가 묶음을 껐을 때의 모양"인가: 추가 묶음을 끈 채로, 그 모양을 따로 정한 글자를 보고 있을 때.
+function editingBare() { return !view.extra && hasBare(doc, view.code); }
 function afterChange() {
   view = cleanView(view, doc.system);
   save();
@@ -181,7 +183,7 @@ function renderGlyphTab() {
   }).join('');
 
   // 큰 칸
-  const lit = litOf(doc, view.code);
+  const lit = litFor(doc, view.code, mode);
   let body = `<rect class="cellbox" x="${CELL_L}" y="${BOX.top}" width="${CELL_W}" height="${BOX.bottom - BOX.top}"/>`;
   let labels = '', chips = '', partial = 0;
   for (const seg of visible) {
@@ -197,9 +199,16 @@ function renderGlyphTab() {
   $('big').innerHTML = `<svg viewBox="${CELL_L - 4} ${VIEW_TOP} ${CELL_W + 16} ${VIEW_H}">${body}${view.labels ? labels : ''}</svg>`;
   $('chips').innerHTML = chips;
   $('curChar').textContent = String.fromCharCode(view.code);
-  const hidden = (doc.glyphs[view.code] || []).length - visible.reduce((sum, seg) => sum + leavesOf(doc.system, seg.id).filter(leaf => lit.has(leaf)).length, 0);
-  $('curMeta').textContent = `U+${view.code.toString(16).toUpperCase().padStart(4, '0')} · 켜진 조각 ${(doc.glyphs[view.code] || []).length}개`;
+  const hidden = lit.size - visible.reduce((sum, seg) => sum + leavesOf(doc.system, seg.id).filter(leaf => lit.has(leaf)).length, 0);
+  $('curMeta').textContent = `U+${view.code.toString(16).toUpperCase().padStart(4, '0')} · 켜진 조각 ${lit.size}개`;
+  // 추가 묶음을 껐을 때의 모양을 따로 정하는 단추: 추가 묶음이 있는 단계에서, 그것을 끈 채로, 모양을 정한 글자에서만 누를 수 있습니다.
+  const own = hasBare(doc, view.code), canOwn = !view.extra && modesOf(doc.system)[view.level].extra > 0 && Boolean(doc.glyphs[view.code]);
+  $('bareToggle').setAttribute('aria-pressed', String(own));
+  $('bareToggle').disabled = !canOwn;
   const notes = [];
+  if (own) notes.push(view.extra
+    ? '이 글자는 추가 세그먼트를 껐을 때의 모양을 따로 정해 두었습니다(추가 세그먼트를 끄면 보입니다).'
+    : '지금 보이는 것은 추가 세그먼트를 껐을 때의 모양입니다. 여기서 고치는 것은 이 모양에만 들어갑니다.');
   if (partial) notes.push(`이 단계에서는 조각이 일부만 켜진 세그먼트가 ${partial}개 있습니다(점선).`);
   if (hidden > 0) notes.push(`지금은 보이지 않는 세그먼트에 켜진 조각이 ${hidden}개 있습니다.`);
   if (inGroup.has(view.code)) notes.push('모양이 같은 글자: ' + inGroup.get(view.code).filter(code => code !== view.code).map(code => String.fromCharCode(code)).join(' '));
@@ -239,6 +248,7 @@ function renderReview(result) {
   if (result.emptyHere.length) rows.push('<li><b>이 단계에서 아무것도 켜지지 않는 글자</b> ' + result.emptyHere.map(key).join(' ') + '</li>');
   if (result.partial.length) rows.push('<li><b>조각이 일부만 켜진 세그먼트가 있는 글자</b> (이 단계에서는 모양을 다 담지 못합니다) ' + result.partial.map(key).join(' ') + '</li>');
   if (result.twins.length) rows.push('<li><b>한글 자모와 켜진 자리가 같은 글자</b> ' + result.twins.map(item => `<span class="grp">${key(item.code)}=${esc(item.key)}</span>`).join('') + '</li>');
+  if (result.bare.length) rows.push('<li><b>추가 세그먼트를 껐을 때의 모양을 따로 정한 글자</b> ' + result.bare.map(key).join(' ') + '</li>');
   if (result.missing.length) rows.push('<li><b>아직 정의하지 않은 글자</b> ' + result.missing.map(key).join(' ') + '</li>');
   $('review').innerHTML = rows.join('');
 }
@@ -411,7 +421,7 @@ function renderData() {
   $('glyphOut').value = JSON.stringify(exportGlyphs(doc, view.rule, when), null, 1);
   $('systemOut').value = JSON.stringify(exportSystem(doc, when), null, 1);
   const modes = modesOf(doc.system);
-  $('glyphSummary').textContent = `글자 ${Object.keys(doc.glyphs).length}개 · 낮은 단계의 표는 "${view.rule === 'any' ? '하나라도 켜졌으면 켜짐' : '모두 켜져야 켜짐'}" 규칙으로 계산`;
+  $('glyphSummary').textContent = `글자 ${Object.keys(doc.glyphs).length}개${Object.keys(doc.bare || {}).length ? ' (추가 세그먼트를 껐을 때의 모양을 따로 정한 글자 ' + Object.keys(doc.bare).length + '개)' : ''} · 낮은 단계의 표는 "${view.rule === 'any' ? '하나라도 켜졌으면 켜짐' : '모두 켜져야 켜짐'}" 규칙으로 계산`;
   $('systemSummary').textContent = modes.map(mode => `${mode.count}${mode.extra ? '+' + mode.extra : ''}`).join(' → ') + '세그먼트';
   $('source').textContent = `${DATA.source.sha256} (${DATA.source.exportedAt})`;
 }
@@ -481,15 +491,20 @@ $('tiles').addEventListener('click', event => { const tile = event.target.closes
 $('review').addEventListener('click', event => { const key = event.target.closest('[data-code]'); if (key) selectCode(Number(key.dataset.code)); });
 function onSegmentClick(event) {
   const target = event.target.closest('[data-seg]');
-  if (target) attempt(() => toggle(doc, view.code, target.dataset.seg, view.rule));
+  if (target) attempt(() => toggle(doc, view.code, target.dataset.seg, view.rule, editingBare()));
 }
 $('big').addEventListener('click', onSegmentClick);
 $('chips').addEventListener('click', onSegmentClick);
 $('prev').addEventListener('click', () => stepCode(-1));
 $('next').addEventListener('click', () => stepCode(1));
-$('clear').addEventListener('click', () => attempt(() => setGlyph(doc, view.code, [])));
-$('copyShape').addEventListener('click', () => { clip = (doc.glyphs[view.code] || []).slice(); toast(`${String.fromCharCode(view.code)}의 모양을 복사했습니다`); render(); });
-$('pasteShape').addEventListener('click', () => { if (clip) attempt(() => setGlyph(doc, view.code, clip)); });
+// 지우기 · 복사 · 붙여넣기는 지금 고치고 있는 모양(보통의 모양, 또는 추가 묶음을 껐을 때의 모양)에 합니다.
+$('clear').addEventListener('click', () => attempt(() => (editingBare() ? setBare(doc, view.code, []) : setGlyph(doc, view.code, []))));
+$('copyShape').addEventListener('click', () => { clip = Array.from(litFor(doc, view.code, currentMode())); toast(`${String.fromCharCode(view.code)}의 모양을 복사했습니다`); render(); });
+$('pasteShape').addEventListener('click', () => { if (clip) attempt(() => (editingBare() ? setBare(doc, view.code, clip) : setGlyph(doc, view.code, clip))); });
+// 추가 묶음을 껐을 때의 모양을 따로 정하기 시작하거나(지금 보이는 모양에서 시작합니다), 그만둡니다.
+$('bareToggle').addEventListener('click', () => attempt(() => (hasBare(doc, view.code)
+  ? setBare(doc, view.code, null)
+  : setBare(doc, view.code, litOf(doc, view.code)))));
 $('pasteShape').title = '세그먼트 체계를 고치면 복사해 둔 모양은 지워집니다';
 $('labels').addEventListener('change', event => setView({labels: event.target.checked}));
 $('attach').addEventListener('change', event => setView({attach: event.target.checked}));
@@ -611,8 +626,8 @@ $('importFile').addEventListener('change', async event => {
   if (file.size > 2e6) { toast('파일이 너무 큽니다'); return; }
   importFrom(await file.text());
 });
-$('resetGlyphs').addEventListener('click', event => twice(event.currentTarget, () => attempt(() => ({system: doc.system, glyphs: {}}))));
-$('resetSystem').addEventListener('click', event => twice(event.currentTarget, () => attempt(() => normalizeDoc({system: DATA.system, glyphs: doc.glyphs}))));
+$('resetGlyphs').addEventListener('click', event => twice(event.currentTarget, () => attempt(() => ({system: doc.system, glyphs: {}, bare: {}}))));
+$('resetSystem').addEventListener('click', event => twice(event.currentTarget, () => attempt(() => normalizeDoc({system: DATA.system, glyphs: doc.glyphs, bare: doc.bare}))));
 
 document.addEventListener('keydown', event => {
   const target = event.target;

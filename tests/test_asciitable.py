@@ -18,7 +18,7 @@ from pathlib import Path
 from han13seg import _ascii_table, asciitable, segsystem
 
 from . import ROOT
-from .test_segsystem import sample
+from .test_segsystem import sample, with_shapes_for_no_extra
 
 ASCII_FILES = {count: ROOT / "spec" / "glyphs" / f"ascii-{count}seg-glyphs.json" for count in (13, 14, 16)}
 TOOL = ROOT / "tools" / "gen_ascii_table.py"
@@ -170,6 +170,18 @@ class GeneratorTest(unittest.TestCase):
         self.assertEqual(fine.shown(65), ["A1", "A2", "B", "G1"])
         self.assertEqual((coarse.shown(120), coarse.shown(120, extra=False)), (["H", "M", "DP"], ["H", "M"]))
         self.assertEqual(coarse.shown(48), [])  # 정의하지 않은 글자
+
+    def test_shapes_for_no_extra_are_carried_into_the_table(self):
+        data = dict(with_shapes_for_no_extra(), exportedAt=EXPORTED_AT)
+        tables = self.tables({16: self.source(data), 13: self.source(sample(exportedAt=EXPORTED_AT))})
+        self.assertEqual(tables[16]["noExtra"], {46: ["C", "F"], 120: []})
+        self.assertEqual(tables[13]["noExtra"], {})  # 따로 정한 글자가 없어도 항목은 있습니다
+        built = asciitable._build(16, tables[16])
+        self.assertEqual(built.glyphs, segsystem.parse(data))
+        self.assertEqual((built.shown(46), built.shown(46, extra=False)), (["DP"], ["C", "F"]))
+        self.assertEqual((built.shown(120, extra=False), built.shown(44, extra=False)), ([], []))
+        with self.assertRaises(TypeError):
+            built.glyphs.no_extra[46] = ()
 
     def test_every_detail_of_the_system_survives(self):
         data = sample(exportedAt=EXPORTED_AT)

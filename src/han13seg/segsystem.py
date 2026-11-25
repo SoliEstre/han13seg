@@ -6,6 +6,8 @@
   "단계"는 그 나무를 얼마나 깊이 펼쳐 쓰는가입니다(예: 13 → 14 → 16세그먼트).
 - 글리프: 글자마다, 켜진 맨 끝 조각(`atoms`)의 목록입니다. 거친 단계에서 세그먼트가 켜졌는지는
   그 아래 조각들에서 계산합니다.
+- 추가(+) 묶음을 껐을 때의 모양(`noExtra`): 따로 정한 글자에만 있습니다(마침표 · 쉼표처럼, 추가 묶음
+  없이는 다른 모양으로 보여야 하는 글자). 없으면 보통의 모양에서 추가 묶음의 조각만 빠집니다.
 
     from han13seg import segsystem
     glyphs = segsystem.load("ascii16seg.json")
@@ -23,7 +25,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 __all__ = [
@@ -164,22 +166,33 @@ class SegmentGlyphs:
     system: SegmentSystem
     glyphs: dict[int, tuple[str, ...]]  # 글자의 코드 → 켜진 맨 끝 조각
     rule: str = "any"  # 낮은 단계에서, 조각이 일부만 켜진 세그먼트를 어떻게 볼지
+    # 글자의 코드 → 추가(+) 묶음을 껐을 때 켜지는 맨 끝 조각. 따로 정한 글자에만 있습니다(빈 묶음 = 아무것도 켜지 않음)
+    no_extra: dict[int, tuple[str, ...]] = field(default_factory=dict)
 
-    def state(self, code: int, name: str) -> str:
+    def lit(self, code: int, *, extra: bool = True) -> tuple[str, ...]:
+        """글자에서 켜진 맨 끝 조각. `extra`가 거짓이고 그때의 모양을 따로 정한 글자이면 그 모양입니다."""
+        if not extra and code in self.no_extra:
+            return self.no_extra[code]
+        return self.glyphs.get(code, ())
+
+    def state(self, code: int, name: str, *, extra: bool = True) -> str:
         """세그먼트의 상태: 그 아래 조각이 다 켜졌으면 "on", 다 꺼졌으면 "off", 섞였으면 "partial"."""
-        lit = set(self.glyphs.get(code, ()))
+        lit = set(self.lit(code, extra=extra))
         leaves = self.system.leaves(name)
         count = sum(leaf in lit for leaf in leaves)
         return "off" if count == 0 else "on" if count == len(leaves) else "partial"
 
     def shown(self, code: int, level: int, *, extra: bool = True, rule: str | None = None) -> list[str]:
-        """그 단계에서 켜진 것으로 보이는 세그먼트의 이름. 순서는 체계에 적힌 순서입니다."""
+        """그 단계에서 켜진 것으로 보이는 세그먼트의 이름. 순서는 체계에 적힌 순서입니다.
+
+        `extra`가 거짓이면 추가(+) 묶음을 뺍니다. 그때의 모양을 따로 정한 글자는 그 모양으로 봅니다.
+        """
         rule = self.rule if rule is None else rule
         if rule not in RULES:
             raise ValueError(f"규칙은 any나 all입니다: {rule!r}")
         out = []
         for item in self.system.frontier(level, extra=extra):
-            state = self.state(code, item.id)
+            state = self.state(code, item.id, extra=extra)
             if state == "on" or (state == "partial" and rule == "any"):
                 out.append(item.id)
         return out
@@ -264,7 +277,7 @@ def parse_system(data) -> SegmentSystem:
 def parse(data) -> SegmentGlyphs:
     """세그먼트 글리프 파일의 내용을 읽고 검사합니다. 말이 되지 않으면 `ValueError`를 냅니다.
 
-    글리프의 정본은 `glyphs[].atoms`입니다. 파일에 함께 든 `tables`(단계마다의 표)는 읽지 않습니다.
+    글리프의 정본은 `glyphs[].atoms`(와, 있으면 `glyphs[].noExtra`)입니다. 파일에 함께 든 `tables`(단계마다의 표)는 읽지 않습니다.
     """
     if not isinstance(data, dict) or data.get("format") != GLYPH_FORMAT:
         raise ValueError(f"세그먼트 글리프 파일이 아닙니다 (format이 {GLYPH_FORMAT!r}이어야 합니다)")
@@ -278,7 +291,9 @@ def parse(data) -> SegmentGlyphs:
         raise ValueError("glyphs 목록이 없습니다")
     order = system.atoms()
     known = set(order)
+    extras = {atom for atom in order if system.root(atom).extra}
     glyphs: dict[int, tuple[str, ...]] = {}
+    no_extra: dict[int, tuple[str, ...]] = {}
     for raw in data["glyphs"]:
         code = _whole(raw.get("code")) if isinstance(raw, dict) else None
         if code is None or not FIRST_CODE <= code <= LAST_CODE:
@@ -293,7 +308,19 @@ def parse(data) -> SegmentGlyphs:
             raise ValueError(f"U+{code:04X}: 체계에 없는 조각입니다: {', '.join(unknown[:3])}")
         lit = set(atoms)
         glyphs[code] = tuple(atom for atom in order if atom in lit)
-    return SegmentGlyphs(system, glyphs, rule)
+        if "noExtra" in raw:  # 추가 묶음을 껐을 때의 모양. 빈 목록이면 아무것도 켜지 않습니다
+            bare = raw["noExtra"]
+            if not isinstance(bare, list) or not all(isinstance(atom, str) for atom in bare):
+                raise ValueError(f"U+{code:04X}: noExtra 목록이 올바르지 않습니다")
+            unknown = [atom for atom in bare if atom not in known]
+            if unknown:
+                raise ValueError(f"U+{code:04X}: noExtra에 체계에 없는 조각이 있습니다: {', '.join(unknown[:3])}")
+            inside = [atom for atom in bare if atom in extras]
+            if inside:
+                raise ValueError(f"U+{code:04X}: noExtra에는 추가 묶음의 조각을 넣지 않습니다: {', '.join(inside[:3])}")
+            chosen = set(bare)
+            no_extra[code] = tuple(atom for atom in order if atom in chosen)
+    return SegmentGlyphs(system, glyphs, rule, no_extra)
 
 
 def load(path: str | Path) -> SegmentGlyphs:

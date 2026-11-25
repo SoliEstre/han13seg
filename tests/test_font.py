@@ -783,6 +783,59 @@ class AsciiTest(unittest.TestCase):
         labelled = font.build_font(ascii=font.AsciiGlyphs(segsystem.parse(sample()), source="sample 1"))
         self.assertTrue(windows_names(labelled)[5].endswith("; sample 1"))
 
+    def test_without_extras_every_glyph_is_a_plain_cell(self):
+        from han13seg import segsystem
+
+        from .test_segsystem import with_shapes_for_no_extra
+
+        style = font.SegmentStyle()
+        parsed = segsystem.parse(with_shapes_for_no_extra())  # 마침표에는 추가 묶음을 껐을 때의 모양(지어낸 것)이 있고, 쉼표에는 없습니다
+        plain = font.AsciiGlyphs(parsed, extras=False)
+        ttf = font.build_font(ascii=plain)
+        hangul = font.glyph_order(ascii=None)
+        # 붙은 모양이 없습니다: 추가 묶음이 없으니 붙을 것도 없습니다.
+        self.assertEqual(font.glyph_order(ascii=plain)[len(hangul) :], ["ascii002C", "ascii002E", "ascii0041", "ascii0078"])
+        self.assertEqual({advance for advance, _ in ttf["hmtx"].metrics.values()}, {style.advance})
+
+        def hexagon(name):
+            corners = segments.bar_corners(parsed.system.segment(name).line, style.stroke)
+            return segments.clockwise([style.to_font(x, y) for x, y in corners])
+
+        self.assertEqual(contours_of(ttf, "ascii002E"), [hexagon("C"), hexagon("F")])  # 따로 정한 모양
+        self.assertEqual(contours_of(ttf, "ascii002C"), [])  # 따로 정하지 않은 쉼표: 켜지는 것이 없어 빈 칸
+        self.assertEqual(contours_of(ttf, "ascii0078"), [])  # 빈 모양으로 정해 둔 글자
+        self.assertEqual(len(contours_of(ttf, "ascii0041")), 4)
+        self.assertEqual(plain.blank_codes(), [44, 120])
+        self.assertEqual(font.AsciiGlyphs(parsed).blank_codes(), [])
+        self.assertEqual(font.glyph_names_for("A.,", ascii=plain), ["ascii0041", "ascii002E", "ascii002C"])
+        # 추가 묶음을 켠 폰트에서는 보통의 모양 그대로입니다.
+        with_extras = font.build_font(ascii=font.AsciiGlyphs(parsed))
+        self.assertEqual(with_extras["glyf"]["ascii002E"].numberOfContours, 1)
+        self.assertIn("attached002E", with_extras.getGlyphOrder())
+        # 꺼진 세그먼트 폰트의 ASCII 칸에도 추가 묶음이 없습니다(16개).
+        ghost = font.build_font(ghost=font.GhostLayer(), ascii=plain)
+        self.assertEqual(ghost["glyf"][font.ASCII_GHOST_GLYPH].numberOfContours, 16)
+        # 출처 표시와 값의 형
+        table = asciitable.table()
+        self.assertEqual(font.AsciiGlyphs.builtin(extras=False).source, f"ascii{table.segments}-noextra {table.sha256[:8]}")
+        self.assertFalse(font.AsciiGlyphs.builtin(13, extras=False).extras)
+        for value in ("no", 0, None):
+            with self.assertRaises(ValueError, msg=repr(value)):
+                font.AsciiGlyphs(parsed, extras=value)
+
+    @unittest.skipUnless(hb, "uharfbuzz가 없습니다")
+    def test_without_extras_nothing_attaches(self):
+        from han13seg import segsystem
+
+        from .test_segsystem import with_shapes_for_no_extra
+
+        plain = font.AsciiGlyphs(segsystem.parse(with_shapes_for_no_extra()), extras=False)
+        advance = font.SegmentStyle().advance
+        shaped = shape_with(font.build_font(ascii=plain), font.glyph_order(ascii=plain), "A.," + chr(0xAC00) + ".")
+        self.assertEqual([name for name, _ in shaped][:3], ["ascii0041", "ascii002E", "ascii002C"])
+        self.assertEqual(shaped[-1], ("ascii002E", advance))
+        self.assertEqual({width for _, width in shaped}, {advance})
+
     def test_the_built_in_table_is_drawn_at_its_own_level(self):
         style = font.SegmentStyle()
         for count in asciitable.SEGMENT_COUNTS:
@@ -887,11 +940,43 @@ class AsciiTest(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn("15세그먼트", message)
             self.assertIn("13 · 14 · 16", message)
-            for extra in (("--ascii-level", "13"), ("--ascii", "glyphs.json")):
+            for extra in (("--ascii-level", "13"), ("--ascii", "glyphs.json"), ("--ascii-no-extra",)):
                 code, message = run("--no-ascii", *extra, "--out", directory)
                 self.assertEqual(code, 2, extra)
                 self.assertIn("--no-ascii", message)
             self.assertEqual(made.read_bytes(), before)  # 거절한 뒤에는 아무것도 쓰지 않습니다
+
+    def test_command_line_without_extras(self):
+        from .test_segsystem import with_shapes_for_no_extra
+
+        def run(*argv):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                return main(["font", *argv]), out.getvalue()
+
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "glyphs.json"
+            source.write_text(json.dumps(with_shapes_for_no_extra()), encoding="utf-8")
+            made = Path(directory) / "Han13Seg-Regular.ttf"
+            code, message = run("--ascii", str(source), "--ascii-no-extra", "--out", directory)
+            self.assertEqual(code, 0)
+            self.assertIn("빈 칸으로 들어간 글자가 있습니다: , x", message)  # 만들기는 하고, 알려 줍니다
+            ttf = TTFont(made)
+            self.assertEqual(len(ttf.getGlyphOrder()), len(font.glyph_order(ascii=None)) + 4)
+            # 추가 묶음을 켠 채로는 알릴 것이 없습니다.
+            code, message = run("--ascii", str(source), "--out", directory)
+            self.assertEqual(code, 0)
+            self.assertNotIn("알림", message)
+            self.assertEqual(len(TTFont(made).getGlyphOrder()), len(font.glyph_order(ascii=None)) + 6)
+            # 패키지에 든 표에서도 고를 수 있습니다. 파이썬에서 고른 것과 같은 파일입니다.
+            self.assertEqual(run("--ascii-no-extra", "--ascii-level", "13", "--out", directory)[0], 0)
+            expected = io.BytesIO()
+            font.build_font(ascii=font.AsciiGlyphs.builtin(13, extras=False)).save(expected)
+            self.assertEqual(made.read_bytes(), expected.getvalue())
+            self.assertEqual(run("--ascii-no-extra", "--out", directory)[0], 0)
+            expected = io.BytesIO()
+            font.build_font(ascii=font.AsciiGlyphs.builtin(extras=False)).save(expected)
+            self.assertEqual(made.read_bytes(), expected.getvalue())
 
     def test_command_line_refuses_files_it_cannot_use_with_a_message(self):
         from .test_segsystem import sample
