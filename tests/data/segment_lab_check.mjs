@@ -42,7 +42,8 @@ const mode = (level, extra = false, rule = 'any') => ({level, extra, rule});
 const A = 0x41, B = 0x42, DOT = 0x2e;
 // 13개의 뿌리만 남긴 체계 (자르기 전)
 function rootsOnly() {
-  const segments = DATA.system.segments.filter(seg => seg.parent == null && !seg.extra).map(seg => ({id: seg.id, kind: seg.kind, line: seg.line}));
+  const segments = DATA.system.segments.filter(seg => seg.parent == null && !seg.extra)
+    .map(seg => Object.assign({id: seg.id, kind: seg.kind, line: seg.line}, seg.rank ? {rank: seg.rank} : {}));
   return C.normalizeDoc({system: {name: '', levels: 3, inset: DATA.system.inset, segments}, glyphs: {}});
 }
 
@@ -502,13 +503,88 @@ check('막대 밖의 자리에서는 자르지 않습니다', () => all(
   throws(() => C.cut(fresh(), 'B', 1.5, 2), '막대 밖'), throws(() => C.carve(fresh(), 'B', -0.3, 2, 18), '막대 밖'), throws(() => C.carve(fresh(), 'B', NaN, 2, 18), '막대 밖'),
 ));
 
+// 두 볼록한 윤곽이 겹치는지를 깎는 계산과 다른 방법으로 봅니다: 변끼리 가로지르거나, 한쪽의 꼭짓점이 다른 쪽 안에 있으면 겹친 것.
+function overlapByEdges(p, q) {
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const edges = poly => poly.map((point, i) => [point, poly[(i + 1) % poly.length]]);
+  const crosses = edges(p).some(([a, b]) => edges(q).some(([c, d]) => cross(a, b, c) * cross(a, b, d) < -1e-9 && cross(c, d, a) * cross(c, d, b) < -1e-9));
+  const inside = (point, poly) => { const turns = edges(poly).map(([a, b]) => cross(a, b, point)); return turns.every(t => t > 1e-9) || turns.every(t => t < -1e-9); };
+  return crosses || p.some(v => inside(v, q)) || q.some(v => inside(v, p));
+}
+check('겹치는 세그먼트는 깎임 순서가 큰 쪽이 깎여, 어느 단계에서도 겹치지 않습니다', () => {
+  const system = fresh().system, stroke = DATA.style.stroke, gap = DATA.style.gap;
+  for (let level = 0; level < system.levels; level++) {
+    const visible = C.frontier(system, level, true), outlines = C.outlinesOf(visible, stroke, gap);
+    const bars = visible.filter(seg => seg.kind === 'bar');
+    for (let i = 0; i < bars.length; i++) for (let j = i + 1; j < bars.length; j++) {
+      if (overlapByEdges(outlines.get(bars[i].id), outlines.get(bars[j].id))) return `${level + 1}단계에서 ${bars[i].id}와 ${bars[j].id}가 겹칩니다`;
+    }
+    for (const seg of bars) {
+      const whole = same(outlines.get(seg.id), C.barPolygon(seg.line, stroke * (seg.weight || 1)));
+      if (!seg.rank && !whole) return `${seg.id}: 깎이지 않아야 하는 세그먼트가 깎였습니다`;
+    }
+    if (same(outlines.get('H'), C.barPolygon(C.segmentMap(system).get('H').line, stroke))) return '대각선이 깎이지 않았습니다';
+    if (outlines.get('DP') !== null) return '점의 윤곽은 null이어야 합니다';
+  }
+  // 가는 굵기에서는 아무것도 깎이지 않습니다.
+  const thin = C.outlinesOf(C.frontier(system, 2, true), 8, gap);
+  return all(...C.frontier(system, 2, false).map(seg => eq(thin.get(seg.id), C.barPolygon(seg.line, 8))));
+});
+check('가운데 세로는 단계에 따라 다르게 깎입니다 (위 가로가 나뉘면 그 틈으로 뾰족한 끝이 들어갑니다)', () => {
+  const system = fresh().system, stroke = DATA.style.stroke, gap = DATA.style.gap;
+  const top = level => Math.min(...C.outlinesOf(C.frontier(system, level, true), stroke, gap).get('I').map(point => point[1]));
+  const line = C.segmentMap(system).get('I').line, aLine = C.segmentMap(system).get('A').line;
+  return all(
+    eq(top(0), aLine[0][1] + stroke / 2 + gap), // 13세그: 위 가로(A)의 가장자리에서 틈만큼 아래
+    eq(top(1), aLine[0][1] + stroke / 2 + gap),
+    eq(top(2), line[0][1] - stroke / 2), // 16세그: A1과 A2 사이로 뾰족한 끝이 그대로 남습니다
+  );
+});
+check('깎임 순서는 조각이 물려받고, 값의 범위를 지킵니다', () => {
+  let doc = C.setInset(fresh(), 4);
+  doc = C.cut(doc, 'H', 0.5, 2);
+  const kids = C.childrenOf(doc.system, 'H');
+  const changed = C.updateSegment(doc, 'B', {rank: 3});
+  return all(
+    eq(kids.map(seg => seg.rank), [2, 2]),
+    eq(C.segmentMap(changed.system).get('B').rank, 3),
+    eq(C.segmentMap(C.updateSegment(changed, 'B', {rank: 0}).system).get('B').rank, undefined),
+    throws(() => C.updateSegment(doc, 'B', {rank: 12}), '깎임 순서'), throws(() => C.updateSegment(doc, 'B', {rank: 1.5}), '깎임 순서'),
+    throws(() => C.updateSegment(doc, 'B', {rank: -1}), '깎임 순서'),
+    eq(C.segmentMap(C.addSegment(doc, {kind: 'bar', line: [[0, 0], [20, 0]], rank: 4}).system).get('S1').rank, 4),
+    eq(C.segmentMap(C.importText(JSON.stringify(C.exportSystem(changed, 'now')), changed).doc.system).get('B').rank, 3),
+  );
+});
+check('점에 닿는 막대는 점에서 물러나고, 가로질러 놓인 막대는 깎지 않습니다', () => {
+  const bar = {kind: 'bar', line: [[0, 0], [40, 0]], thickness: 18, rank: 1};
+  const dot = {kind: 'dot', at: [44, 0], thickness: 18, rank: 0};
+  const [trimmed, none] = C.trimOutlines([bar, dot], 1.5);
+  const crossing = {kind: 'bar', line: [[20, -30], [20, 30]], thickness: 6, rank: 2};
+  const flat = {kind: 'bar', line: [[0, 0], [40, 0]], thickness: 18, rank: 0};
+  return all(
+    eq(none, null), eq(Math.max(...trimmed.map(point => point[0])), 44 - 9 - 1.5),
+    eq(C.trimOutlines([crossing, flat], 1.5)[0], C.barPolygon(crossing.line, 6)),
+    eq(C.trimOutlines([Object.assign({}, crossing, {line: [[38, -20], [38, 20]], rank: 0}), flat], 1.5)[0], C.barPolygon([[38, -20], [38, 20]], 6)),
+  );
+});
+
 // ---------- 테스트(Python)가 맞춰 볼 것들 ----------
 const system = fresh().system;
 const syllables = [];
 for (let code = 0xAC00; code <= 0xD7A3; code++) syllables.push(C.hangulKeys(String.fromCharCode(code), DATA.hangul.jamo).join(''));
 const facts = {
   data: DATA,
-  polygons: Object.fromEntries(Array.from(DATA.hangul.bits).map(letter => [letter, C.barPolygon(C.segmentMap(system).get(letter).line, DATA.style.stroke)])),
+  // 한글의 13개 세그먼트를 함께 그릴 때의 윤곽 (겹치는 쪽을 깎은 것)
+  polygons: Object.fromEntries(C.outlinesOf(Array.from(DATA.hangul.bits).map(letter => C.segmentMap(system).get(letter)), DATA.style.stroke, DATA.style.gap)),
+  trim: (() => {
+    const shapes = [
+      ...C.frontier(system, 2, true).map(seg => ({kind: seg.kind, line: seg.line, at: seg.at, thickness: DATA.style.stroke * (seg.weight || 1), rank: seg.rank || 0})),
+      {kind: 'bar', line: [[30, 40], [70, 130]], thickness: 7.5, rank: 3},
+      {kind: 'dot', at: [50, 86], thickness: 12, rank: 0},
+      {kind: 'bar', line: [[10, 86], [90, 86.5]], thickness: 5, rank: 4},
+    ];
+    return {shapes, gap: 2.25, outlines: C.trimOutlines(shapes, 2.25)};
+  })(),
   syllables: syllables.join('|'),
   loose: Array.from({length: 0x3164 - 0x3131}, (_, n) => C.hangulKeys(String.fromCharCode(0x3131 + n), DATA.hangul.jamo).join('')).join('|'),
   formats: [C.SYSTEM_FORMAT, C.GLYPH_FORMAT],

@@ -61,6 +61,8 @@ def default_system() -> dict:
     items: list[dict] = []
     for name, (start, end) in segments.SEGMENT_LINES.items():
         item = {"id": name, "kind": "bar", "line": [list(start), list(end)]}
+        if segments.SEGMENT_RANK[name]:
+            item["rank"] = segments.SEGMENT_RANK[name]  # 겹칠 때 깎이는 순서
         items.append(item)
         if name in SPLITS:
             item["split"] = SPLITS[name]
@@ -88,6 +90,7 @@ def page_data() -> dict:
             "scale": style.scale,
             "ascent": style.ascent,
             "descent": style.descent,
+            "gap": style.gap,
         },
         "box": {
             "left": segments.BOX_LEFT,

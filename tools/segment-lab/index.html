@@ -174,6 +174,7 @@ legend{color:var(--muted);font-size:12px;padding:0 4px}
         <div id="levelList"></div>
         <div class="btns"><button id="addLevel">더 세밀한 단계 더하기</button><button id="delLevel" class="danger">지금 단계 지우기</button></div>
         <p class="hint">자르기는 지금 보고 있는 단계부터 적용됩니다. 앞 단계에서는 자르기 전의 세그먼트가 그대로 보입니다.</p>
+        <p class="hint">굵어서 겹치는 세그먼트는 "깎임 순서"가 큰 쪽이 깎여 그려집니다(같은 단계에서 함께 보이는 것끼리). 순서가 같으면 겹친 채로 둡니다.</p>
       </div>
       <div class="card"><h2>고른 세그먼트</h2><div id="props"></div></div>
       <div class="card"><h2>세그먼트 목록</h2><div id="tree"></div></div>
@@ -206,7 +207,7 @@ legend{color:var(--muted);font-size:12px;padding:0 4px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const DATA = {"style":{"stroke":18.0,"advance":580,"scale":5.0,"ascent":880,"descent":120},"box":{"left":4,"right":96,"top":4,"bottom":168},"system":{"name":"13 · 14 · 16세그먼트 + 2","levels":3,"inset":10,"segments":[{"id":"A","kind":"bar","line":[[22,12],[78,12]],"split":2},{"id":"A1","kind":"bar","line":[[22,12],[40,12]],"parent":"A"},{"id":"A2","kind":"bar","line":[[60,12],[78,12]],"parent":"A"},{"id":"B","kind":"bar","line":[[88,22],[88,76]]},{"id":"C","kind":"bar","line":[[88,96],[88,150]]},{"id":"D","kind":"bar","line":[[22,160],[78,160]],"split":2},{"id":"D1","kind":"bar","line":[[22,160],[40,160]],"parent":"D"},{"id":"D2","kind":"bar","line":[[60,160],[78,160]],"parent":"D"},{"id":"E","kind":"bar","line":[[12,96],[12,150]]},{"id":"F","kind":"bar","line":[[12,22],[12,76]]},{"id":"G","kind":"bar","line":[[22,86],[78,86]],"split":1},{"id":"G1","kind":"bar","line":[[22,86],[40,86]],"parent":"G"},{"id":"G2","kind":"bar","line":[[60,86],[78,86]],"parent":"G"},{"id":"H","kind":"bar","line":[[24,26],[39,70]]},{"id":"I","kind":"bar","line":[[50,22],[50,75]]},{"id":"J","kind":"bar","line":[[76,26],[61,70]]},{"id":"K","kind":"bar","line":[[24,146],[39,102]]},{"id":"L","kind":"bar","line":[[50,97],[50,150]]},{"id":"M","kind":"bar","line":[[76,146],[61,102]]},{"id":"DP","kind":"dot","at":[108,160],"weight":0.6,"extra":true},{"id":"CM","kind":"bar","line":[[107,171],[104,178]],"weight":0.35,"extra":true}]},"hangul":{"bits":"ABCDEFGHIJKLM","glyphs":{"ㄱ":7,"ㄴ":56,"ㄷ":57,"ㄹ":1545,"ㅁ":63,"ㅂ":62,"ㅅ":55,"ㅇ":124,"ㅈ":15,"ㅊ":79,"ㅋ":71,"ㅌ":121,"ㅍ":126,"ㅎ":125,"ㄲ":2311,"ㄸ":2361,"ㅃ":2366,"ㅆ":2359,"ㅉ":2319,"ㅏ":49,"ㅑ":113,"ㅓ":14,"ㅕ":78,"ㅗ":4272,"ㅛ":4278,"ㅜ":1584,"ㅠ":1590,"ㅡ":8,"ㅣ":2304,"ㅐ":2353,"ㅒ":2417,"ㅔ":2318,"ㅖ":2382,"ㅘ":4273,"ㅙ":6577,"ㅚ":6576,"ㅝ":4238,"ㅞ":6542,"ㅟ":3888,"ㅢ":2312},"jamo":{"choseong":"ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ","jungseong":"ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ","jongseong":"ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ","compound":{"ㄳ":"ㄱㅅ","ㄵ":"ㄴㅈ","ㄶ":"ㄴㅎ","ㄺ":"ㄹㄱ","ㄻ":"ㄹㅁ","ㄼ":"ㄹㅂ","ㄽ":"ㄹㅅ","ㄾ":"ㄹㅌ","ㄿ":"ㄹㅍ","ㅀ":"ㄹㅎ","ㅄ":"ㅂㅅ"}}},"source":{"sha256":"be0a78d4","exportedAt":"2026-11-23T02:12:53.056Z"}};
+const DATA = {"style":{"stroke":18.0,"advance":580,"scale":5.0,"ascent":880,"descent":120,"gap":1.5},"box":{"left":4,"right":96,"top":4,"bottom":168},"system":{"name":"13 · 14 · 16세그먼트 + 2","levels":3,"inset":10,"segments":[{"id":"A","kind":"bar","line":[[22,12],[78,12]],"split":2},{"id":"A1","kind":"bar","line":[[22,12],[40,12]],"parent":"A"},{"id":"A2","kind":"bar","line":[[60,12],[78,12]],"parent":"A"},{"id":"B","kind":"bar","line":[[88,22],[88,76]]},{"id":"C","kind":"bar","line":[[88,96],[88,150]]},{"id":"D","kind":"bar","line":[[22,160],[78,160]],"split":2},{"id":"D1","kind":"bar","line":[[22,160],[40,160]],"parent":"D"},{"id":"D2","kind":"bar","line":[[60,160],[78,160]],"parent":"D"},{"id":"E","kind":"bar","line":[[12,96],[12,150]]},{"id":"F","kind":"bar","line":[[12,22],[12,76]]},{"id":"G","kind":"bar","line":[[22,86],[78,86]],"split":1},{"id":"G1","kind":"bar","line":[[22,86],[40,86]],"parent":"G"},{"id":"G2","kind":"bar","line":[[60,86],[78,86]],"parent":"G"},{"id":"H","kind":"bar","line":[[24,26],[39,70]],"rank":2},{"id":"I","kind":"bar","line":[[50,22],[50,75]],"rank":1},{"id":"J","kind":"bar","line":[[76,26],[61,70]],"rank":2},{"id":"K","kind":"bar","line":[[24,146],[39,102]],"rank":2},{"id":"L","kind":"bar","line":[[50,97],[50,150]],"rank":1},{"id":"M","kind":"bar","line":[[76,146],[61,102]],"rank":2},{"id":"DP","kind":"dot","at":[108,160],"weight":0.6,"extra":true},{"id":"CM","kind":"bar","line":[[107,171],[104,178]],"weight":0.35,"extra":true}]},"hangul":{"bits":"ABCDEFGHIJKLM","glyphs":{"ㄱ":7,"ㄴ":56,"ㄷ":57,"ㄹ":1545,"ㅁ":63,"ㅂ":62,"ㅅ":55,"ㅇ":124,"ㅈ":15,"ㅊ":79,"ㅋ":71,"ㅌ":121,"ㅍ":126,"ㅎ":125,"ㄲ":2311,"ㄸ":2361,"ㅃ":2366,"ㅆ":2359,"ㅉ":2319,"ㅏ":49,"ㅑ":113,"ㅓ":14,"ㅕ":78,"ㅗ":4272,"ㅛ":4278,"ㅜ":1584,"ㅠ":1590,"ㅡ":8,"ㅣ":2304,"ㅐ":2353,"ㅒ":2417,"ㅔ":2318,"ㅖ":2382,"ㅘ":4273,"ㅙ":6577,"ㅚ":6576,"ㅝ":4238,"ㅞ":6542,"ㅟ":3888,"ㅢ":2312},"jamo":{"choseong":"ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ","jungseong":"ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ","jongseong":"ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ","compound":{"ㄳ":"ㄱㅅ","ㄵ":"ㄴㅈ","ㄶ":"ㄴㅎ","ㄺ":"ㄹㄱ","ㄻ":"ㄹㅁ","ㄼ":"ㄹㅂ","ㄽ":"ㄹㅅ","ㄾ":"ㄹㅌ","ㄿ":"ㄹㅍ","ㅀ":"ㄹㅎ","ㅄ":"ㅂㅅ"}}},"source":{"sha256":"be0a78d4","exportedAt":"2026-11-23T02:12:53.056Z"}};
 // --- core:start
 // 세그먼트 작업대의 계산 구간입니다. 화면(DOM)을 모르고, Node.js에서도 그대로 돕니다.
 // 고친 뒤에는 python tools/gen_segment_lab_page.py 로 페이지를 다시 만듭니다.
@@ -218,7 +219,7 @@ const DATA = {"style":{"stroke":18.0,"advance":580,"scale":5.0,"ascent":880,"des
 // 거친 단계의 세그먼트가 켜졌는지는 그 아래 잎들에서 계산합니다. 그래서 단계를 오가도 글리프는 그대로입니다.
 
 const LIMITS = Object.freeze({
-  levels: 6, segments: 96, coordMin: -60, coordMax: 260, weightMin: 0.1, weightMax: 3, insetMax: 40, minLength: 2,
+  levels: 6, segments: 96, coordMin: -60, coordMax: 260, weightMin: 0.1, weightMax: 3, insetMax: 40, minLength: 2, rankMax: 9,
 });
 const ID_PATTERN = /^[A-Za-z][A-Za-z0-9]{0,5}$/;
 const FIRST_CODE = 0x21, LAST_CODE = 0x7e; // 인쇄되는 ASCII. 공백(0x20)은 언제나 빈 칸입니다
@@ -289,14 +290,112 @@ function nearest(line, point) {
   const d = Math.max(0, Math.min(m.length, (point[0] - m.x0) * m.ux + (point[1] - m.y0) * m.uy));
   return {t: d / m.length, distance: Math.hypot(point[0] - (m.x0 + m.ux * d), point[1] - (m.y0 + m.uy * d))};
 }
-// 막대의 윤곽: 중심선을 따라가는, 양 끝이 뾰족한 육각형. 폰트 빌더(SegmentStyle.outline)와 같은 모양입니다.
+// 아래의 도형 계산은 폰트 빌더(han13seg.segments)와 조정 도구에 같은 것이 있습니다. 한쪽을 고치면 다른 쪽도 고칩니다.
+// 막대의 윤곽(에디터 좌표): 중심선을 따라가는, 양 끝이 뾰족한 육각형.
 // 뾰족한 끝은 중심선의 끝점보다 두께의 절반만큼 더 나갑니다.
 function barPolygon(line, thickness) {
-  const m = measure(line), half = thickness / 2, nx = -m.uy, ny = m.ux;
+  const [[x0, y0], [x1, y1]] = line;
+  const length = Math.hypot(x1 - x0, y1 - y0);
+  const ux = (x1 - x0) / length, uy = (y1 - y0) / length, nx = -uy, ny = ux, half = thickness / 2;
   return [
-    [m.x0 - m.ux * half, m.y0 - m.uy * half], [m.x0 + nx * half, m.y0 + ny * half], [m.x1 + nx * half, m.y1 + ny * half],
-    [m.x1 + m.ux * half, m.y1 + m.uy * half], [m.x1 - nx * half, m.y1 - ny * half], [m.x0 - nx * half, m.y0 - ny * half],
+    [x0 - ux * half, y0 - uy * half], [x0 + nx * half, y0 + ny * half], [x1 + nx * half, y1 + ny * half],
+    [x1 + ux * half, y1 + uy * half], [x1 - nx * half, y1 - ny * half], [x0 - nx * half, y0 - ny * half],
   ];
+}
+function shoelace(contour) {
+  let sum = 0;
+  for (let i = 0; i < contour.length; i++) {
+    const a = contour[i], b = contour[(i + 1) % contour.length];
+    sum += a[0] * b[1] - b[0] * a[1];
+  }
+  return sum;
+}
+// 볼록한 두 윤곽이 넓이를 가지고 겹치는가 (분리축 검사). 맞닿기만 한 것은 겹침이 아닙니다.
+function convexOverlap(first, second) {
+  for (const contour of [first, second]) {
+    for (let i = 0; i < contour.length; i++) {
+      const a = contour[i], b = contour[(i + 1) % contour.length];
+      const ax = a[1] - b[1], ay = b[0] - a[0];
+      if (ax === 0 && ay === 0) continue;
+      let min1 = Infinity, max1 = -Infinity, min2 = Infinity, max2 = -Infinity;
+      for (const p of first) { const v = p[0] * ax + p[1] * ay; if (v < min1) min1 = v; if (v > max1) max1 = v; }
+      for (const p of second) { const v = p[0] * ax + p[1] * ay; if (v < min2) min2 = v; if (v > max2) max2 = v; }
+      if (max1 <= min2 + 1e-9 || max2 <= min1 + 1e-9) return false;
+    }
+  }
+  return true;
+}
+// 볼록한 윤곽에서 (p − o)·n ≥ limit 인 쪽만 남깁니다.
+function clipPolygon(polygon, ox, oy, nx, ny, limit) {
+  const out = [];
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i], b = polygon[(i + 1) % polygon.length];
+    const fa = (a[0] - ox) * nx + (a[1] - oy) * ny - limit;
+    const fb = (b[0] - ox) * nx + (b[1] - oy) * ny - limit;
+    if (fa >= 0) out.push([a[0], a[1]]);
+    if ((fa >= 0) !== (fb >= 0)) {
+      const t = fa / (fa - fb);
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  return out;
+}
+// 볼록한 윤곽이 원과 넓이를 가지고 겹치는가.
+function touchesCircle(polygon, cx, cy, radius) {
+  let positive = true, negative = true;
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i], b = polygon[(i + 1) % polygon.length];
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const turn = dx * (cy - a[1]) - dy * (cx - a[0]);
+    if (!(turn > 0)) positive = false;
+    if (!(turn < 0)) negative = false;
+    const size = dx * dx + dy * dy;
+    const t = size === 0 ? 0 : Math.max(0, Math.min(1, ((cx - a[0]) * dx + (cy - a[1]) * dy) / size));
+    if (Math.hypot(cx - (a[0] + dx * t), cy - (a[1] + dy * t)) < radius - 1e-9) return true;
+  }
+  return positive || negative;
+}
+// 겹치는 세그먼트를 깎은 윤곽들. 막대마다 윤곽을, 점은 null을 돌려줍니다(점은 깎지 않습니다).
+//   shapes: {kind: 'bar', line, thickness, rank} 또는 {kind: 'dot', at, thickness, rank}
+// 순서(rank)가 큰 막대는, 순서가 작은 세그먼트 가운데 실제로 겹치는 것마다 그 세그먼트의 긴 변에 나란한
+// 직선으로 잘립니다. 직선은 상대의 가장자리에서 gap만큼 떨어진 자리이고, 막대의 가운데가 있는 쪽이 남습니다.
+// 막대의 가운데가 상대의 몸통 안에 있으면(가로질러 놓인 경우) 깎지 않습니다.
+function trimOutlines(shapes, gap) {
+  const whole = shapes.map(shape => (shape.kind === 'bar' ? barPolygon(shape.line, shape.thickness) : null));
+  return shapes.map((shape, index) => {
+    let polygon = whole[index];
+    if (polygon === null || !(shape.rank > 0)) return polygon;
+    const mx = (shape.line[0][0] + shape.line[1][0]) / 2, my = (shape.line[0][1] + shape.line[1][1]) / 2;
+    shapes.forEach((other, otherIndex) => {
+      if (otherIndex === index || other.rank >= shape.rank) return;
+      const half = other.thickness / 2;
+      let cut;
+      if (other.kind === 'bar') {
+        if (!convexOverlap(polygon, whole[otherIndex])) return;
+        const [[ox, oy], [px, py]] = other.line;
+        const length = Math.hypot(px - ox, py - oy);
+        const nx = -(py - oy) / length, ny = (px - ox) / length;
+        const side = (mx - ox) * nx + (my - oy) * ny;
+        if (Math.abs(side) <= half) return;
+        const sign = side > 0 ? 1 : -1;
+        cut = clipPolygon(polygon, ox, oy, sign * nx, sign * ny, half + gap);
+      } else {
+        const [ox, oy] = other.at;
+        if (!touchesCircle(polygon, ox, oy, half)) return;
+        const distance = Math.hypot(mx - ox, my - oy);
+        if (distance <= half) return;
+        cut = clipPolygon(polygon, ox, oy, (mx - ox) / distance, (my - oy) / distance, half + gap);
+      }
+      if (cut.length >= 3 && Math.abs(shoelace(cut)) > 1e-6) polygon = cut;
+    });
+    return polygon;
+  });
+}
+// 세그먼트들(어떤 단계에서 보이는 것들)의 윤곽. 겹치는 쪽을 깎은 것입니다. 이름 → 윤곽(점은 null).
+function outlinesOf(segments, stroke, gap) {
+  const shapes = segments.map(seg => ({kind: seg.kind, line: seg.line, at: seg.at, thickness: stroke * (seg.weight || 1), rank: seg.rank || 0}));
+  const polygons = trimOutlines(shapes, gap);
+  return new Map(segments.map((seg, index) => [seg.id, polygons[index]]));
 }
 function centerOf(seg) {
   return seg.kind === 'dot' ? seg.at.slice() : [(seg.line[0][0] + seg.line[1][0]) / 2, (seg.line[0][1] + seg.line[1][1]) / 2];
@@ -368,6 +467,9 @@ function checkSystem(system) {
     if (seg.weight !== undefined && !(isNum(seg.weight) && seg.weight >= LIMITS.weightMin && seg.weight <= LIMITS.weightMax)) {
       fail(`${seg.id}: 굵기 배율은 ${LIMITS.weightMin}에서 ${LIMITS.weightMax} 사이입니다`);
     }
+    if (seg.rank !== undefined && !(isInt(seg.rank) && seg.rank > 0 && seg.rank <= LIMITS.rankMax)) {
+      fail(`${seg.id}: 깎임 순서는 0에서 ${LIMITS.rankMax} 사이의 정수입니다`);
+    }
     if (seg.parent != null) {
       const parent = seen.get(seg.parent);
       if (!parent) fail(`${seg.id}: 어미 세그먼트가 앞에 없습니다`);
@@ -402,6 +504,7 @@ function normalizeSystem(raw) {
     if (item.kind === 'bar') seg.line = Array.isArray(item.line) ? item.line.map(point) : null;
     if (item.kind === 'dot') seg.at = point(item.at);
     if (item.weight !== undefined && item.weight !== 1) seg.weight = item.weight;
+    if (item.rank !== undefined && item.rank !== 0) seg.rank = item.rank;
     if (item.parent != null) seg.parent = item.parent;
     else {
       if (item.extra !== undefined && item.extra !== false) seg.extra = item.extra;
@@ -469,6 +572,7 @@ function splitInto(next, seg, pieces, level) {
   for (const piece of pieces) {
     piece.parent = seg.id;
     if (seg.weight !== undefined) piece.weight = seg.weight;
+    if (seg.rank !== undefined) piece.rank = seg.rank; // 조각은 어미의 깎임 순서를 물려받습니다
   }
   seg.split = level;
   system.segments.splice(system.segments.indexOf(seg) + 1, 0, ...pieces);
@@ -535,6 +639,7 @@ function addSegment(doc, spec) {
     if (spec.kind === 'bar') seg.line = spec.line.map(point => [r2(point[0]), r2(point[1])]);
     else seg.at = [r2(spec.at[0]), r2(spec.at[1])];
     if (spec.weight !== undefined && spec.weight !== 1) seg.weight = spec.weight;
+    if (spec.rank) seg.rank = spec.rank;
     if (spec.extra) seg.extra = true;
     if (spec.from) seg.from = spec.from;
     system.segments.push(seg);
@@ -586,7 +691,7 @@ function adopt(doc, id, parentId, level) {
     system.segments = rest;
   });
 }
-// 세그먼트의 값을 바꿉니다. patch: {line, at, moveBy:[dx,dy], weight, extra, from, split} 가운데 필요한 것.
+// 세그먼트의 값을 바꿉니다. patch: {line, at, moveBy:[dx,dy], weight, rank, extra, from, split} 가운데 필요한 것.
 function updateSegment(doc, id, patch) {
   return edit(doc, (next, system) => {
     const seg = need(system, id);
@@ -620,6 +725,7 @@ function updateSegment(doc, id, patch) {
       }
     }
     if (patch.weight !== undefined) { if (patch.weight === 1) delete seg.weight; else seg.weight = patch.weight; }
+    if (patch.rank !== undefined) { if (patch.rank === 0) delete seg.rank; else seg.rank = patch.rank; }
     if (patch.extra !== undefined) { if (seg.parent != null) fail('조각에는 쓸 수 없습니다'); if (patch.extra) seg.extra = true; else delete seg.extra; }
     if (patch.from !== undefined) { if (seg.parent != null) fail('조각에는 쓸 수 없습니다'); if (patch.from) seg.from = patch.from; else delete seg.from; }
     if (patch.split !== undefined) { if (seg.split === undefined) fail('나뉘지 않은 세그먼트입니다'); seg.split = patch.split; }
@@ -844,7 +950,7 @@ const CORE = {
   cleanView,
   LIMITS, ID_PATTERN, FIRST_CODE, LAST_CODE, SYSTEM_FORMAT, GLYPH_FORMAT, allCodes, r2, clone,
   segmentMap, childrenOf, descendantsOf, leavesOf, rootOf, atomsOf, frontier, modesOf,
-  measure, along, nearest, barPolygon, centerOf,
+  measure, along, nearest, barPolygon, trimOutlines, outlinesOf, centerOf,
   litOf, stateOf, isShown, shownIds, tidy, setGlyph, toggle,
   checkSystem, normalizeSystem, normalizeDoc, floorLevel,
   cut, carve, toDot, addSegment, removeSegment, unsplit, adopt, updateSegment, renameSegment, setInset, setName, addLevel, removeLevel,
@@ -958,23 +1064,26 @@ function toast(message) {
 function esc(text) { return String(text).replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char])); }
 function num(value) { return String(r2(value)); }
 function thicknessOf(seg) { return STYLE.stroke * (seg.weight || 1); }
-function shape(seg, cls, attrs) {
+// outlines: 이름 → 깎은 윤곽(outlinesOf의 결과). 함께 보이는 세그먼트들끼리 겹치는 쪽을 깎은 모양으로 그립니다.
+function shape(seg, cls, attrs, outlines) {
   const head = `class="${cls}"${attrs || ''}`;
   if (seg.kind === 'dot') return `<circle ${head} cx="${num(seg.at[0])}" cy="${num(seg.at[1])}" r="${num(thicknessOf(seg) / 2)}"/>`;
-  return `<polygon ${head} points="${barPolygon(seg.line, thicknessOf(seg)).map(point => num(point[0]) + ',' + num(point[1])).join(' ')}"/>`;
+  const polygon = (outlines && outlines.get(seg.id)) || barPolygon(seg.line, thicknessOf(seg));
+  return `<polygon ${head} points="${polygon.map(point => num(point[0]) + ',' + num(point[1])).join(' ')}"/>`;
 }
+function outlineMap(segments) { return outlinesOf(segments, STYLE.stroke, STYLE.gap); }
 function hangulRoots() {
   return Array.from(HANGUL.bits).map(letter => doc.system.segments.find(seg => seg.id === letter && seg.parent == null));
 }
 function charLabel(code) { return esc(String.fromCharCode(code)); }
 // 미리보기의 칸 하나.
-function cellBody(cell, visible, roots) {
+function cellBody(cell, visible, roots, outlines, hangulOutlines) {
   let body = '';
   if (cell.type === 'hangul') {
     roots.forEach((root, bit) => {
       if (!root) return;
       const on = Math.floor(cell.mask / 2 ** bit) % 2 === 1;
-      if (on || view.ghost) body += shape(root, on ? 'on' : 'off');
+      if (on || view.ghost) body += shape(root, on ? 'on' : 'off', '', hangulOutlines);
     });
   } else if (cell.type === 'unknown') {
     const cx = (BOX.left + BOX.right) / 2, cy = (BOX.top + BOX.bottom) / 2, r = 14;
@@ -982,13 +1091,13 @@ function cellBody(cell, visible, roots) {
   } else {
     const lit = new Set(cell.ids || []);
     for (const seg of visible) {
-      if (lit.has(seg.id)) body += shape(seg, 'on');
-      else if (view.ghost) body += shape(seg, 'off');
+      if (lit.has(seg.id)) body += shape(seg, 'on', '', outlines);
+      else if (view.ghost) body += shape(seg, 'off', '', outlines);
     }
   }
   if (cell.marks.length) {
     const marks = new Set(cell.marks);
-    for (const seg of visible) if (marks.has(seg.id)) body += shape(seg, 'on');
+    for (const seg of visible) if (marks.has(seg.id)) body += shape(seg, 'on', '', outlines);
   }
   return body;
 }
@@ -1016,6 +1125,7 @@ function renderHeader() {
 function renderGlyphTab() {
   const mode = currentMode();
   const visible = frontier(doc.system, mode.level, mode.extra);
+  const outlines = outlineMap(visible);
   const result = review(doc, mode, HANGUL);
   const inGroup = new Map();
   for (const group of result.groups) for (const code of group) inGroup.set(code, group);
@@ -1025,7 +1135,7 @@ function renderGlyphTab() {
   $('tiles').innerHTML = allCodes().map(code => {
     const lit = new Set(shownIds(doc, code, mode));
     const classes = ['tile', code === view.code ? 'sel' : '', doc.glyphs[code] ? '' : 'undef', inGroup.has(code) ? 'dup' : '', twins.has(code) ? 'twin' : ''];
-    const svg = `<svg viewBox="${CELL_L - 2} ${VIEW_TOP} ${CELL_W + 10} ${VIEW_H}">${visible.map(seg => shape(seg, lit.has(seg.id) ? 'on' : 'off')).join('')}</svg>`;
+    const svg = `<svg viewBox="${CELL_L - 2} ${VIEW_TOP} ${CELL_W + 10} ${VIEW_H}">${visible.map(seg => shape(seg, lit.has(seg.id) ? 'on' : 'off', '', outlines)).join('')}</svg>`;
     return `<button class="${classes.filter(Boolean).join(' ')}" data-code="${code}">${svg}<span class="lb">${charLabel(code)}</span></button>`;
   }).join('');
 
@@ -1037,7 +1147,7 @@ function renderGlyphTab() {
     const state = stateOf(doc.system, lit, seg.id), shown = isShown(state, mode.rule);
     if (state === 'partial') partial += 1;
     const cls = 'seg ' + (shown ? 'on' : 'off') + (state === 'partial' ? ' part' : '');
-    body += shape(seg, cls, ` data-seg="${seg.id}"`);
+    body += shape(seg, cls, ` data-seg="${seg.id}"`, outlines);
     if (seg.kind === 'dot') body += `<circle class="hit" data-seg="${seg.id}" cx="${num(seg.at[0])}" cy="${num(seg.at[1])}" r="${num(thicknessOf(seg) / 2 + 4)}"/>`;
     const center = centerOf(seg);
     labels += `<text class="lbl" x="${num(center[0])}" y="${num(center[1])}">${seg.id}</text>`;
@@ -1066,13 +1176,14 @@ function renderGlyphTab() {
 function renderPreview() {
   const mode = currentMode();
   const visible = frontier(doc.system, mode.level, mode.extra), roots = hangulRoots();
+  const outlines = outlineMap(visible), hangulOutlines = outlineMap(roots.filter(Boolean));
   const lines = [[]];
   for (const cell of layout(doc, view.text, mode, view.attach, HANGUL)) {
     if (cell.type === 'break' || lines[lines.length - 1].length >= LINE_CELLS) lines.push([]);
     if (cell.type !== 'break') lines[lines.length - 1].push(cell);
   }
   $('preview').innerHTML = lines.filter(line => line.length).map(line => {
-    const cells = line.map((cell, index) => `<g transform="translate(${num(index * CELL_W)},0)">${cellBody(cell, visible, roots)}</g>`).join('');
+    const cells = line.map((cell, index) => `<g transform="translate(${num(index * CELL_W)},0)">${cellBody(cell, visible, roots, outlines, hangulOutlines)}</g>`).join('');
     return `<svg viewBox="${CELL_L} ${VIEW_TOP} ${num(LINE_CELLS * CELL_W + 8)} ${VIEW_H}" preserveAspectRatio="xMinYMid meet">${cells}</svg>`;
   }).join('');
   const missing = Array.from(HANGUL.bits).filter((letter, index) => !roots[index]);
@@ -1115,6 +1226,7 @@ function renderDesign() {
 }
 function renderCanvas() {
   const visible = frontier(doc.system, view.level, view.extra);
+  const outlines = outlineMap(visible);
   let minor = '', major = '', ticks = '';
   for (let x = Math.ceil(CANVAS.x / 10) * 10; x <= CANVAS.x + CANVAS.w; x += 10) {
     const path = `M${x} ${CANVAS.y}V${CANVAS.y + CANVAS.h}`;
@@ -1130,7 +1242,7 @@ function renderCanvas() {
   let axes = '', labels = '', handles = '';
   for (const seg of visible) {
     const extra = rootOf(doc.system, seg.id).extra, selected = seg.id === view.selected;
-    body += shape(seg, 'dseg' + (extra ? ' extra' : '') + (selected ? ' sel' : ''), ` data-seg="${seg.id}"`);
+    body += shape(seg, 'dseg' + (extra ? ' extra' : '') + (selected ? ' sel' : ''), ` data-seg="${seg.id}"`, outlines);
     if (seg.kind === 'bar') axes += `<line class="axis" x1="${num(seg.line[0][0])}" y1="${num(seg.line[0][1])}" x2="${num(seg.line[1][0])}" y2="${num(seg.line[1][1])}"/>`;
     const center = centerOf(seg);
     labels += `<text class="lbl" x="${num(center[0])}" y="${num(center[1])}">${seg.id}</text>`;
@@ -1158,6 +1270,7 @@ function propsMarkup(seg, hosts) {
   if (seg.kind === 'bar') html += field('x1', 'x1', number) + field('y1', 'y1', number) + field('x2', 'x2', number) + field('y2', 'y2', number);
   else html += field('x', 'x', number) + field('y', 'y', number);
   html += '</div>' + field('굵기 배율', 'weight', 'type="number" min="0.1" max="3" step="0.05"');
+  if (seg.kind === 'bar') html += field('깎임 순서', 'rank', 'type="number" min="0" max="9" step="1" title="겹치는 세그먼트끼리는 이 숫자가 큰 쪽이 깎입니다. 0은 깎이지 않습니다"');
   if (seg.parent == null) {
     html += '<label><input type="checkbox" data-prop="extra"> 추가(+) 묶음</label>';
     html += `<label>나타나는 단계 <select data-prop="from">${levels(0)}</select></label>`;
@@ -1195,7 +1308,7 @@ function renderProps() {
     const again = focused ? box.querySelector(`[data-prop="${focused}"]`) : null; // focused는 위에서 만든 칸의 이름입니다
     if (again) again.focus();
   }
-  const values = {name: seg.id, weight: seg.weight || 1, from: seg.from || 0, split: seg.split};
+  const values = {name: seg.id, weight: seg.weight || 1, rank: seg.rank || 0, from: seg.from || 0, split: seg.split};
   if (seg.kind === 'bar') Object.assign(values, {x1: seg.line[0][0], y1: seg.line[0][1], x2: seg.line[1][0], y2: seg.line[1][1]});
   else Object.assign(values, {x: seg.at[0], y: seg.at[1]});
   for (const input of box.querySelectorAll('[data-prop]')) {
@@ -1359,6 +1472,7 @@ $('props').addEventListener('change', event => {
     x: () => updateSegment(doc, id, {at: [numberIn(target), seg.at[1]]}),
     y: () => updateSegment(doc, id, {at: [seg.at[0], numberIn(target)]}),
     weight: () => updateSegment(doc, id, {weight: numberIn(target)}),
+    rank: () => updateSegment(doc, id, {rank: numberIn(target)}),
     extra: () => { if (target.checked) view.extra = true; return updateSegment(doc, id, {extra: target.checked}); },
     from: () => updateSegment(doc, id, {from: numberIn(target)}),
     split: () => updateSegment(doc, id, {split: numberIn(target)}),

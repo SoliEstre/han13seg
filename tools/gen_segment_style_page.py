@@ -28,7 +28,10 @@ DATA_MARKER = "/*__DATA__*/"
 
 # 페이지가 열릴 때 자기 계산을 맞춰 볼 생김새들. 반올림이 갈리는 값(두께의 절반이 .5로 끝나는 값,
 # 홀수 폭)을 일부러 넣었습니다.
-CHECK_STYLES = [{}, {"stroke": 9.0}, {"stroke": 9.3, "advance": 645}, {"stroke": 8.1, "advance": 601}, {"stroke": 12.5, "advance": 715}]
+CHECK_STYLES = [
+    {}, {"stroke": 9.0}, {"stroke": 9.3, "advance": 645}, {"stroke": 8.1, "advance": 601}, {"stroke": 12.5, "advance": 715},
+    {"stroke": 18.0, "gap": 0.0}, {"stroke": 15.5, "advance": 601, "gap": 3.25}, {"stroke": 22.0, "advance": 700},
+]  # fmt: skip
 
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -53,8 +56,16 @@ def page_data() -> dict:
             "scale": style.scale,
             "ascent": style.ascent,
             "descent": style.descent,
+            "gap": style.gap,
         },
-        "limits": {"maxStroke": segments.MAX_STROKE, "maxAdvance": segments.MAX_ADVANCE, "maxScale": segments.MAX_SCALE},
+        # 겹칠 때 어느 세그먼트가 깎이는지 (숫자가 큰 쪽이 깎입니다)
+        "rank": dict(segments.SEGMENT_RANK),
+        "limits": {
+            "maxStroke": segments.MAX_STROKE,
+            "maxAdvance": segments.MAX_ADVANCE,
+            "maxScale": segments.MAX_SCALE,
+            "maxGap": segments.MAX_GAP,
+        },
         # 페이지가 열릴 때 자기 계산을 이 좌표들과 맞춰 봅니다.
         "check": [_reference(values) for values in CHECK_STYLES],
         "jamo": {
@@ -70,7 +81,7 @@ def page_data() -> dict:
 def _reference(values: dict) -> dict:
     style = segments.SegmentStyle(**values)
     return {
-        "style": {"stroke": style.stroke, "advance": style.advance},
+        "style": {"stroke": style.stroke, "advance": style.advance, "gap": style.gap},
         "outlines": {name: [list(point) for point in style.outline(name)] for name in segments.SEGMENT_LINES},
     }
 

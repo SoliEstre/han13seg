@@ -126,20 +126,30 @@ class GlyphTest(unittest.TestCase):
         self.assertNotIn(diamond, [style.outline(segment) for segment in font.SEGMENT_LINES])
 
     def test_cells_whose_segments_overlap_are_marked(self):
-        # 굵은 두께에서는 이웃한 세그먼트의 도형이 겹칩니다. 그런 글리프에만 "윤곽이 겹친다"는 표시가 붙습니다.
-        paths, ttf = built()
-        woff2 = open_font(paths["woff2"])
-        pairs = {frozenset(pair) for pair in font.SegmentStyle().overlapping_pairs()}
+        # 기본 굵기에서는 겹치는 쪽을 깎으므로 표시가 붙는 글리프가 없습니다.
+        _, ttf = built()
+        self.assertEqual(font.SegmentStyle().overlapping_pairs(), [])
+        for key in cells.GLYPH_MASKS:
+            _, _, flags = ttf["glyf"][font.cell_glyph_name(key)].getCoordinates(ttf["glyf"])
+            self.assertFalse(flags[0] & 0x40, key)
+        # 아주 굵으면 8자 테두리의 모서리가 겹칩니다(순서가 같은 세그먼트끼리는 깎지 않습니다).
+        # 겹치는 세그먼트를 함께 켠 글리프에만 "윤곽이 겹친다"는 표시가 붙습니다.
+        thick = font.SegmentStyle(stroke=24, advance=700)
+        pairs = {frozenset(pair) for pair in thick.overlapping_pairs()}
         self.assertTrue(pairs)
-        marked = 0
-        for key, mask in cells.GLYPH_MASKS.items():
-            lit = [segment for bit, segment in enumerate(font.SEGMENT_LINES) if mask >> bit & 1]
-            expected = any(frozenset((a, b)) in pairs for i, a in enumerate(lit) for b in lit[i + 1 :])
-            for source in (ttf, woff2):
-                _, _, flags = source["glyf"][font.cell_glyph_name(key)].getCoordinates(source["glyf"])
-                self.assertEqual(bool(flags[0] & 0x40), expected, key)
-            marked += expected
-        self.assertGreater(marked, 0)
+        with tempfile.TemporaryDirectory() as directory:
+            paths = font.write_font(directory, style=thick)
+            sources = [open_font(paths["ttf"]), open_font(paths["woff2"])]
+            marked = 0
+            for key, mask in cells.GLYPH_MASKS.items():
+                lit = [segment for bit, segment in enumerate(font.SEGMENT_LINES) if mask >> bit & 1]
+                expected = any(frozenset((a, b)) in pairs for i, a in enumerate(lit) for b in lit[i + 1 :])
+                for source in sources:
+                    _, _, flags = source["glyf"][font.cell_glyph_name(key)].getCoordinates(source["glyf"])
+                    self.assertEqual(bool(flags[0] & 0x40), expected, key)
+                marked += expected
+            self.assertGreater(marked, 0)
+            self.assertLess(marked, len(cells.GLYPH_MASKS))
         for name in (".notdef", "unshaped"):
             _, _, flags = ttf["glyf"][name].getCoordinates(ttf["glyf"])
             self.assertFalse(flags[0] & 0x40, name)
@@ -507,9 +517,12 @@ class GhostTest(unittest.TestCase):
         def marked(ttf):
             return bool(ttf["glyf"][font.GHOST_GLYPH].getCoordinates(ttf["glyf"])[2][0] & 0x40)
 
-        for style in (font.SegmentStyle(), font.SegmentStyle(stroke=8, advance=600)):
+        expected = []
+        for style in (font.SegmentStyle(), font.SegmentStyle(stroke=8, advance=600), font.SegmentStyle(stroke=24, advance=700)):
             ttf = font.build_font(style, ghost=font.GhostLayer())
             self.assertEqual(marked(ttf), bool(style.overlapping_pairs()), style)
+            expected.append(marked(ttf))
+        self.assertEqual(expected, [False, False, True])  # 기본 굵기는 깎아서 겹치지 않고, 아주 굵을 때만 겹칩니다
 
     def test_command_line(self):
         with tempfile.TemporaryDirectory() as directory:

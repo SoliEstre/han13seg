@@ -8,7 +8,7 @@
 // 거친 단계의 세그먼트가 켜졌는지는 그 아래 잎들에서 계산합니다. 그래서 단계를 오가도 글리프는 그대로입니다.
 
 const LIMITS = Object.freeze({
-  levels: 6, segments: 96, coordMin: -60, coordMax: 260, weightMin: 0.1, weightMax: 3, insetMax: 40, minLength: 2,
+  levels: 6, segments: 96, coordMin: -60, coordMax: 260, weightMin: 0.1, weightMax: 3, insetMax: 40, minLength: 2, rankMax: 9,
 });
 const ID_PATTERN = /^[A-Za-z][A-Za-z0-9]{0,5}$/;
 const FIRST_CODE = 0x21, LAST_CODE = 0x7e; // 인쇄되는 ASCII. 공백(0x20)은 언제나 빈 칸입니다
@@ -79,14 +79,112 @@ function nearest(line, point) {
   const d = Math.max(0, Math.min(m.length, (point[0] - m.x0) * m.ux + (point[1] - m.y0) * m.uy));
   return {t: d / m.length, distance: Math.hypot(point[0] - (m.x0 + m.ux * d), point[1] - (m.y0 + m.uy * d))};
 }
-// 막대의 윤곽: 중심선을 따라가는, 양 끝이 뾰족한 육각형. 폰트 빌더(SegmentStyle.outline)와 같은 모양입니다.
+// 아래의 도형 계산은 폰트 빌더(han13seg.segments)와 조정 도구에 같은 것이 있습니다. 한쪽을 고치면 다른 쪽도 고칩니다.
+// 막대의 윤곽(에디터 좌표): 중심선을 따라가는, 양 끝이 뾰족한 육각형.
 // 뾰족한 끝은 중심선의 끝점보다 두께의 절반만큼 더 나갑니다.
 function barPolygon(line, thickness) {
-  const m = measure(line), half = thickness / 2, nx = -m.uy, ny = m.ux;
+  const [[x0, y0], [x1, y1]] = line;
+  const length = Math.hypot(x1 - x0, y1 - y0);
+  const ux = (x1 - x0) / length, uy = (y1 - y0) / length, nx = -uy, ny = ux, half = thickness / 2;
   return [
-    [m.x0 - m.ux * half, m.y0 - m.uy * half], [m.x0 + nx * half, m.y0 + ny * half], [m.x1 + nx * half, m.y1 + ny * half],
-    [m.x1 + m.ux * half, m.y1 + m.uy * half], [m.x1 - nx * half, m.y1 - ny * half], [m.x0 - nx * half, m.y0 - ny * half],
+    [x0 - ux * half, y0 - uy * half], [x0 + nx * half, y0 + ny * half], [x1 + nx * half, y1 + ny * half],
+    [x1 + ux * half, y1 + uy * half], [x1 - nx * half, y1 - ny * half], [x0 - nx * half, y0 - ny * half],
   ];
+}
+function shoelace(contour) {
+  let sum = 0;
+  for (let i = 0; i < contour.length; i++) {
+    const a = contour[i], b = contour[(i + 1) % contour.length];
+    sum += a[0] * b[1] - b[0] * a[1];
+  }
+  return sum;
+}
+// 볼록한 두 윤곽이 넓이를 가지고 겹치는가 (분리축 검사). 맞닿기만 한 것은 겹침이 아닙니다.
+function convexOverlap(first, second) {
+  for (const contour of [first, second]) {
+    for (let i = 0; i < contour.length; i++) {
+      const a = contour[i], b = contour[(i + 1) % contour.length];
+      const ax = a[1] - b[1], ay = b[0] - a[0];
+      if (ax === 0 && ay === 0) continue;
+      let min1 = Infinity, max1 = -Infinity, min2 = Infinity, max2 = -Infinity;
+      for (const p of first) { const v = p[0] * ax + p[1] * ay; if (v < min1) min1 = v; if (v > max1) max1 = v; }
+      for (const p of second) { const v = p[0] * ax + p[1] * ay; if (v < min2) min2 = v; if (v > max2) max2 = v; }
+      if (max1 <= min2 + 1e-9 || max2 <= min1 + 1e-9) return false;
+    }
+  }
+  return true;
+}
+// 볼록한 윤곽에서 (p − o)·n ≥ limit 인 쪽만 남깁니다.
+function clipPolygon(polygon, ox, oy, nx, ny, limit) {
+  const out = [];
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i], b = polygon[(i + 1) % polygon.length];
+    const fa = (a[0] - ox) * nx + (a[1] - oy) * ny - limit;
+    const fb = (b[0] - ox) * nx + (b[1] - oy) * ny - limit;
+    if (fa >= 0) out.push([a[0], a[1]]);
+    if ((fa >= 0) !== (fb >= 0)) {
+      const t = fa / (fa - fb);
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  return out;
+}
+// 볼록한 윤곽이 원과 넓이를 가지고 겹치는가.
+function touchesCircle(polygon, cx, cy, radius) {
+  let positive = true, negative = true;
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i], b = polygon[(i + 1) % polygon.length];
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const turn = dx * (cy - a[1]) - dy * (cx - a[0]);
+    if (!(turn > 0)) positive = false;
+    if (!(turn < 0)) negative = false;
+    const size = dx * dx + dy * dy;
+    const t = size === 0 ? 0 : Math.max(0, Math.min(1, ((cx - a[0]) * dx + (cy - a[1]) * dy) / size));
+    if (Math.hypot(cx - (a[0] + dx * t), cy - (a[1] + dy * t)) < radius - 1e-9) return true;
+  }
+  return positive || negative;
+}
+// 겹치는 세그먼트를 깎은 윤곽들. 막대마다 윤곽을, 점은 null을 돌려줍니다(점은 깎지 않습니다).
+//   shapes: {kind: 'bar', line, thickness, rank} 또는 {kind: 'dot', at, thickness, rank}
+// 순서(rank)가 큰 막대는, 순서가 작은 세그먼트 가운데 실제로 겹치는 것마다 그 세그먼트의 긴 변에 나란한
+// 직선으로 잘립니다. 직선은 상대의 가장자리에서 gap만큼 떨어진 자리이고, 막대의 가운데가 있는 쪽이 남습니다.
+// 막대의 가운데가 상대의 몸통 안에 있으면(가로질러 놓인 경우) 깎지 않습니다.
+function trimOutlines(shapes, gap) {
+  const whole = shapes.map(shape => (shape.kind === 'bar' ? barPolygon(shape.line, shape.thickness) : null));
+  return shapes.map((shape, index) => {
+    let polygon = whole[index];
+    if (polygon === null || !(shape.rank > 0)) return polygon;
+    const mx = (shape.line[0][0] + shape.line[1][0]) / 2, my = (shape.line[0][1] + shape.line[1][1]) / 2;
+    shapes.forEach((other, otherIndex) => {
+      if (otherIndex === index || other.rank >= shape.rank) return;
+      const half = other.thickness / 2;
+      let cut;
+      if (other.kind === 'bar') {
+        if (!convexOverlap(polygon, whole[otherIndex])) return;
+        const [[ox, oy], [px, py]] = other.line;
+        const length = Math.hypot(px - ox, py - oy);
+        const nx = -(py - oy) / length, ny = (px - ox) / length;
+        const side = (mx - ox) * nx + (my - oy) * ny;
+        if (Math.abs(side) <= half) return;
+        const sign = side > 0 ? 1 : -1;
+        cut = clipPolygon(polygon, ox, oy, sign * nx, sign * ny, half + gap);
+      } else {
+        const [ox, oy] = other.at;
+        if (!touchesCircle(polygon, ox, oy, half)) return;
+        const distance = Math.hypot(mx - ox, my - oy);
+        if (distance <= half) return;
+        cut = clipPolygon(polygon, ox, oy, (mx - ox) / distance, (my - oy) / distance, half + gap);
+      }
+      if (cut.length >= 3 && Math.abs(shoelace(cut)) > 1e-6) polygon = cut;
+    });
+    return polygon;
+  });
+}
+// 세그먼트들(어떤 단계에서 보이는 것들)의 윤곽. 겹치는 쪽을 깎은 것입니다. 이름 → 윤곽(점은 null).
+function outlinesOf(segments, stroke, gap) {
+  const shapes = segments.map(seg => ({kind: seg.kind, line: seg.line, at: seg.at, thickness: stroke * (seg.weight || 1), rank: seg.rank || 0}));
+  const polygons = trimOutlines(shapes, gap);
+  return new Map(segments.map((seg, index) => [seg.id, polygons[index]]));
 }
 function centerOf(seg) {
   return seg.kind === 'dot' ? seg.at.slice() : [(seg.line[0][0] + seg.line[1][0]) / 2, (seg.line[0][1] + seg.line[1][1]) / 2];
@@ -158,6 +256,9 @@ function checkSystem(system) {
     if (seg.weight !== undefined && !(isNum(seg.weight) && seg.weight >= LIMITS.weightMin && seg.weight <= LIMITS.weightMax)) {
       fail(`${seg.id}: 굵기 배율은 ${LIMITS.weightMin}에서 ${LIMITS.weightMax} 사이입니다`);
     }
+    if (seg.rank !== undefined && !(isInt(seg.rank) && seg.rank > 0 && seg.rank <= LIMITS.rankMax)) {
+      fail(`${seg.id}: 깎임 순서는 0에서 ${LIMITS.rankMax} 사이의 정수입니다`);
+    }
     if (seg.parent != null) {
       const parent = seen.get(seg.parent);
       if (!parent) fail(`${seg.id}: 어미 세그먼트가 앞에 없습니다`);
@@ -192,6 +293,7 @@ function normalizeSystem(raw) {
     if (item.kind === 'bar') seg.line = Array.isArray(item.line) ? item.line.map(point) : null;
     if (item.kind === 'dot') seg.at = point(item.at);
     if (item.weight !== undefined && item.weight !== 1) seg.weight = item.weight;
+    if (item.rank !== undefined && item.rank !== 0) seg.rank = item.rank;
     if (item.parent != null) seg.parent = item.parent;
     else {
       if (item.extra !== undefined && item.extra !== false) seg.extra = item.extra;
@@ -259,6 +361,7 @@ function splitInto(next, seg, pieces, level) {
   for (const piece of pieces) {
     piece.parent = seg.id;
     if (seg.weight !== undefined) piece.weight = seg.weight;
+    if (seg.rank !== undefined) piece.rank = seg.rank; // 조각은 어미의 깎임 순서를 물려받습니다
   }
   seg.split = level;
   system.segments.splice(system.segments.indexOf(seg) + 1, 0, ...pieces);
@@ -325,6 +428,7 @@ function addSegment(doc, spec) {
     if (spec.kind === 'bar') seg.line = spec.line.map(point => [r2(point[0]), r2(point[1])]);
     else seg.at = [r2(spec.at[0]), r2(spec.at[1])];
     if (spec.weight !== undefined && spec.weight !== 1) seg.weight = spec.weight;
+    if (spec.rank) seg.rank = spec.rank;
     if (spec.extra) seg.extra = true;
     if (spec.from) seg.from = spec.from;
     system.segments.push(seg);
@@ -376,7 +480,7 @@ function adopt(doc, id, parentId, level) {
     system.segments = rest;
   });
 }
-// 세그먼트의 값을 바꿉니다. patch: {line, at, moveBy:[dx,dy], weight, extra, from, split} 가운데 필요한 것.
+// 세그먼트의 값을 바꿉니다. patch: {line, at, moveBy:[dx,dy], weight, rank, extra, from, split} 가운데 필요한 것.
 function updateSegment(doc, id, patch) {
   return edit(doc, (next, system) => {
     const seg = need(system, id);
@@ -410,6 +514,7 @@ function updateSegment(doc, id, patch) {
       }
     }
     if (patch.weight !== undefined) { if (patch.weight === 1) delete seg.weight; else seg.weight = patch.weight; }
+    if (patch.rank !== undefined) { if (patch.rank === 0) delete seg.rank; else seg.rank = patch.rank; }
     if (patch.extra !== undefined) { if (seg.parent != null) fail('조각에는 쓸 수 없습니다'); if (patch.extra) seg.extra = true; else delete seg.extra; }
     if (patch.from !== undefined) { if (seg.parent != null) fail('조각에는 쓸 수 없습니다'); if (patch.from) seg.from = patch.from; else delete seg.from; }
     if (patch.split !== undefined) { if (seg.split === undefined) fail('나뉘지 않은 세그먼트입니다'); seg.split = patch.split; }
@@ -634,7 +739,7 @@ const CORE = {
   cleanView,
   LIMITS, ID_PATTERN, FIRST_CODE, LAST_CODE, SYSTEM_FORMAT, GLYPH_FORMAT, allCodes, r2, clone,
   segmentMap, childrenOf, descendantsOf, leavesOf, rootOf, atomsOf, frontier, modesOf,
-  measure, along, nearest, barPolygon, centerOf,
+  measure, along, nearest, barPolygon, trimOutlines, outlinesOf, centerOf,
   litOf, stateOf, isShown, shownIds, tidy, setGlyph, toggle,
   checkSystem, normalizeSystem, normalizeDoc, floorLevel,
   cut, carve, toDot, addSegment, removeSegment, unsplit, adopt, updateSegment, renameSegment, setInset, setName, addLevel, removeLevel,

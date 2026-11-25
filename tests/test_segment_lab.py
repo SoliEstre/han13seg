@@ -106,7 +106,7 @@ class PageDataTest(unittest.TestCase):
         data, style = page_data(), SegmentStyle()
         self.assertEqual(
             data["style"],
-            {"stroke": style.stroke, "advance": style.advance, "scale": style.scale, "ascent": style.ascent, "descent": style.descent},
+            {"stroke": style.stroke, "advance": style.advance, "scale": style.scale, "ascent": style.ascent, "descent": style.descent, "gap": style.gap},
         )
         self.assertEqual(
             data["box"],
@@ -132,6 +132,9 @@ class PageDataTest(unittest.TestCase):
             self.assertEqual(roots[name]["line"], [list(start), list(end)], name)
             self.assertEqual(roots[name]["kind"], "bar")
         self.assertEqual({name: item.get("split") for name, item in roots.items() if "split" in item}, {"G": 1, "A": 2, "D": 2})
+        # 겹칠 때 깎이는 순서는 폰트와 같습니다. 조각(A1 등)과 추가 묶음은 깎이지 않습니다.
+        self.assertEqual({name: item.get("rank", 0) for name, item in roots.items()}, segments.SEGMENT_RANK)
+        self.assertTrue(all("rank" not in item for item in system["segments"] if "parent" in item or item.get("extra")))
         self.assertEqual(system["levels"], 3)
 
     def test_cut_pieces_stay_on_the_line_and_step_back_from_the_cut(self):
@@ -183,7 +186,7 @@ class CoreScriptTest(unittest.TestCase):
 
     def test_every_check_passes(self):
         checks = self.result["checks"]
-        self.assertGreaterEqual(len(checks), 41)
+        self.assertGreaterEqual(len(checks), 45)
         self.assertEqual([f"{check['name']}: {check['detail']}" for check in checks if not check["ok"]], [])
 
     def test_the_script_read_the_same_page_data(self):
@@ -192,11 +195,26 @@ class CoreScriptTest(unittest.TestCase):
         self.assertEqual(self.result["facts"]["formats"], ["han13seg-segment-system", "han13seg-segment-glyphs"])
 
     def test_bars_are_drawn_like_the_font_draws_them(self):
-        # 작업대의 막대 도형을 폰트 좌표로 옮기면 폰트 빌더의 윤곽과 같은 점들입니다.
+        # 작업대가 그리는 13개 세그먼트의 도형(겹치는 쪽을 깎은 것)을 폰트 좌표로 옮기면 폰트 빌더의 윤곽과 같은 점들입니다.
         style = SegmentStyle()
         for name in SEGMENT_LINES:
             drawn = {style.to_font(x, y) for x, y in self.result["facts"]["polygons"][name]}
             self.assertEqual(drawn, set(style.outline(name)), name)
+
+    def test_trimming_agrees_with_the_python_side(self):
+        # 같은 도형들을 양쪽에서 깎아 봅니다(막대 · 점 · 굵기 배율 · 순서가 섞인 것).
+        sample = self.result["facts"]["trim"]
+        expected = segments.trim_outlines(sample["shapes"], sample["gap"])
+        self.assertEqual(len(sample["outlines"]), len(expected))
+        for shape, theirs, ours in zip(sample["shapes"], sample["outlines"], expected):
+            if ours is None:
+                self.assertIsNone(theirs, shape)
+                continue
+            self.assertEqual(len(theirs), len(ours), shape)
+            for (x, y), (px, py) in zip(theirs, ours):
+                self.assertAlmostEqual(x, px, places=9, msg=str(shape))
+                self.assertAlmostEqual(y, py, places=9, msg=str(shape))
+        self.assertTrue(any(len(outline) != 6 for outline in expected if outline))  # 실제로 깎인 것이 들어 있습니다
 
     def test_hangul_is_decomposed_like_the_conversion_core(self):
         facts = self.result["facts"]

@@ -81,7 +81,7 @@ def _font(args: argparse.Namespace) -> int:
     except ImportError as error:
         print(f'폰트를 만들려면 fontTools가 필요합니다: pip install "han13seg[font]" ({error})', file=sys.stderr)
         return 2
-    values = {name: getattr(args, name) for name in ("stroke", "advance") if getattr(args, name) is not None}
+    values = {name: getattr(args, name) for name in ("stroke", "advance", "gap") if getattr(args, name) is not None}
     try:
         style = font.SegmentStyle(**values)
     except ValueError as error:
@@ -150,6 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     font.add_argument("--out", default="build/font", help="결과를 둘 폴더 (기본: build/font)")
     font.add_argument("--stroke", type=float, help="세그먼트의 두께 (기본값은 SegmentStyle에 있습니다)")
     font.add_argument("--advance", type=int, help="칸 하나의 폭, 폰트 단위 (1000 = 글자 크기)")
+    font.add_argument("--gap", type=float, help="겹치는 세그먼트를 깎아 낼 때 두는 틈 (기본값은 SegmentStyle에 있습니다)")
     font.add_argument("--ghost", action="store_true", help="꺼진 세그먼트가 옅게 보이는 폰트를 만듭니다 (Han13Seg Ghost)")
     font.add_argument("--ghost-alpha", type=float, metavar="0-1", help="옅은 층의 진하기. 주면 --ghost도 켜집니다 (기본 0.25)")
     font.set_defaults(run=_font)

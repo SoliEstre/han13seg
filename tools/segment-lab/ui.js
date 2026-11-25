@@ -103,23 +103,26 @@ function toast(message) {
 function esc(text) { return String(text).replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char])); }
 function num(value) { return String(r2(value)); }
 function thicknessOf(seg) { return STYLE.stroke * (seg.weight || 1); }
-function shape(seg, cls, attrs) {
+// outlines: 이름 → 깎은 윤곽(outlinesOf의 결과). 함께 보이는 세그먼트들끼리 겹치는 쪽을 깎은 모양으로 그립니다.
+function shape(seg, cls, attrs, outlines) {
   const head = `class="${cls}"${attrs || ''}`;
   if (seg.kind === 'dot') return `<circle ${head} cx="${num(seg.at[0])}" cy="${num(seg.at[1])}" r="${num(thicknessOf(seg) / 2)}"/>`;
-  return `<polygon ${head} points="${barPolygon(seg.line, thicknessOf(seg)).map(point => num(point[0]) + ',' + num(point[1])).join(' ')}"/>`;
+  const polygon = (outlines && outlines.get(seg.id)) || barPolygon(seg.line, thicknessOf(seg));
+  return `<polygon ${head} points="${polygon.map(point => num(point[0]) + ',' + num(point[1])).join(' ')}"/>`;
 }
+function outlineMap(segments) { return outlinesOf(segments, STYLE.stroke, STYLE.gap); }
 function hangulRoots() {
   return Array.from(HANGUL.bits).map(letter => doc.system.segments.find(seg => seg.id === letter && seg.parent == null));
 }
 function charLabel(code) { return esc(String.fromCharCode(code)); }
 // 미리보기의 칸 하나.
-function cellBody(cell, visible, roots) {
+function cellBody(cell, visible, roots, outlines, hangulOutlines) {
   let body = '';
   if (cell.type === 'hangul') {
     roots.forEach((root, bit) => {
       if (!root) return;
       const on = Math.floor(cell.mask / 2 ** bit) % 2 === 1;
-      if (on || view.ghost) body += shape(root, on ? 'on' : 'off');
+      if (on || view.ghost) body += shape(root, on ? 'on' : 'off', '', hangulOutlines);
     });
   } else if (cell.type === 'unknown') {
     const cx = (BOX.left + BOX.right) / 2, cy = (BOX.top + BOX.bottom) / 2, r = 14;
@@ -127,13 +130,13 @@ function cellBody(cell, visible, roots) {
   } else {
     const lit = new Set(cell.ids || []);
     for (const seg of visible) {
-      if (lit.has(seg.id)) body += shape(seg, 'on');
-      else if (view.ghost) body += shape(seg, 'off');
+      if (lit.has(seg.id)) body += shape(seg, 'on', '', outlines);
+      else if (view.ghost) body += shape(seg, 'off', '', outlines);
     }
   }
   if (cell.marks.length) {
     const marks = new Set(cell.marks);
-    for (const seg of visible) if (marks.has(seg.id)) body += shape(seg, 'on');
+    for (const seg of visible) if (marks.has(seg.id)) body += shape(seg, 'on', '', outlines);
   }
   return body;
 }
@@ -161,6 +164,7 @@ function renderHeader() {
 function renderGlyphTab() {
   const mode = currentMode();
   const visible = frontier(doc.system, mode.level, mode.extra);
+  const outlines = outlineMap(visible);
   const result = review(doc, mode, HANGUL);
   const inGroup = new Map();
   for (const group of result.groups) for (const code of group) inGroup.set(code, group);
@@ -170,7 +174,7 @@ function renderGlyphTab() {
   $('tiles').innerHTML = allCodes().map(code => {
     const lit = new Set(shownIds(doc, code, mode));
     const classes = ['tile', code === view.code ? 'sel' : '', doc.glyphs[code] ? '' : 'undef', inGroup.has(code) ? 'dup' : '', twins.has(code) ? 'twin' : ''];
-    const svg = `<svg viewBox="${CELL_L - 2} ${VIEW_TOP} ${CELL_W + 10} ${VIEW_H}">${visible.map(seg => shape(seg, lit.has(seg.id) ? 'on' : 'off')).join('')}</svg>`;
+    const svg = `<svg viewBox="${CELL_L - 2} ${VIEW_TOP} ${CELL_W + 10} ${VIEW_H}">${visible.map(seg => shape(seg, lit.has(seg.id) ? 'on' : 'off', '', outlines)).join('')}</svg>`;
     return `<button class="${classes.filter(Boolean).join(' ')}" data-code="${code}">${svg}<span class="lb">${charLabel(code)}</span></button>`;
   }).join('');
 
@@ -182,7 +186,7 @@ function renderGlyphTab() {
     const state = stateOf(doc.system, lit, seg.id), shown = isShown(state, mode.rule);
     if (state === 'partial') partial += 1;
     const cls = 'seg ' + (shown ? 'on' : 'off') + (state === 'partial' ? ' part' : '');
-    body += shape(seg, cls, ` data-seg="${seg.id}"`);
+    body += shape(seg, cls, ` data-seg="${seg.id}"`, outlines);
     if (seg.kind === 'dot') body += `<circle class="hit" data-seg="${seg.id}" cx="${num(seg.at[0])}" cy="${num(seg.at[1])}" r="${num(thicknessOf(seg) / 2 + 4)}"/>`;
     const center = centerOf(seg);
     labels += `<text class="lbl" x="${num(center[0])}" y="${num(center[1])}">${seg.id}</text>`;
@@ -211,13 +215,14 @@ function renderGlyphTab() {
 function renderPreview() {
   const mode = currentMode();
   const visible = frontier(doc.system, mode.level, mode.extra), roots = hangulRoots();
+  const outlines = outlineMap(visible), hangulOutlines = outlineMap(roots.filter(Boolean));
   const lines = [[]];
   for (const cell of layout(doc, view.text, mode, view.attach, HANGUL)) {
     if (cell.type === 'break' || lines[lines.length - 1].length >= LINE_CELLS) lines.push([]);
     if (cell.type !== 'break') lines[lines.length - 1].push(cell);
   }
   $('preview').innerHTML = lines.filter(line => line.length).map(line => {
-    const cells = line.map((cell, index) => `<g transform="translate(${num(index * CELL_W)},0)">${cellBody(cell, visible, roots)}</g>`).join('');
+    const cells = line.map((cell, index) => `<g transform="translate(${num(index * CELL_W)},0)">${cellBody(cell, visible, roots, outlines, hangulOutlines)}</g>`).join('');
     return `<svg viewBox="${CELL_L} ${VIEW_TOP} ${num(LINE_CELLS * CELL_W + 8)} ${VIEW_H}" preserveAspectRatio="xMinYMid meet">${cells}</svg>`;
   }).join('');
   const missing = Array.from(HANGUL.bits).filter((letter, index) => !roots[index]);
@@ -260,6 +265,7 @@ function renderDesign() {
 }
 function renderCanvas() {
   const visible = frontier(doc.system, view.level, view.extra);
+  const outlines = outlineMap(visible);
   let minor = '', major = '', ticks = '';
   for (let x = Math.ceil(CANVAS.x / 10) * 10; x <= CANVAS.x + CANVAS.w; x += 10) {
     const path = `M${x} ${CANVAS.y}V${CANVAS.y + CANVAS.h}`;
@@ -275,7 +281,7 @@ function renderCanvas() {
   let axes = '', labels = '', handles = '';
   for (const seg of visible) {
     const extra = rootOf(doc.system, seg.id).extra, selected = seg.id === view.selected;
-    body += shape(seg, 'dseg' + (extra ? ' extra' : '') + (selected ? ' sel' : ''), ` data-seg="${seg.id}"`);
+    body += shape(seg, 'dseg' + (extra ? ' extra' : '') + (selected ? ' sel' : ''), ` data-seg="${seg.id}"`, outlines);
     if (seg.kind === 'bar') axes += `<line class="axis" x1="${num(seg.line[0][0])}" y1="${num(seg.line[0][1])}" x2="${num(seg.line[1][0])}" y2="${num(seg.line[1][1])}"/>`;
     const center = centerOf(seg);
     labels += `<text class="lbl" x="${num(center[0])}" y="${num(center[1])}">${seg.id}</text>`;
@@ -303,6 +309,7 @@ function propsMarkup(seg, hosts) {
   if (seg.kind === 'bar') html += field('x1', 'x1', number) + field('y1', 'y1', number) + field('x2', 'x2', number) + field('y2', 'y2', number);
   else html += field('x', 'x', number) + field('y', 'y', number);
   html += '</div>' + field('굵기 배율', 'weight', 'type="number" min="0.1" max="3" step="0.05"');
+  if (seg.kind === 'bar') html += field('깎임 순서', 'rank', 'type="number" min="0" max="9" step="1" title="겹치는 세그먼트끼리는 이 숫자가 큰 쪽이 깎입니다. 0은 깎이지 않습니다"');
   if (seg.parent == null) {
     html += '<label><input type="checkbox" data-prop="extra"> 추가(+) 묶음</label>';
     html += `<label>나타나는 단계 <select data-prop="from">${levels(0)}</select></label>`;
@@ -340,7 +347,7 @@ function renderProps() {
     const again = focused ? box.querySelector(`[data-prop="${focused}"]`) : null; // focused는 위에서 만든 칸의 이름입니다
     if (again) again.focus();
   }
-  const values = {name: seg.id, weight: seg.weight || 1, from: seg.from || 0, split: seg.split};
+  const values = {name: seg.id, weight: seg.weight || 1, rank: seg.rank || 0, from: seg.from || 0, split: seg.split};
   if (seg.kind === 'bar') Object.assign(values, {x1: seg.line[0][0], y1: seg.line[0][1], x2: seg.line[1][0], y2: seg.line[1][1]});
   else Object.assign(values, {x: seg.at[0], y: seg.at[1]});
   for (const input of box.querySelectorAll('[data-prop]')) {
@@ -504,6 +511,7 @@ $('props').addEventListener('change', event => {
     x: () => updateSegment(doc, id, {at: [numberIn(target), seg.at[1]]}),
     y: () => updateSegment(doc, id, {at: [seg.at[0], numberIn(target)]}),
     weight: () => updateSegment(doc, id, {weight: numberIn(target)}),
+    rank: () => updateSegment(doc, id, {rank: numberIn(target)}),
     extra: () => { if (target.checked) view.extra = true; return updateSegment(doc, id, {extra: target.checked}); },
     from: () => updateSegment(doc, id, {from: numberIn(target)}),
     split: () => updateSegment(doc, id, {split: numberIn(target)}),
