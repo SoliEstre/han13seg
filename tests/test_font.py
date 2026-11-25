@@ -445,15 +445,22 @@ class GhostTest(unittest.TestCase):
 
     def test_without_colour_support_it_is_the_ordinary_font(self):
         # 색 폰트를 그리지 않는 환경은 칸 글리프 자신의 윤곽을 그립니다. 윤곽 · 글자 대응 · 치환이 보통 폰트와 같아야 합니다.
-        _, plain = built()
-        _, ghost = built_ghost()
+        plain_paths, plain = built()
+        ghost_paths, ghost = built_ghost()
         for name in font.glyph_order()[:70]:
             self.assertEqual(contours_of(ghost, name), contours_of(plain, name), name)
         self.assertEqual(contours_of(ghost, "space"), [])
         self.assertEqual(ghost.getBestCmap(), plain.getBestCmap())
-        self.assertEqual(ghost.getTableData("GSUB"), plain.getTableData("GSUB"))
-        for tag in ("hhea", "OS/2", "post", "gasp"):
-            self.assertEqual(ghost.getTableData(tag), plain.getTableData(tag), tag)
+        # 치환되기 전의 글리프는 여전히 "풀리지 않음" 표시를 가리킵니다(옅은 층 글리프가 아니라).
+        for name in font.glyph_order()[43:]:
+            glyph = ghost["glyf"][name]
+            self.assertTrue(glyph.isComposite(), name)
+            self.assertEqual([component.glyphName for component in glyph.components], ["unshaped"], name)
+        # 테이블은 파일 그대로의 바이트로 견줍니다. 함께 쓰는 TTFont는 다른 테스트가 테이블을 풀어 봤을 수 있고,
+        # 한번 풀린 테이블은 다시 싼 바이트를 내놓아서 테스트의 순서에 따라 결과가 달라집니다.
+        raw_plain, raw_ghost = TTFont(plain_paths["ttf"]), TTFont(ghost_paths["ttf"])
+        for tag in ("GSUB", "hhea", "OS/2", "post", "gasp"):
+            self.assertEqual(raw_ghost.getTableData(tag), raw_plain.getTableData(tag), tag)
 
     def test_every_glyph_keeps_the_cell_width(self):
         _, ttf = built_ghost()
@@ -474,10 +481,10 @@ class GhostTest(unittest.TestCase):
                 self.assertEqual(again[kind].read_bytes(), paths[kind].read_bytes(), kind)
 
     def test_woff2_keeps_the_colour_tables(self):
-        paths, ttf = built_ghost()
-        web = TTFont(paths["woff2"])
-        self.assertEqual(web.getTableData("COLR"), ttf.getTableData("COLR"))
-        self.assertEqual(web.getTableData("CPAL"), ttf.getTableData("CPAL"))
+        paths, _ = built_ghost()
+        web, raw = TTFont(paths["woff2"]), TTFont(paths["ttf"])  # 둘 다 새로 열어 파일 그대로의 바이트를 견줍니다
+        self.assertEqual(web.getTableData("COLR"), raw.getTableData("COLR"))
+        self.assertEqual(web.getTableData("CPAL"), raw.getTableData("CPAL"))
         self.assertEqual(len(web["COLR"].ColorLayers), len(cells.GLYPH_MASKS) + 1)
 
     def test_colours_out_of_range_are_refused(self):
@@ -489,6 +496,31 @@ class GhostTest(unittest.TestCase):
         ttf = font.build_font(names=font.FontNames(family="Lamp"), ghost=font.GhostLayer())
         self.assertEqual(windows_names(ttf)[1], "Lamp")
         self.assertIn("COLR", ttf)
+        with tempfile.TemporaryDirectory() as directory:
+            paths = font.write_font(directory, names=font.FontNames(family="Lamp"), ghost=font.GhostLayer())
+            self.assertEqual((paths["ttf"].name, paths["woff2"].name), ("Lamp-Regular.ttf", "Lamp-Regular.woff2"))
+            self.assertEqual(windows_names(TTFont(paths["ttf"]))[1], "Lamp")
+
+    def test_layers_follow_a_custom_style(self):
+        # 두께와 칸 폭을 바꿔 만들면 층 글리프도 그 값으로 그려져야 합니다. 기본 윤곽과 층이 어긋나면 안 됩니다.
+        style = font.SegmentStyle(stroke=10, advance=640)
+        ttf = font.build_font(style, ghost=font.GhostLayer())
+        self.assertEqual(contours_of(ttf, font.GHOST_GLYPH), [style.outline(segment) for segment in font.SEGMENT_LINES])
+        self.assertNotEqual(contours_of(ttf, font.GHOST_GLYPH), contours_of(built_ghost()[1], font.GHOST_GLYPH))
+        for key in cells.GLYPH_MASKS:
+            self.assertEqual(contours_of(ttf, font.lit_glyph_name(key)), contours_of(ttf, font.cell_glyph_name(key)), key)
+        self.assertEqual({advance for advance, _ in ttf["hmtx"].metrics.values()}, {640})
+
+    def test_layer_glyphs_carry_the_overlap_mark_like_the_cells(self):
+        def marked(ttf, name):
+            return bool(ttf["glyf"][name].getCoordinates(ttf["glyf"])[2][0] & 0x40)
+
+        _, ttf = built_ghost()
+        self.assertTrue(marked(ttf, font.GHOST_GLYPH))  # 13개를 모두 켜면 서로 겹칩니다
+        for key in cells.GLYPH_MASKS:
+            self.assertEqual(marked(ttf, font.lit_glyph_name(key)), marked(ttf, font.cell_glyph_name(key)), key)
+        thin = font.build_font(font.SegmentStyle(stroke=8, advance=600), ghost=font.GhostLayer())
+        self.assertFalse(marked(thin, font.GHOST_GLYPH))  # 가는 세그먼트는 겹치지 않습니다
 
     def test_command_line(self):
         with tempfile.TemporaryDirectory() as directory:

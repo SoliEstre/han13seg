@@ -159,12 +159,18 @@ python -m han13seg font --ghost-alpha 0.15 --out build/font   # 옅은 정도를
 
 ```css
 @font-palette-values --lamp { font-family: "Han13Seg Ghost"; override-colors: 0 rgb(255 138 61 / 0.16); }
-.display { font-family: "Han13Seg Ghost"; font-palette: --lamp; white-space: pre; }
+.display {
+  font-family: "Han13Seg Ghost";
+  font-palette: --lamp;                       /* 옅은 층의 색 바꾸기 (없어도 됩니다) */
+  white-space: pre;                           /* 공백을 없애거나 합치지 않게 */
+  text-decoration: underline transparent;     /* Firefox가 공백만 든 글도 그리게 */
+}
 ```
 
 - 색 폰트를 그리지 않는 환경에서는 보통 폰트와 똑같이 보입니다(옅은 층만 빠집니다).
-- 줄의 처음과 끝에 있는 공백은 브라우저가 없애므로 그 자리의 빈 칸은 보이지 않습니다. 보이게 하려면 `white-space: pre`(또는 `break-spaces`)를 쓰거나 줄바꿈 없는 공백(U+00A0)을 씁니다.
-- 확인한 환경: Windows의 Chrome · Edge · Firefox(옅은 층 · 글자색 · 빈 칸을 화면의 색으로 확인). Safari와 그 밖의 앱에서는 아직 확인하지 못했습니다.
+- 브라우저는 보통 줄의 처음과 끝에 있는 공백을 없애고, 이어진 공백을 하나로 합칩니다. 빈 칸을 적은 대로 보이려면 `white-space: pre`(또는 `break-spaces`)를 쓰거나 줄바꿈 없는 공백(U+00A0)을 씁니다.
+- **Firefox는 공백만 든 글 조각을 그리지 않습니다**(빈 칸만 있는 줄, 공백만 든 `<span>` — `white-space: pre`나 U+00A0이어도 마찬가지입니다). 글자와 한 조각에 든 공백은 그립니다. 보이지 않는 장식선을 주면 공백만 든 글도 그립니다: `text-decoration: underline transparent`. Chrome · Edge에는 이것이 없어도 됩니다.
+- 확인한 환경: Windows의 Chrome · Edge · Firefox(옅은 층 · 글자색 · 빈 칸을 화면의 색으로 확인. Firefox의 빈 칸은 위의 장식선을 준 경우와 글자에 붙은 공백에서). Safari와 그 밖의 앱에서는 아직 확인하지 못했습니다.
 - 이름(`Han13Seg Ghost`)과 옅은 정도는 잠정값입니다. Python에서는 `han13seg.font.write_font(out, ghost=GhostLayer(alpha=0.15))`.
 
 ### 세그먼트의 생김새 조정
