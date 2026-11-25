@@ -219,6 +219,18 @@ class GlyphTest(unittest.TestCase):
             self.assertTrue(glyph.isComposite(), name)
             self.assertEqual([component.glyphName for component in glyph.components], ["unshaped"])
 
+    def test_the_default_font_is_the_same_whichever_way_it_is_made(self):
+        # 아무것도 고르지 않으면 어느 함수로 만들든 기본 구성(ASCII 포함)입니다.
+        paths, _ = built()
+        made = font.build_font()
+        self.assertEqual(made.getGlyphOrder(), font.glyph_order())
+        self.assertTrue(set(ascii_codes()) <= set(made.getBestCmap()))
+        data = io.BytesIO()
+        made.save(data)
+        self.assertEqual(data.getvalue(), paths["ttf"].read_bytes())
+        self.assertEqual(font.glyph_names_for("A"), [font.ascii_glyph_name(0x41)] if 0x41 in ascii_codes() else [".notdef"])
+        self.assertEqual(built_hangul().getGlyphOrder(), font.glyph_order(ascii=None))
+
     def test_horizontal_metrics(self):
         _, ttf = built()
         advance = font.SegmentStyle().advance
