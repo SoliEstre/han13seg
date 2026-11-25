@@ -107,7 +107,9 @@ function thicknessOf(seg) { return STYLE.stroke * (seg.weight || 1); }
 function shape(seg, cls, attrs, outlines) {
   const head = `class="${cls}"${attrs || ''}`;
   if (seg.kind === 'dot') return `<circle ${head} cx="${num(seg.at[0])}" cy="${num(seg.at[1])}" r="${num(thicknessOf(seg) / 2)}"/>`;
-  const polygon = (outlines && outlines.get(seg.id)) || barPolygon(seg.line, thicknessOf(seg));
+  // 깎고 나서 남는 것이 없는 막대(빈 윤곽)는 깎기 전의 모양으로 그립니다. 보이지 않으면 고를 수도 없기 때문입니다.
+  const trimmed = outlines && outlines.get(seg.id);
+  const polygon = trimmed && trimmed.length ? trimmed : barPolygon(seg.line, thicknessOf(seg));
   return `<polygon ${head} points="${polygon.map(point => num(point[0]) + ',' + num(point[1])).join(' ')}"/>`;
 }
 function outlineMap(segments) { return outlinesOf(segments, STYLE.stroke, STYLE.gap); }
@@ -266,6 +268,10 @@ function renderDesign() {
 function renderCanvas() {
   const visible = frontier(doc.system, view.level, view.extra);
   const outlines = outlineMap(visible);
+  const worn = wornOut(visible, STYLE.stroke, STYLE.gap, STYLE.minKept);
+  $('designNote').textContent = worn.length
+    ? `겹치는 쪽을 깎고 나면 거의 남지 않는 세그먼트: ${worn.join(' · ')} — 이 단계는 폰트로 만들 수 없습니다. 자리나 깎임 순서를 고쳐 주세요.`
+    : '';
   let minor = '', major = '', ticks = '';
   for (let x = Math.ceil(CANVAS.x / 10) * 10; x <= CANVAS.x + CANVAS.w; x += 10) {
     const path = `M${x} ${CANVAS.y}V${CANVAS.y + CANVAS.h}`;
@@ -309,7 +315,10 @@ function propsMarkup(seg, hosts) {
   if (seg.kind === 'bar') html += field('x1', 'x1', number) + field('y1', 'y1', number) + field('x2', 'x2', number) + field('y2', 'y2', number);
   else html += field('x', 'x', number) + field('y', 'y', number);
   html += '</div>' + field('굵기 배율', 'weight', 'type="number" min="0.1" max="3" step="0.05"');
-  if (seg.kind === 'bar') html += field('깎임 순서', 'rank', 'type="number" min="0" max="9" step="1" title="겹치는 세그먼트끼리는 이 숫자가 큰 쪽이 깎입니다. 0은 깎이지 않습니다"');
+  // 점은 깎이지 않지만 순서는 가집니다: 점은 자기보다 순서가 큰 막대를 깎습니다.
+  html += field('깎임 순서', 'rank', seg.kind === 'bar'
+    ? 'type="number" min="0" max="9" step="1" title="겹치는 세그먼트끼리는 이 숫자가 큰 쪽이 깎입니다. 0은 깎이지 않습니다"'
+    : 'type="number" min="0" max="9" step="1" title="점은 깎이지 않습니다. 이 숫자보다 큰 막대가 이 점에 겹치면 그 막대가 깎입니다"');
   if (seg.parent == null) {
     html += '<label><input type="checkbox" data-prop="extra"> 추가(+) 묶음</label>';
     html += `<label>나타나는 단계 <select data-prop="from">${levels(0)}</select></label>`;

@@ -1,5 +1,6 @@
 // 세그먼트 작업대의 계산 구간(tools/segment-lab/core.js)을 Node.js에서 돌립니다.
-// 사용: node segment_lab_check.mjs <index.html> <core.js>   → 표준 출력에 JSON {checks: [{name, ok, detail}], facts: {...}}
+// 사용: node segment_lab_check.mjs <index.html> <core.js> [cases.json]   → 표준 출력에 JSON {checks: [{name, ok, detail}], facts: {...}}
+//   cases.json(없어도 됩니다): [{shapes, gap}, ...] — 깎기 계산을 그대로 돌려 facts.trimCases에 담습니다.
 //   checks: 여기서 직접 확인한 것들.  facts: 테스트(Python)가 자기 쪽 값과 맞춰 볼 것들.
 //   페이지에서는 값(DATA)만 JSON으로 읽고, 계산 구간은 파일을 모듈로 불러옵니다. 페이지에 든 계산 구간이
 //   그 파일과 같은지는 테스트(Python)가 따로 봅니다.
@@ -13,6 +14,7 @@ const line = page.split(/\r?\n/).find(text => text.startsWith('const DATA = ') &
 if (!line) throw new Error('페이지에서 DATA를 찾을 수 없습니다');
 const DATA = JSON.parse(line.slice('const DATA = '.length, -1));
 const C = createRequire(import.meta.url)(resolve(process.argv[3]));
+const TRIM_CASES = process.argv[4] ? JSON.parse(readFileSync(process.argv[4], 'utf8')) : [];
 
 const checks = [];
 const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
@@ -567,6 +569,39 @@ check('점에 닿는 막대는 점에서 물러나고, 가로질러 놓인 막�
     eq(C.trimOutlines([Object.assign({}, crossing, {line: [[38, -20], [38, 20]], rank: 0}), flat], 1.5)[0], C.barPolygon([[38, -20], [38, 20]], 6)),
   );
 });
+check('끝과 끝이 마주 보는 막대는 가로로 잘리고, 남는 것이 없으면 빈 윤곽입니다', () => {
+  const flat = {kind: 'bar', line: [[0, 0], [40, 0]], thickness: 18, rank: 0};
+  const follower = {kind: 'bar', line: [[44, 0], [80, 0]], thickness: 18, rank: 1};
+  const small = {kind: 'bar', line: [[10, 12], [30, 12]], thickness: 8, rank: 1};
+  const second = {kind: 'bar', line: [[20, 5], [60, 25]], thickness: 18, rank: 2};
+  const insideTip = {kind: 'bar', line: [[-10, -8], [2, 8]], thickness: 6, rank: 1};
+  return all(
+    eq(Math.min(...C.trimOutlines([flat, follower], 1.5)[1].map(point => point[0])), 40 + 9 + 1.5),
+    eq(C.trimOutlines([flat, insideTip], 1.5)[1], C.barPolygon(insideTip.line, 6)),
+    eq(C.trimOutlines([flat, small], 8)[1], []),
+    eq(C.trimOutlines([flat, small, Object.assign({}, flat, {line: [[0, 24], [40, 24]]})], 8)[1], []),
+    eq(C.trimOutlines([Object.assign({}, flat, {rank: 2}), second], 1.5)[1], C.barPolygon(second.line, 18)), // 순서가 같으면 그대로
+  );
+});
+check('깎고 나면 거의 남지 않는 세그먼트를 알려 줍니다', () => {
+  const style = DATA.style, visible = C.frontier(fresh().system, 0, true);
+  const moved = C.updateSegment(fresh(), 'G', {rank: 2}); // 가운데 가로가 가운데 세로에 자리를 내주면 가는 조각만 남습니다
+  return all(
+    eq(typeof style.minKept, 'number'),
+    eq(C.wornOut(visible, style.stroke, style.gap, style.minKept), []),
+    eq(C.wornOut(visible, style.stroke, 12, style.minKept), ['H', 'J', 'K', 'M']),
+    eq(C.wornOut(C.frontier(moved.system, 0, true), style.stroke, style.gap, style.minKept), ['G']),
+  );
+});
+check('점도 깎임 순서를 가지고, 고칠 수 있습니다', () => {
+  let doc = C.toDot(fresh(), 'H'); // 대각선(순서 2)을 점으로 바꾸면 순서를 그대로 가집니다
+  const kept = C.segmentMap(doc.system).get('H').rank;
+  doc = C.updateSegment(doc, 'H', {rank: 0});
+  return all(
+    eq(kept, 2), eq(C.segmentMap(doc.system).get('H').rank, undefined),
+    eq(C.segmentMap(C.updateSegment(doc, 'DP', {rank: 3}).system).get('DP').rank, 3),
+  );
+});
 
 // ---------- 테스트(Python)가 맞춰 볼 것들 ----------
 const system = fresh().system;
@@ -600,6 +635,10 @@ const facts = {
     ];
     return {shapes, gap: 2.25, outlines: C.trimOutlines(shapes, 2.25)};
   })(),
+  // 깎기 계산의 갈림길마다 (테스트가 넘겨준 경우들)
+  trimCases: TRIM_CASES.map(item => C.trimOutlines(item.shapes, item.gap)),
+  // 틈을 키워 가며: 처음 13개 세그먼트 가운데 깎고 나면 거의 남지 않는 것
+  worn: Object.fromEntries([0, 1.5, 6, 8, 9, 12, 20].map(gap => [gap, C.wornOut(C.frontier(system, 0, false), DATA.style.stroke, gap, DATA.style.minKept)])),
   syllables: syllables.join('|'),
   loose: Array.from({length: 0x3164 - 0x3131}, (_, n) => C.hangulKeys(String.fromCharCode(0x3131 + n), DATA.hangul.jamo).join('')).join('|'),
   formats: [C.SYSTEM_FORMAT, C.GLYPH_FORMAT],

@@ -91,6 +91,7 @@ def page_data() -> dict:
             "ascent": style.ascent,
             "descent": style.descent,
             "gap": style.gap,
+            "minKept": segments.MIN_KEPT,
         },
         "box": {
             "left": segments.BOX_LEFT,

@@ -21,6 +21,7 @@ from han13seg import cells, jamo, segments
 from han13seg.segments import SEGMENT_LINES, SegmentStyle
 
 from . import GLYPH_FILE, ROOT
+from .test_segments import TRIM_CASES, assert_same_outlines
 
 LAB = ROOT / "tools" / "segment-lab"
 PAGE, TEMPLATE, CORE, UI = LAB / "index.html", LAB / "template.html", LAB / "core.js", LAB / "ui.js"
@@ -106,7 +107,7 @@ class PageDataTest(unittest.TestCase):
         data, style = page_data(), SegmentStyle()
         self.assertEqual(
             data["style"],
-            {"stroke": style.stroke, "advance": style.advance, "scale": style.scale, "ascent": style.ascent, "descent": style.descent, "gap": style.gap},
+            {"stroke": style.stroke, "advance": style.advance, "scale": style.scale, "ascent": style.ascent, "descent": style.descent, "gap": style.gap, "minKept": segments.MIN_KEPT},
         )
         self.assertEqual(
             data["box"],
@@ -177,16 +178,38 @@ class CoreScriptTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        run = subprocess.run(
-            [NODE, str(CHECK_SCRIPT), str(PAGE), str(CORE)], capture_output=True, encoding="utf-8", timeout=120
-        )
+        with tempfile.TemporaryDirectory() as directory:
+            cases = Path(directory) / "cases.json"
+            cases.write_text(json.dumps(TRIM_CASES), encoding="utf-8")
+            run = subprocess.run(
+                [NODE, str(CHECK_SCRIPT), str(PAGE), str(CORE), str(cases)], capture_output=True, encoding="utf-8", timeout=120
+            )
         if run.returncode != 0:
             raise AssertionError(f"Node.js 실행 실패: {run.stderr[-800:]}")
         cls.result = json.loads(run.stdout)
 
+    def test_trimming_cases_agree_with_the_python_side(self):
+        # 깎기 계산의 갈림길마다: 작업대의 계산과 Python의 계산이 같은 윤곽을 냅니다.
+        theirs = self.result["facts"]["trimCases"]
+        self.assertEqual(len(theirs), len(TRIM_CASES))
+        for case, outlines in zip(TRIM_CASES, theirs):
+            assert_same_outlines(self, outlines, segments.trim_outlines(case["shapes"], case["gap"]), case["label"])
+
+    def test_worn_out_segments_agree_with_the_python_side(self):
+        # "깎고 나면 거의 남지 않는다"의 판정이 양쪽에서 같습니다.
+        style = SegmentStyle()
+        worn = self.result["facts"]["worn"]
+        self.assertEqual(sorted(map(float, worn)), [0, 1.5, 6, 8, 9, 12, 20])
+        for gap, names in worn.items():
+            shapes = [{"kind": "bar", "line": line, "thickness": style.stroke, "rank": segments.SEGMENT_RANK[name]} for name, line in SEGMENT_LINES.items()]
+            outlines = segments.trim_outlines(shapes, float(gap))
+            expected = [name for name, outline in zip(SEGMENT_LINES, outlines) if segments.too_little_left(SEGMENT_LINES[name], style.stroke, outline)]
+            self.assertEqual(names, expected, gap)
+            self.assertEqual(bool(names), float(gap) >= 9, gap)  # 기본 두께에서는 틈 9부터 만들 수 없습니다
+
     def test_every_check_passes(self):
         checks = self.result["checks"]
-        self.assertGreaterEqual(len(checks), 45)
+        self.assertGreaterEqual(len(checks), 48)
         self.assertEqual([f"{check['name']}: {check['detail']}" for check in checks if not check["ok"]], [])
 
     def test_the_script_read_the_same_page_data(self):

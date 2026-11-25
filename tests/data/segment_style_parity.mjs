@@ -1,7 +1,7 @@
 // 조정 페이지(tools/segment-style/index.html)의 계산 구간(core)을 떼어 내 돌립니다.
 // 테스트가 그 결과를 Python 쪽(han13seg.segments · han13seg.jamo)과 비교합니다.
 // 사용: node segment_style_parity.mjs <index.html> <input.json>   → 표준 출력에 JSON
-//   input.json: { styles: [...], texts: [...], values: [[두께, 폭], ...], saved: [...] }
+//   input.json: { styles: [...], texts: [...], values: [[두께, 폭], ...], saved: [...], trims: [{shapes, gap}, ...] }
 import { readFileSync } from 'node:fs';
 
 const [, , pagePath, inputPath] = process.argv;
@@ -17,7 +17,7 @@ function between(start, end) {
 // 이 레포가 스스로 만든 페이지의 코드를 그대로 실행합니다. 밖에서 온 문자열을 실행하지 않습니다.
 const data = between('const DATA = ', '\n\n// --- core:start');
 const core = between('// --- core:start', '// --- core:end');
-const api = new Function(`${data}\n${core}\nreturn { DATA, SEGMENTS, outline, problem, litSegments, decompose, cleanStroke, cleanAdvance, valueSnippet, commandSnippet, restoreState, drawable };`)();
+const api = new Function(`${data}\n${core}\nreturn { DATA, SEGMENTS, outline, problem, trimOutlines, litSegments, decompose, cleanStroke, cleanAdvance, valueSnippet, commandSnippet, restoreState, drawable };`)();
 
 const input = JSON.parse(readFileSync(inputPath, 'utf8'));
 const withDefaults = style => Object.assign({}, api.DATA.defaults, style);
@@ -45,5 +45,7 @@ const output = {
   restored: input.saved.map(saved => {
     return { state: api.restoreState(saved, input.fallback) };
   }),
+  // 깎기 계산을 그대로 돌린 결과 (Python 쪽과 맞춰 봅니다)
+  trims: (input.trims || []).map(item => api.trimOutlines(item.shapes, item.gap)),
 };
 process.stdout.write(JSON.stringify(output));

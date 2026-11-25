@@ -25,12 +25,14 @@ __all__ = [
     "MAX_ADVANCE",
     "MAX_SCALE",
     "MAX_GAP",
+    "MIN_KEPT",
     "Point",
     "SegmentStyle",
     "signed_area",
     "clockwise",
     "bar_corners",
     "trim_outlines",
+    "too_little_left",
 ]
 
 # 세그먼트 13개의 중심선. 글리프 에디터와 같은 좌표계입니다:
@@ -65,6 +67,9 @@ MAX_STROKE = BOX_BOTTOM - BOX_TOP  # 칸의 높이
 MAX_ADVANCE = 32767
 MAX_SCALE = 100
 MAX_GAP = 20  # 깎은 자리의 틈 (에디터 좌표)
+# 겹치는 쪽을 깎고 난 세그먼트는 원래 넓이의 이만큼은 남아야 합니다. 그보다 적게 남으면(가는 조각만 남거나
+# 아예 사라지면) 켜진 것과 꺼진 것을 가려 볼 수 없으므로, 그런 값으로는 폰트를 만들지 않습니다.
+MIN_KEPT = 0.1
 
 Point = tuple[int, int]
 
@@ -151,9 +156,15 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
     `shapes`의 항목: `{"kind": "bar", "line": ((x0, y0), (x1, y1)), "thickness": 두께, "rank": 순서}` 또는
     `{"kind": "dot", "at": (x, y), "thickness": 지름, "rank": 순서}`.
 
-    순서(rank)가 큰 막대는, 순서가 작은 세그먼트 가운데 **실제로 겹치는 것**마다 그 세그먼트의 긴 변에
-    나란한 직선으로 잘립니다. 직선은 상대의 가장자리에서 `gap`만큼 떨어진 자리입니다. 자르는 쪽은
-    막대의 가운데가 있는 쪽입니다. 막대의 가운데가 상대의 몸통 안에 있으면(가로질러 놓인 경우) 깎지 않습니다.
+    순서(rank)가 큰 막대는, 순서가 작은 세그먼트 가운데 **실제로 겹치는 것**마다 직선 하나로 잘립니다.
+    막대의 가운데가 있는 쪽이 남습니다.
+
+    - 보통은 상대의 긴 변에 나란한 직선입니다. 상대의 가장자리에서 `gap`만큼 떨어진 자리입니다.
+    - 막대의 가운데가 상대의 중심선을 길게 늘인 띠 안에 있으면서 상대의 끝 너머에 있으면(끝과 끝이 마주 보는
+      배치), 상대의 축에 수직인 직선으로 자릅니다. 상대의 뾰족한 끝에서 `gap`만큼 떨어진 자리입니다.
+    - 막대의 가운데가 상대의 도형 안에 있으면(가로질러 놓인 배치) 깎지 않습니다. 이때는 겹침이 남습니다.
+
+    자르고 나서 남는 것이 없으면 그 막대의 윤곽은 빈 목록입니다.
     """
     whole = [bar_corners(shape["line"], shape["thickness"]) if shape["kind"] == "bar" else None for shape in shapes]
     result: list[list[FloatPoint] | None] = []
@@ -167,6 +178,8 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
         for other_index, other in enumerate(shapes):
             if other_index == index or other["rank"] >= shape["rank"]:
                 continue
+            if not polygon:  # 이미 남은 것이 없습니다
+                break
             half = other["thickness"] / 2
             if other["kind"] == "bar":
                 if not _convex_overlap(polygon, whole[other_index], 1e-9):
@@ -175,10 +188,20 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
                 length = math.hypot(px - ox, py - oy)
                 nx, ny = -(py - oy) / length, (px - ox) / length
                 side = (mx - ox) * nx + (my - oy) * ny
-                if abs(side) <= half:
-                    continue
-                sign = 1 if side > 0 else -1
-                cut = _clip(polygon, ox, oy, sign * nx, sign * ny, half + gap)
+                if abs(side) > half:
+                    sign = 1 if side > 0 else -1
+                    cut = _clip(polygon, ox, oy, sign * nx, sign * ny, half + gap)
+                else:
+                    # 가운데가 상대의 띠 안에 있습니다. 상대의 축을 따라 어디인지 봅니다.
+                    ux, uy = (px - ox) / length, (py - oy) / length
+                    along = (mx - ox) * ux + (my - oy) * uy
+                    reach = half - abs(side)  # 이 옆자리에서 뾰족한 끝이 끝점 너머로 나가는 길이
+                    if -reach <= along <= length + reach:
+                        continue  # 상대의 도형 안: 가로질러 놓인 배치
+                    if along < 0:
+                        cut = _clip(polygon, ox, oy, -ux, -uy, half + gap)
+                    else:
+                        cut = _clip(polygon, px, py, ux, uy, half + gap)
             else:
                 ox, oy = other["at"]
                 if not _touches_circle(polygon, ox, oy, half):
@@ -187,10 +210,14 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
                 if distance <= half:
                     continue
                 cut = _clip(polygon, ox, oy, (mx - ox) / distance, (my - oy) / distance, half + gap)
-            if len(cut) >= 3 and abs(_shoelace(cut)) > 1e-6:
-                polygon = cut
+            polygon = cut if len(cut) >= 3 and abs(_shoelace(cut)) > 1e-6 else []
         result.append(polygon)
     return result
+
+
+def too_little_left(line, thickness: float, outline) -> bool:
+    """깎고 난 윤곽이 막대의 원래 넓이의 `MIN_KEPT`보다 적게 남았는가. 빈 윤곽도 그렇습니다."""
+    return abs(_shoelace(list(outline))) < MIN_KEPT * abs(_shoelace(bar_corners(line, thickness)))
 
 
 def _shoelace(contour) -> float:
@@ -227,7 +254,8 @@ def _layout(stroke: float, gap: float) -> dict[str, tuple[FloatPoint, ...]]:
 class SegmentStyle:
     """켜진 세그먼트가 어떻게 생겼는가. 어느 세그먼트를 켜는지와는 관계없습니다.
 
-    말이 되지 않는 값(두께 0, 칸보다 좁은 폭, 세로 치수를 벗어나는 도형)이면 `ValueError`를 냅니다.
+    말이 되지 않는 값(두께 0, 칸보다 좁은 폭, 세로 치수를 벗어나는 도형, 겹치는 쪽을 깎고 나면
+    거의 남지 않는 세그먼트)이면 `ValueError`를 냅니다.
     """
 
     stroke: float = 18.0
@@ -262,6 +290,12 @@ class SegmentStyle:
             raise ValueError(
                 f"세그먼트가 세로 치수 밖으로 나갑니다 (y {min(ys)}–{max(ys)}, 허용 {-self.descent}–{self.ascent})"
             )
+        for segment, corners in _layout(self.stroke, self.gap).items():
+            if too_little_left(SEGMENT_LINES[segment], self.stroke, corners):
+                raise ValueError(
+                    f"세그먼트 {segment}: 겹치는 쪽을 깎고 나면 거의 남지 않습니다 "
+                    f"(stroke {self.stroke:g}, gap {self.gap:g}). 두께나 틈을 줄여야 합니다"
+                )
         outlines = [self.outline(segment) for segment in SEGMENT_LINES]
         if any(len(outline) < 3 or signed_area(outline) == 0 for outline in outlines):
             raise ValueError(f"stroke({self.stroke:g})가 너무 가늘어 세그먼트의 도형이 사라집니다")
@@ -283,9 +317,11 @@ class SegmentStyle:
     def overlapping_pairs(self) -> list[tuple[str, str]]:
         """깎고 난 뒤에도 도형이 서로 겹치는 세그먼트의 쌍.
 
-        순서가 다른 세그먼트끼리는 깎아서 겹치지 않게 하므로, 남는 것은 순서가 같은 세그먼트끼리의
-        겹침입니다(아주 굵은 두께에서 8자 테두리의 모서리가 겹칩니다). 겹치는 두 세그먼트를 함께 켜면
-        한 글리프 안에서 윤곽이 겹치고, 폰트 빌더는 그런 글리프에 "윤곽이 겹친다"는 표시를 답니다.
+        순서가 다른 세그먼트끼리는 깎아서 겹치지 않게 하므로, 남는 것은 보통 순서가 같은 세그먼트끼리의
+        겹침입니다(아주 굵은 두께에서 8자 테두리의 모서리가 겹칩니다). 그보다도 굵어서 세그먼트의 가운데가
+        다른 세그먼트의 도형 안에 들어가면(가로질러 놓인 것으로 보고 깎지 않습니다) 순서가 다른 쌍도 남습니다.
+        겹치는 두 세그먼트를 함께 켜면 한 글리프 안에서 윤곽이 겹치고, 폰트 빌더는 그런 글리프에
+        "윤곽이 겹친다"는 표시를 답니다.
         """
         outlines = {name: self.outline(name) for name in SEGMENT_LINES}
         names = list(outlines)

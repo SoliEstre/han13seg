@@ -244,9 +244,13 @@ function touchesCircle(polygon, cx, cy, radius) {
 }
 // 겹치는 세그먼트를 깎은 윤곽들. 막대마다 윤곽을, 점은 null을 돌려줍니다(점은 깎지 않습니다).
 //   shapes: {kind: 'bar', line, thickness, rank} 또는 {kind: 'dot', at, thickness, rank}
-// 순서(rank)가 큰 막대는, 순서가 작은 세그먼트 가운데 실제로 겹치는 것마다 그 세그먼트의 긴 변에 나란한
-// 직선으로 잘립니다. 직선은 상대의 가장자리에서 gap만큼 떨어진 자리이고, 막대의 가운데가 있는 쪽이 남습니다.
-// 막대의 가운데가 상대의 몸통 안에 있으면(가로질러 놓인 경우) 깎지 않습니다.
+// 순서(rank)가 큰 막대는, 순서가 작은 세그먼트 가운데 실제로 겹치는 것마다 직선 하나로 잘립니다.
+// 막대의 가운데가 있는 쪽이 남습니다.
+//   - 보통은 상대의 긴 변에 나란한 직선입니다. 상대의 가장자리에서 gap만큼 떨어진 자리입니다.
+//   - 막대의 가운데가 상대의 중심선을 길게 늘인 띠 안에 있으면서 상대의 끝 너머에 있으면(끝과 끝이 마주 보는
+//     배치), 상대의 축에 수직인 직선으로 자릅니다. 상대의 뾰족한 끝에서 gap만큼 떨어진 자리입니다.
+//   - 막대의 가운데가 상대의 도형 안에 있으면(가로질러 놓인 배치) 깎지 않습니다. 이때는 겹침이 남습니다.
+// 자르고 나서 남는 것이 없으면 그 막대의 윤곽은 빈 배열입니다.
 function trimOutlines(shapes, gap) {
   const whole = shapes.map(shape => (shape.kind === 'bar' ? barPolygon(shape.line, shape.thickness) : null));
   return shapes.map((shape, index) => {
@@ -254,7 +258,7 @@ function trimOutlines(shapes, gap) {
     if (polygon === null || !(shape.rank > 0)) return polygon;
     const mx = (shape.line[0][0] + shape.line[1][0]) / 2, my = (shape.line[0][1] + shape.line[1][1]) / 2;
     shapes.forEach((other, otherIndex) => {
-      if (otherIndex === index || other.rank >= shape.rank) return;
+      if (otherIndex === index || other.rank >= shape.rank || !polygon.length) return; // 빈 윤곽: 이미 남은 것이 없습니다
       const half = other.thickness / 2;
       let cut;
       if (other.kind === 'bar') {
@@ -263,9 +267,17 @@ function trimOutlines(shapes, gap) {
         const length = Math.hypot(px - ox, py - oy);
         const nx = -(py - oy) / length, ny = (px - ox) / length;
         const side = (mx - ox) * nx + (my - oy) * ny;
-        if (Math.abs(side) <= half) return;
-        const sign = side > 0 ? 1 : -1;
-        cut = clipPolygon(polygon, ox, oy, sign * nx, sign * ny, half + gap);
+        if (Math.abs(side) > half) {
+          const sign = side > 0 ? 1 : -1;
+          cut = clipPolygon(polygon, ox, oy, sign * nx, sign * ny, half + gap);
+        } else {
+          // 가운데가 상대의 띠 안에 있습니다. 상대의 축을 따라 어디인지 봅니다.
+          const ux = (px - ox) / length, uy = (py - oy) / length;
+          const along = (mx - ox) * ux + (my - oy) * uy;
+          const reach = half - Math.abs(side); // 이 옆자리에서 뾰족한 끝이 끝점 너머로 나가는 길이
+          if (along >= -reach && along <= length + reach) return; // 상대의 도형 안: 가로질러 놓인 배치
+          cut = along < 0 ? clipPolygon(polygon, ox, oy, -ux, -uy, half + gap) : clipPolygon(polygon, px, py, ux, uy, half + gap);
+        }
       } else {
         const [ox, oy] = other.at;
         if (!touchesCircle(polygon, ox, oy, half)) return;
@@ -273,7 +285,7 @@ function trimOutlines(shapes, gap) {
         if (distance <= half) return;
         cut = clipPolygon(polygon, ox, oy, (mx - ox) / distance, (my - oy) / distance, half + gap);
       }
-      if (cut.length >= 3 && Math.abs(shoelace(cut)) > 1e-6) polygon = cut;
+      polygon = cut.length >= 3 && Math.abs(shoelace(cut)) > 1e-6 ? cut : [];
     });
     return polygon;
   });
@@ -327,6 +339,14 @@ function problem(style) {
   }
   if (minX < 0 || maxX > style.advance) return '세그먼트가 칸의 폭 밖으로 나갑니다.';
   if (minY < -style.descent || maxY > style.ascent) return '세그먼트가 세로 치수 밖으로 나갑니다.';
+  // 겹치는 쪽을 깎고 난 세그먼트는 원래 넓이의 LIMITS.minKept만큼은 남아야 합니다 (segments.too_little_left와 같습니다).
+  const trimmed = layout(style);
+  for (let index = 0; index < SEGMENTS.length; index++) {
+    const full = Math.abs(shoelace(barPolygon(DATA.lines[SEGMENTS[index]], style.stroke)));
+    if (Math.abs(shoelace(trimmed[index])) < LIMITS.minKept * full) {
+      return '세그먼트 ' + SEGMENTS[index] + ': 겹치는 쪽을 깎고 나면 거의 남지 않습니다. 두께나 틈을 줄여야 합니다.';
+    }
+  }
   if (vanished) return '두께가 너무 가늘어 세그먼트의 도형이 사라집니다.';
   return null;
 }

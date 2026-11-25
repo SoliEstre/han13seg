@@ -35,6 +35,50 @@ SEGMENT_SIDE = {
 }
 
 
+# 깎기 계산의 갈림길을 하나씩 지나는 경우들. 같은 계산이 세 곳(Python · 조정 도구 · 작업대)에 있어서,
+# 세 곳의 결과를 이 목록으로 맞춰 봅니다. 값은 JSON으로 넘길 수 있게 목록으로 적습니다.
+def _bar(x0, y0, x1, y1, thickness, rank):
+    return {"kind": "bar", "line": [[x0, y0], [x1, y1]], "thickness": thickness, "rank": rank}
+
+
+def _dot(x, y, thickness, rank):
+    return {"kind": "dot", "at": [x, y], "thickness": thickness, "rank": rank}
+
+
+_FLAT = _bar(0, 0, 40, 0, 18, 0)
+TRIM_CASES = [
+    {"label": "한 줄로 놓인 두 막대", "gap": 1.5, "shapes": [_FLAT, _bar(44, 0, 80, 0, 18, 1)]},
+    {"label": "앞쪽 끝 너머의 막대", "gap": 1.5, "shapes": [_FLAT, _bar(-40, 0, -6, 0, 18, 1)]},
+    {"label": "끝 너머에 비스듬히 놓인 막대", "gap": 2, "shapes": [_FLAT, _bar(48, -6, 70, 9, 10, 2)]},
+    {"label": "가운데가 뾰족한 끝 안에 있는 막대", "gap": 1.5, "shapes": [_FLAT, _bar(-10, -8, 2, 8, 6, 1)]},
+    {"label": "뾰족한 끝의 옆에 있는 막대", "gap": 1.5, "shapes": [_FLAT, _bar(-12, 8, 4, 8, 6, 1)]},
+    {"label": "가로질러 놓인 막대", "gap": 1.5, "shapes": [_bar(20, -30, 20, 30, 6, 2), _FLAT]},
+    {"label": "깎고 나면 남지 않는 막대", "gap": 8, "shapes": [_FLAT, _bar(10, 12, 30, 12, 8, 1)]},
+    {"label": "남지 않은 뒤에 또 겹치는 상대", "gap": 8, "shapes": [_FLAT, _bar(10, 12, 30, 12, 8, 1), _bar(0, 24, 40, 24, 18, 0)]},
+    {"label": "순서가 같은 두 막대", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 2), _bar(20, 5, 60, 25, 18, 2)]},
+    {"label": "순서가 다른 두 막대", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 2), _bar(20, 5, 60, 25, 18, 3)]},
+    {"label": "세 순서가 이어진 막대", "gap": 1, "shapes": [_FLAT, _bar(30, -20, 30, 40, 10, 1), _bar(34, 8, 60, 30, 8, 3)]},
+    {"label": "막대 안의 작은 점", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 1), _dot(20, 3, 2, 0)]},
+    {"label": "막대의 가운데를 덮은 점", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 1), _dot(20, 1, 6, 0)]},
+    {"label": "막대 끝의 점", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 1), _dot(44, 0, 18, 0)]},
+    {"label": "순서가 높은 점은 깎지 않습니다", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 1), _dot(44, 0, 18, 1)]},
+]
+
+
+def assert_same_outlines(test, theirs, ours, label) -> None:
+    """깎은 윤곽의 목록 둘이 같은지(점은 None, 남지 않은 막대는 빈 목록, 좌표는 소수 아홉 자리까지)."""
+    test.assertEqual(len(theirs), len(ours), label)
+    for index, (a, b) in enumerate(zip(theirs, ours)):
+        if b is None:
+            test.assertIsNone(a, (label, index))
+            continue
+        test.assertIsNotNone(a, (label, index))
+        test.assertEqual(len(a), len(b), (label, index))
+        for (x, y), (px, py) in zip(a, b):
+            test.assertAlmostEqual(x, px, places=9, msg=str((label, index)))
+            test.assertAlmostEqual(y, py, places=9, msg=str((label, index)))
+
+
 def untrimmed(style, segment: str):
     """깎지 않은 윤곽: 중심선을 따라가는 육각형을 폰트 좌표로 옮긴 것."""
     corners = segments.bar_corners(SEGMENT_LINES[segment], style.stroke)
@@ -180,6 +224,107 @@ class GeometryTest(unittest.TestCase):
         same = dict(crossing, line=((38, -20), (38, 20)), rank=0)
         self.assertEqual(segments.trim_outlines([same, flat], 1.5)[0], segments.bar_corners(same["line"], 6))
 
+    def test_the_shared_trim_cases_cover_every_branch(self):
+        results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
+        whole = {case["label"]: [segments.bar_corners(s["line"], s["thickness"]) if s["kind"] == "bar" else None for s in case["shapes"]] for case in TRIM_CASES}
+        self.assertEqual(len(results), len(TRIM_CASES))  # 이름이 겹치지 않습니다
+        cut = {label for label in results if results[label] != whole[label]}
+        self.assertEqual(
+            cut,
+            {"한 줄로 놓인 두 막대", "앞쪽 끝 너머의 막대", "끝 너머에 비스듬히 놓인 막대", "뾰족한 끝의 옆에 있는 막대", "깎고 나면 남지 않는 막대",
+             "남지 않은 뒤에 또 겹치는 상대", "순서가 다른 두 막대", "세 순서가 이어진 막대", "막대 안의 작은 점", "막대 끝의 점"},
+        )
+        self.assertEqual([label for label in results if [] in results[label]], ["깎고 나면 남지 않는 막대", "남지 않은 뒤에 또 겹치는 상대"])
+        self.assertTrue(any(None in outlines for outlines in results.values()))
+        # 세 순서가 이어진 경우: 가운데 순서도, 마지막 순서도 깎입니다.
+        chain, plain = results["세 순서가 이어진 막대"], whole["세 순서가 이어진 막대"]
+        self.assertEqual(chain[0], plain[0])
+        self.assertNotEqual(chain[1], plain[1])
+        self.assertNotEqual(chain[2], plain[2])
+
+    def test_bars_that_meet_end_to_end_are_cut_across(self):
+        flat = {"kind": "bar", "line": ((0, 0), (40, 0)), "thickness": 18, "rank": 0}
+        # 한 줄로 놓인 두 막대: 뒤의 것이 앞의 것의 뾰족한 끝에서 틈만큼 물러납니다.
+        follower = {"kind": "bar", "line": ((44, 0), (80, 0)), "thickness": 18, "rank": 1}
+        kept, cut = segments.trim_outlines([flat, follower], 1.5)
+        self.assertEqual(kept, segments.bar_corners(flat["line"], 18))
+        self.assertAlmostEqual(min(x for x, _ in cut), 40 + 9 + 1.5)
+        self.assertAlmostEqual(max(x for x, _ in cut), 80 + 9)  # 반대쪽 끝은 그대로입니다
+        # 앞쪽 끝 너머에 있을 때도 같습니다.
+        before = dict(follower, line=((-40, 0), (-6, 0)))
+        self.assertAlmostEqual(max(x for x, _ in segments.trim_outlines([flat, before], 1.5)[1]), -(9 + 1.5))
+        # 가운데가 상대의 뾰족한 끝 안에 있으면 가로질러 놓인 것으로 보고 깎지 않습니다.
+        inside_tip = {"kind": "bar", "line": ((-10, -8), (2, 8)), "thickness": 6, "rank": 1}
+        self.assertEqual(segments.trim_outlines([flat, inside_tip], 1.5)[1], segments.bar_corners(inside_tip["line"], 6))
+        # 상대의 띠 안이어도 뾰족한 끝의 옆(도형 밖)에 있으면 깎습니다.
+        beside_tip = {"kind": "bar", "line": ((-12, 8), (4, 8)), "thickness": 6, "rank": 1}
+        self.assertAlmostEqual(max(x for x, _ in segments.trim_outlines([flat, beside_tip], 1.5)[1]), -(9 + 1.5))
+
+    def test_a_cut_that_leaves_nothing_gives_an_empty_outline(self):
+        flat = {"kind": "bar", "line": ((0, 0), (40, 0)), "thickness": 18, "rank": 0}
+        small = {"kind": "bar", "line": ((10, 12), (30, 12)), "thickness": 8, "rank": 1}
+        self.assertEqual(segments.trim_outlines([flat, small], 8)[1], [])
+        # 남은 것이 없으면 그 뒤의 상대는 보지 않습니다.
+        other = dict(flat, line=((0, 24), (40, 24)))
+        self.assertEqual(segments.trim_outlines([flat, small, other], 8)[1], [])
+        self.assertEqual(segments.trim_outlines([other, small, flat], 8)[1], [])
+        # 틈이 작으면 남습니다.
+        self.assertGreater(len(segments.trim_outlines([flat, small], 1)[1]), 2)
+        self.assertTrue(segments.too_little_left(small["line"], 8, []))
+        self.assertFalse(segments.too_little_left(small["line"], 8, segments.bar_corners(small["line"], 8)))
+
+    def test_equal_ranks_are_left_alone_whatever_the_rank(self):
+        first = {"kind": "bar", "line": ((0, 0), (40, 0)), "thickness": 18, "rank": 2}
+        second = {"kind": "bar", "line": ((20, 5), (60, 25)), "thickness": 18, "rank": 2}
+        whole = (segments.bar_corners(first["line"], 18), segments.bar_corners(second["line"], 18))
+        self.assertEqual(tuple(segments.trim_outlines([first, second], 1.5)), whole)
+        # 순서가 다르면 큰 쪽만 깎입니다.
+        a, b = segments.trim_outlines([first, dict(second, rank=3)], 1.5)
+        self.assertEqual(a, whole[0])
+        self.assertNotEqual(b, whole[1])
+        self.assertAlmostEqual(min(y for _, y in b), 9 + 1.5)
+
+    def test_dots_trim_the_bars_they_sit_in(self):
+        bar = {"kind": "bar", "line": ((0, 0), (40, 0)), "thickness": 18, "rank": 1}
+        # 막대 안에 든 작은 점: 막대는 점에서 자기 가운데 쪽으로 물러납니다.
+        cut, none = segments.trim_outlines([bar, {"kind": "dot", "at": (20, 3), "thickness": 2, "rank": 0}], 1.5)
+        self.assertIsNone(none)
+        self.assertAlmostEqual(max(y for _, y in cut), 3 - 1 - 1.5)
+        # 막대의 가운데가 점 안에 있으면 깎지 않습니다.
+        over = {"kind": "dot", "at": (20, 1), "thickness": 6, "rank": 0}
+        self.assertEqual(segments.trim_outlines([bar, over], 1.5)[0], segments.bar_corners(bar["line"], 18))
+        # 점의 순서가 막대보다 작아야 막대를 깎습니다.
+        tied = {"kind": "dot", "at": (44, 0), "thickness": 18, "rank": 1}
+        self.assertEqual(segments.trim_outlines([bar, tied], 1.5)[0], segments.bar_corners(bar["line"], 18))
+
+    def test_styles_that_trim_a_segment_away_are_refused(self):
+        # 틈이나 두께가 커서, 겹치는 쪽을 깎고 나면 대각선이 거의 남지 않는 값입니다.
+        worn = ({"gap": 9}, {"gap": 9.5}, {"gap": 10}, {"gap": 20}, {"stroke": 32, "advance": 1000}, {"stroke": 34.5, "advance": 1000}, {"stroke": 35, "advance": 1000})
+        for values in worn:
+            with self.assertRaises(ValueError, msg=str(values)) as caught:
+                SegmentStyle(**values)
+            self.assertIn("남지 않습니다", str(caught.exception), values)
+        for values in ({"gap": 8}, {"stroke": 30, "advance": 1000}, {"stroke": 24, "advance": 700}):
+            self.assertTrue(accepted(**values), values)
+        self.assertEqual(segments.MIN_KEPT, 0.1)
+
+    def test_accepted_styles_keep_every_segment_visible_and_apart(self):
+        # 받아들인 값에서는 세그먼트마다 넓이의 10분의 1쯤은 남고, 순서가 다른 세그먼트끼리는 겹치지 않습니다.
+        # (더 굵으면 세그먼트의 가운데가 다른 세그먼트 안에 들어가 깎지 않는 경우가 생깁니다 — 여기서는 두께 30까지 봅니다.)
+        checked = 0
+        for stroke in range(2, 31):
+            for gap in (0, 1.5, 4, 8):
+                if not accepted(stroke=stroke, advance=1000, gap=gap):
+                    continue
+                style = SegmentStyle(stroke=stroke, advance=1000, gap=gap)
+                for name in SEGMENT_LINES:
+                    full = abs(signed_area(untrimmed(style, name)))
+                    self.assertGreaterEqual(abs(signed_area(style.outline(name))), 0.08 * full, (stroke, gap, name))
+                pairs = style.overlapping_pairs()
+                self.assertTrue(all(segments.SEGMENT_RANK[a] == segments.SEGMENT_RANK[b] for a, b in pairs), (stroke, gap, pairs))
+                checked += 1
+        self.assertGreater(checked, 60)
+
     def test_style_changes_the_outline_only(self):
         thin, thick = SegmentStyle(stroke=4), SegmentStyle(stroke=12)
         self.assertLess(abs(signed_area(thin.outline("A"))), abs(signed_area(thick.outline("A"))))
@@ -246,6 +391,8 @@ class GeometryTest(unittest.TestCase):
             "어센더를 넘는 도형": {"scale": 6, "advance": 700},
             "세로 치수를 넘는 두께": {"stroke": 60, "advance": 2000},
             "음수 디센더": {"descent": -10},
+            "깎고 나면 대각선이 남지 않는 틈": {"gap": 12},
+            "깎고 나면 대각선이 남지 않는 두께": {"stroke": 34, "advance": 1000},
         }.items():
             with self.subTest(label):
                 with self.assertRaises(ValueError):
@@ -299,7 +446,7 @@ class StylePageTest(unittest.TestCase):
         self.assertEqual(list(data["glyphs"]), list(cells.GLYPH_MASKS))
         self.assertEqual({k: (tuple(a), tuple(b)) for k, (a, b) in data["lines"].items()}, SEGMENT_LINES)
         self.assertEqual(data["box"], {"left": segments.BOX_LEFT, "right": segments.BOX_RIGHT, "top": segments.BOX_TOP, "bottom": segments.BOX_BOTTOM})
-        self.assertEqual(data["limits"], {"maxStroke": segments.MAX_STROKE, "maxAdvance": segments.MAX_ADVANCE, "maxScale": segments.MAX_SCALE, "maxGap": segments.MAX_GAP})
+        self.assertEqual(data["limits"], {"maxStroke": segments.MAX_STROKE, "maxAdvance": segments.MAX_ADVANCE, "maxScale": segments.MAX_SCALE, "maxGap": segments.MAX_GAP, "minKept": segments.MIN_KEPT})
         self.assertEqual(data["rank"], segments.SEGMENT_RANK)
         self.assertEqual(data["defaults"], {"stroke": style.stroke, "advance": style.advance, "scale": style.scale, "ascent": style.ascent, "descent": style.descent, "gap": style.gap})
         self.assertEqual(data["jamo"]["compound"], dict(jamo.COMPOUND_FINALS))
@@ -334,10 +481,10 @@ class StylePageScriptTest(unittest.TestCase):
     STYLES = (
         [{}]
         + [{"stroke": stroke / 2, "advance": advance} for stroke in range(1, 49) for advance in (460, 475, 600, 645, 900)]
-        + [{"stroke": stroke, "advance": advance} for stroke in (0.01, 0.05, 0.13, 0.3, 30, 39, 40, 41, 50, 64, 65, 80, 164, 165) for advance in (900, 2000)]
+        + [{"stroke": stroke, "advance": advance} for stroke in (0.01, 0.05, 0.13, 0.3, 30, 31, 32, 34.5, 35, 36, 37, 39, 40, 41, 50, 64, 65, 80, 164, 165) for advance in (900, 2000)]
         + [{"advance": advance} for advance in (300, 459, 460, 461, 600.5, 32767, 32768, 70000)]
         + [{"stroke": 0}, {"stroke": 60}, {"stroke": -3}]
-        + [{"stroke": stroke, "advance": 640, "gap": gap} for stroke in (10, 14.5, 18, 21, 26) for gap in (0, 0.75, 1.5, 4, 20)]
+        + [{"stroke": stroke, "advance": 640, "gap": gap} for stroke in (10, 14.5, 18, 21, 26) for gap in (0, 0.75, 1.5, 4, 8, 9, 9.5, 10, 20)]
         + [{"gap": -1}, {"gap": 20.5}]
     )
     TEXTS = [
@@ -363,7 +510,7 @@ class StylePageScriptTest(unittest.TestCase):
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "input.json"
-            payload = {"styles": cls.STYLES, "texts": cls.TEXTS, "values": cls.VALUES, "saved": cls.SAVED, "fallback": cls.FALLBACK}
+            payload = {"styles": cls.STYLES, "texts": cls.TEXTS, "values": cls.VALUES, "saved": cls.SAVED, "fallback": cls.FALLBACK, "trims": TRIM_CASES}
             path.write_text(json.dumps(payload), encoding="utf-8")
             done = subprocess.run([NODE, str(PARITY_SCRIPT), str(PAGE), str(path)], capture_output=True, text=True, encoding="utf-8", check=True)
         cls.result = json.loads(done.stdout)
@@ -384,6 +531,12 @@ class StylePageScriptTest(unittest.TestCase):
             self.assertEqual(result["outlines"], expected, values)
         self.assertGreater(valid, 100)
         self.assertGreater(invalid, 20)
+
+    def test_trimming_cases_match_the_python_side(self):
+        # 깎기 계산의 갈림길마다: 페이지의 계산과 Python의 계산이 같은 윤곽을 냅니다.
+        self.assertEqual(len(self.result["trims"]), len(TRIM_CASES))
+        for case, theirs in zip(TRIM_CASES, self.result["trims"]):
+            assert_same_outlines(self, theirs, segments.trim_outlines(case["shapes"], case["gap"]), case["label"])
 
     def test_lit_segments_match_the_glyph_table(self):
         for key, mask in cells.GLYPH_MASKS.items():

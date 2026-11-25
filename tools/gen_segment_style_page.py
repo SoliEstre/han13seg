@@ -65,6 +65,7 @@ def page_data() -> dict:
             "maxAdvance": segments.MAX_ADVANCE,
             "maxScale": segments.MAX_SCALE,
             "maxGap": segments.MAX_GAP,
+            "minKept": segments.MIN_KEPT,
         },
         # 페이지가 열릴 때 자기 계산을 이 좌표들과 맞춰 봅니다.
         "check": [_reference(values) for values in CHECK_STYLES],
