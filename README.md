@@ -2,7 +2,7 @@
 
 한글 13세그먼트 표기 체계 — 규격, 변환 코어, 전용 폰트, 하드웨어 연계.
 
-> **상태: 준비 중.** 글리프 40종은 확정됐고, 폰트는 개발 빌드가 나옵니다. 폰트의 이름과 라이선스, 숫자 · 영문의 처리, 세그먼트의 생김새, 이진 포맷은 아직 정해지지 않았습니다. 공개 API와 파일 형식이 바뀔 수 있습니다.
+> **상태: 준비 중.** 글리프 40종은 확정됐고, 폰트는 개발 빌드가 나옵니다. 영문 · 숫자 · 기호(ASCII)의 글리프도 정해져 폰트에 듭니다. 폰트의 이름과 라이선스, 세그먼트의 끝 모양, 이진 포맷은 아직 정해지지 않았습니다. 공개 API와 파일 형식이 바뀔 수 있습니다.
 
 ## 무엇인가
 
@@ -30,13 +30,16 @@
 | 경로 | 내용 | 상태 |
 |---|---|---|
 | `spec/glyphs/hangul-13seg-glyphs.json` | 글리프 정의. 모든 파생물의 단일 공급원 | 확정 |
+| `spec/glyphs/ascii-13seg-glyphs.json` · `ascii-14seg-glyphs.json` · `ascii-16seg-glyphs.json` | 영문 · 숫자 · 기호(인쇄되는 ASCII 94자)의 글리프 정의. 세그먼트의 수마다 파일 하나 | |
 | `src/han13seg/` | 글리프 검증기와 변환 코어 (Python) | 개발 중 |
 | `src/han13seg/font.py` | 폰트 빌더 (TrueType · WOFF2) | 개발 빌드 |
 | `src/han13seg/segments.py` | 세그먼트의 위치와 생김새 (폰트와 조정 도구가 함께 씁니다) | |
 | `src/han13seg/segsystem.py` | 세그먼트 작업대가 내보낸 파일(세그먼트 체계 · 글리프)을 읽고 검사합니다 | 시험판 |
+| `src/han13seg/asciitable.py` | 패키지에 든 ASCII 글리프 표 (세그먼트의 수 13 · 14 · 16마다) | 시험판 |
 | `tools/segment-style/index.html` | 세그먼트 생김새 조정 도구. 브라우저에서 바로 엽니다 | |
 | `tools/segment-lab/index.html` | 세그먼트 작업대: 영문 · 숫자 · 기호의 글리프 에디터와 세그먼트 디자이너. 브라우저에서 바로 엽니다 | 시험판 |
 | `tools/gen_glyph_table.py` | 글리프 정의에서 코드가 쓰는 표를 만드는 스크립트 | |
+| `tools/gen_ascii_table.py` | ASCII 글리프 정의에서 코드가 쓰는 표를 만드는 스크립트 | |
 | `tools/glyph-editor/index.html` | 글리프 에디터. 브라우저에서 바로 엽니다 | v0.1 |
 | `tests/` | 테스트 | |
 | 렌더러 · 펌웨어 · 규격 문서 | — | 예정 |
@@ -110,7 +113,7 @@ python -m han13seg validate spec/glyphs/hangul-13seg-glyphs.json
 
 ## 폰트
 
-폰트만 지정하면 일반 한글 텍스트가 13세그 칸으로 보입니다. 텍스트 자체는 바뀌지 않으므로 복사와 검색은 원문 그대로입니다.
+폰트만 지정하면 일반 한글 텍스트가 13세그 칸으로 보입니다. 영문 · 숫자 · 기호는 16세그먼트 칸으로 보입니다. 텍스트 자체는 바뀌지 않으므로 복사와 검색은 원문 그대로입니다.
 
 ```sh
 pip install -e ".[font]"
@@ -134,12 +137,13 @@ python -m han13seg font --out build/font
 | 이미 분해된 결합형 자모 (NFD) | 칸 글리프에 바로 대응합니다. 겹받침은 두 칸으로 풉니다 |
 | 호환 자모 (ㅋㅋ · ㄳ) | 칸 글리프에 바로 대응합니다. 겹자음은 두 칸으로 풉니다 |
 | 공백 | 빈 칸 |
-| 그 밖의 글자 (숫자 · 영문 · 문장부호) | 폰트에 없습니다. 다른 폰트로 넘어갑니다 |
+| 영문 · 숫자 · 기호 (인쇄되는 ASCII) | 칸 글리프에 바로 대응합니다. 마침표 · 쉼표는 앞 칸에 붙을 수 있으면 붙습니다 (아래 "영문 · 숫자 · 기호") |
+| 그 밖의 글자 | 폰트에 없습니다. 다른 폰트로 넘어갑니다 |
 
-- 모든 칸의 폭이 같습니다(0.58em).
+- 모든 칸의 폭이 같습니다(0.58em). 앞 칸에 붙은 마침표 · 쉼표만 폭이 없습니다.
 - 완성형 음절에서 나온 칸들은 한 덩어리로 다뤄집니다. `letter-spacing`을 주면 간격이 칸마다가 아니라 음절마다 들어갑니다. 이미 분해된 텍스트에서는 브라우저마다 다릅니다(Chrome · Firefox는 음절마다, Safari는 칸마다).
 - `font-feature-settings`로 `ccmp`를 끄면 음절이 풀리지 않고, 음절마다 작은 마름모가 보입니다.
-- 같은 글리프 정의와 같은 설정으로 만들면 같은 파일이 나옵니다. 버전 문자열에 글리프 정의의 해시 앞자리가 들어갑니다.
+- 같은 글리프 정의와 같은 설정으로 만들면 같은 파일이 나옵니다. 버전 문자열에 글리프 정의(한글 · ASCII)의 해시 앞자리가 들어갑니다.
 - 세그먼트의 생김새(두께 · 끝 모양 · 칸 폭)는 `han13seg.segments.SegmentStyle`, 폰트의 이름은 `han13seg.font.FontNames`로 바꿉니다. 세그먼트의 두께와 칸 폭은 정해진 값이고(두께 18 · 칸 폭 580), 끝 모양 · 틈 · 폰트의 이름은 잠정값입니다.
 - 이 두께에서는 안쪽 세그먼트(가운데 세로 · 대각선)가 8자 테두리와 겹칩니다. **겹치는 쪽을 깎아** 그립니다: 8자 테두리(A–G)는 그대로 두고, 가운데 세로(I · L)는 테두리에 닿는 쪽을, 대각선(H · J · K · M)은 테두리와 가운데 세로에 닿는 쪽을 깎습니다(`han13seg.segments.SEGMENT_RANK`). 깎은 자리에는 틈(`SegmentStyle.gap`, 기본 1.5)을 둡니다. 겹치지 않는 굵기에서는 아무것도 깎이지 않습니다. 아주 굵어서 8자 테두리끼리 겹칠 때는 깎지 않고(순서가 같은 세그먼트끼리는 깎지 않습니다), 그런 글리프에 윤곽이 겹친다는 표시(OVERLAP_SIMPLE)를 답니다. 틈이나 두께가 커서 **깎고 나면 원래 넓이의 10분의 1도 남지 않는 세그먼트**가 생기는 값은 받지 않습니다(기본 두께에서는 틈 9부터, 기본 틈에서는 두께 32쯤부터) — 켜진 것과 꺼진 것을 가려 볼 수 없게 되기 때문입니다.
 - 전각 공백(U+3000) 같은 다른 공백 문자와 한글 채움 문자(U+115F · U+1160 · U+3164)는 아직 폰트에 없습니다. 텍스트 엔진에 따라 칸과 다른 폭으로 그려지거나 다른 폰트로 넘어갑니다.
@@ -175,20 +179,27 @@ python -m han13seg font --ghost-alpha 0.15 --out build/font   # 옅은 정도를
 - 확인한 환경: Windows의 Chrome · Edge · Firefox(옅은 층이 켜진 세그먼트 아래에 그려지는지 · 켜진 세그먼트가 글자색인지 · 빈 칸을 화면의 색으로 확인. Firefox의 빈 칸은 위의 장식선을 준 경우와 글자에 붙은 공백에서), DirectWrite · WPF(폭). Safari에서는 지금의 구조로는 아직 확인하지 못했습니다.
 - 이름(`Han13Seg Ghost`)과 옅은 정도는 잠정값입니다. Python에서는 `han13seg.font.write_font(out, ghost=GhostLayer(alpha=0.15))`.
 
-### 영문 · 숫자 · 기호 넣기 (시험판)
+### 영문 · 숫자 · 기호
 
-세그먼트 작업대에서 정해 내보낸 글리프 파일을 주면, 인쇄되는 ASCII(U+0021–U+007E)가 폰트에 함께 들어갑니다. 주지 않으면 지금처럼 한글과 공백만 듭니다.
+인쇄되는 ASCII(U+0021–U+007E) 94자가 폰트에 함께 듭니다. 한글(13세그먼트)과 구분되도록, 더 잘게 나눈 **16세그먼트**로 그립니다(위 · 아래 · 가운데 가로가 둘로 나뉜 모습).
 
 ```sh
-python -m han13seg font --ascii ascii16seg.json --out build/font                    # 가장 세밀한 단계로
-python -m han13seg font --ascii ascii13seg.json --ascii-level 13 --out build/font   # 13세그먼트 단계로
-python -m han13seg font --ghost --ascii ascii16seg.json --out build/font            # 꺼진 세그먼트 폰트에도
+python -m han13seg font --out build/font                          # 기본: ASCII는 16세그먼트
+python -m han13seg font --ascii-level 13 --out build/font         # 13세그먼트 단계로 (14도 있습니다)
+python -m han13seg font --no-ascii --out build/font               # 한글과 공백만
+python -m han13seg font --ascii my-glyphs.json --out build/font   # 세그먼트 작업대에서 내보낸 다른 파일의 글리프로
 ```
 
-- 글리프는 그 단계에서 보이는 세그먼트로 그립니다(16이면 위 · 아래 · 가운데 가로가 둘로 나뉜 모습). 겹치는 세그먼트를 깎는 것은 한글과 같습니다.
-- 켜진 자리가 모두 추가(+) 묶음인 글자(마침표 · 쉼표)는 **폭이 없고**, 앞 칸과 다음 칸 사이에 그려집니다. 하드웨어에서 "16 + 2"가 한 자리인 것을 따른 잠정 동작입니다. 줄의 맨 앞에 오면 점의 절반이 줄 밖으로 나갑니다.
-- 꺼진 세그먼트 폰트에서는 ASCII 칸에 그 단계의 세그먼트 전부(추가 묶음 포함)가 옅게 깔립니다.
-- 파일은 만들 때 읽습니다. 글리프의 값은 이 레포에 들어 있지 않습니다. Python에서는 `han13seg.segsystem.load(path)`로 읽어 `han13seg.font.AsciiGlyphs(glyphs, level)`로 넘깁니다.
+- 글리프는 `spec/glyphs/ascii-13seg-glyphs.json` · `ascii-14seg-glyphs.json` · `ascii-16seg-glyphs.json`이 정합니다(세그먼트의 수마다 파일 하나). 코드가 쓰는 표(`src/han13seg/_ascii_table.py`)는 거기서 만든 생성물이고, 손으로 고치지 않습니다: `python tools/gen_ascii_table.py`로 다시 만들고 `--check`로 대조합니다.
+- 그 단계에서 보이는 세그먼트로 그립니다. 겹치는 세그먼트를 깎는 것은 한글과 같습니다.
+- **마침표 · 쉼표**(켜진 자리가 모두 추가(+) 묶음인 글자)는 앞 칸에 붙을 수 있으면 **폭 없이** 앞 칸과 다음 칸 사이에 그려집니다. 하드웨어에서 "16 + 2"가 한 자리인 것을 따른 잠정 동작입니다. 붙을 수 없으면 제 칸을 가집니다:
+  - 줄이나 글 조각의 맨 앞에 있을 때
+  - 앞 칸에 이미 하나가 붙었을 때 (`...`은 점 셋으로 보입니다)
+  - 앞 칸이 같은 세그먼트를 이미 켜고 있을 때
+  - `ccmp`가 꺼졌거나, 앞 글자와 다른 폰트 · 다른 글 조각으로 나뉘었을 때
+- 이 규칙은 세그먼트 작업대의 미리보기와 같습니다. 한글의 칸과 빈 칸 뒤에도 붙습니다.
+- 꺼진 세그먼트 폰트(`--ghost`)에도 함께 듭니다. ASCII 칸에는 그 단계의 세그먼트 전부(추가 묶음 포함)가 옅게 깔립니다.
+- Python에서는 `han13seg.asciitable.table(16)`으로 표를 읽습니다. 폰트 빌더에는 `write_font(out)`(기본) · `write_font(out, ascii=AsciiGlyphs.builtin(13))` · `write_font(out, ascii=None)`(넣지 않기)처럼 넘기고, 파일에서 읽은 글리프는 `AsciiGlyphs(han13seg.segsystem.load(path), level)`로 넘깁니다.
 - 변환 코어(`encode` · `decode`)는 아직 ASCII를 다루지 않습니다.
 
 ### 세그먼트의 생김새 조정
@@ -234,7 +245,7 @@ python -m han13seg font --gap 3 --out build/font     # 깎은 자리의 틈을 �
 
 세그먼트의 좌표는 글리프 에디터와 같은 칸(가로 4–96, 세로 4–168)을 씁니다. 막대의 뾰족한 끝은 중심선의 끝점보다 두께의 절반만큼 더 나갑니다. 자른 조각은 자른 자리에서 "끝 여백"만큼 물러나는데, 처음 값 10은 기존 세그먼트가 모서리에서 물러난 만큼과 같습니다.
 
-이 페이지는 생성물입니다. `tools/segment-lab/`의 `template.html`(틀) · `core.js`(계산) · `ui.js`(화면)를 고쳤거나, `SegmentStyle`의 기본값 · 글리프 JSON을 바꿨으면 `python tools/gen_segment_lab_page.py`로 다시 만듭니다(글리프 JSON을 바꿨을 때는 `python tools/gen_glyph_table.py`를 먼저). 폰트는 아직 이 파일들을 읽지 않습니다.
+이 페이지는 생성물입니다. `tools/segment-lab/`의 `template.html`(틀) · `core.js`(계산) · `ui.js`(화면)를 고쳤거나, `SegmentStyle`의 기본값 · 글리프 JSON을 바꿨으면 `python tools/gen_segment_lab_page.py`로 다시 만듭니다(글리프 JSON을 바꿨을 때는 `python tools/gen_glyph_table.py`를 먼저). 작업대에서 내보낸 글리프 파일은 폰트 빌더가 읽습니다(위의 "영문 · 숫자 · 기호").
 
 ## 글리프 검증
 

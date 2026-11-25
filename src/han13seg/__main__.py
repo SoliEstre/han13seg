@@ -5,6 +5,8 @@
     python -m han13seg decode <셀 ...>       # encode가 출력한 둘째 줄의 16진 값을 넣습니다
     python -m han13seg font --out build/font # 폰트(.ttf · .woff2)를 만듭니다. fontTools가 필요합니다
     python -m han13seg font --stroke 9 --advance 640   # 세그먼트의 두께와 칸 폭을 바꿔서 만듭니다
+    python -m han13seg font --ascii-level 13 # 영문 · 숫자 · 기호를 13세그먼트 단계로 (기본 16)
+    python -m han13seg font --no-ascii       # 한글과 공백만
 
 끝낼 때의 코드: 0 = 성공 · 1 = 검증 실패 또는 변환할 수 없는 입력 · 2 = 파일을 열 수 없음 또는 잘못된 사용법.
 """
@@ -92,23 +94,37 @@ def _font(args: argparse.Namespace) -> int:
     except ValueError as error:
         print(f"이 값으로는 폰트를 만들 수 없습니다: {error}", file=sys.stderr)
         return 2
-    ascii_set = None
-    if args.ascii is not None:
-        try:
+    if args.no_ascii and (args.ascii is not None or args.ascii_level is not None):
+        print("--no-ascii는 --ascii · --ascii-level과 함께 쓸 수 없습니다", file=sys.stderr)
+        return 2
+    try:
+        if args.no_ascii:
+            ascii_set = None
+        elif args.ascii is None:
+            # 패키지에 든 표. 세그먼트의 수(13 · 14 · 16)로 고르고, 주지 않으면 기본 단계입니다.
+            ascii_set = font.AsciiGlyphs.builtin(args.ascii_level) if args.ascii_level is not None else font.DEFAULT_ASCII
+        else:
             from . import segsystem
 
             loaded = segsystem.load(args.ascii)
             level = None
             if args.ascii_level is not None:
-                # 세그먼트의 수(13 · 14 · 16)로 단계를 고릅니다
-                counts = [plain for plain, _ in loaded.system.counts()]
-                if args.ascii_level not in counts:
-                    raise ValueError(f"이 파일에는 {args.ascii_level}세그먼트 단계가 없습니다 (있는 것: {', '.join(map(str, counts))})")
-                level = counts.index(args.ascii_level)
+                # 세그먼트의 수로 단계를 고릅니다. 그 수인 단계가 하나일 때만 고를 수 있습니다.
+                counts = loaded.system.counts()
+                labels = ", ".join(f"{plain}+{extra}" if extra else str(plain) for plain, extra in counts)
+                matches = [level for level, (plain, _) in enumerate(counts) if plain == args.ascii_level]
+                if not matches:
+                    raise ValueError(f"이 파일에는 {args.ascii_level}세그먼트 단계가 없습니다 (있는 것: {labels})")
+                if len(matches) > 1:
+                    raise ValueError(
+                        f"이 파일에는 {args.ascii_level}세그먼트인 단계가 여럿이라 수로는 고를 수 없습니다 (있는 것: {labels}). "
+                        "--ascii-level 없이 만들면 가장 세밀한 단계로 만들어집니다"
+                    )
+                level = matches[0]
             ascii_set = font.AsciiGlyphs(loaded, level)
-        except ValueError as error:
-            print(f"ASCII 글리프를 쓸 수 없습니다: {error}", file=sys.stderr)
-            return 2
+    except ValueError as error:
+        print(f"ASCII 글리프를 쓸 수 없습니다: {error}", file=sys.stderr)
+        return 2
     try:
         paths = font.write_font(args.out, style=style, ghost=ghost, ascii=ascii_set)
     except ValueError as error:  # 글리프의 도형을 만들 수 없는 경우
@@ -173,8 +189,9 @@ def main(argv: list[str] | None = None) -> int:
     font.add_argument("--gap", type=float, help="겹치는 세그먼트를 깎아 낼 때 두는 틈 (기본값은 SegmentStyle에 있습니다)")
     font.add_argument("--ghost", action="store_true", help="꺼진 세그먼트가 옅게 보이는 폰트를 만듭니다 (Han13Seg Ghost)")
     font.add_argument("--ghost-alpha", type=float, metavar="0-1", help="옅은 층의 진하기. 주면 --ghost도 켜집니다 (기본 0.25)")
-    font.add_argument("--ascii", metavar="FILE", help="세그먼트 작업대가 내보낸 글리프 파일. 한글이 아닌 글자(ASCII)를 폰트에 넣습니다")
-    font.add_argument("--ascii-level", type=int, metavar="N", help="ASCII를 몇 세그먼트로 그릴지 (예: 13 · 14 · 16). 기본은 가장 세밀한 단계")
+    font.add_argument("--ascii", metavar="FILE", help="한글이 아닌 글자(ASCII)의 글리프를 이 파일에서 읽습니다 (세그먼트 작업대가 내보낸 파일). 기본은 패키지에 든 표")
+    font.add_argument("--ascii-level", type=int, metavar="N", help="ASCII를 몇 세그먼트로 그릴지 (13 · 14 · 16). 기본은 16. 파일을 줬을 때의 기본은 그 파일의 가장 세밀한 단계")
+    font.add_argument("--no-ascii", action="store_true", help="ASCII를 넣지 않습니다 (한글과 공백만)")
     font.set_defaults(run=_font)
 
     args = parser.parse_args(argv)

@@ -180,7 +180,7 @@ class CoreScriptTest(unittest.TestCase):
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as directory:
             cases = Path(directory) / "cases.json"
-            cases.write_text(json.dumps(TRIM_CASES), encoding="utf-8")
+            cases.write_text(json.dumps({"trims": TRIM_CASES}), encoding="utf-8")
             run = subprocess.run(
                 [NODE, str(CHECK_SCRIPT), str(PAGE), str(CORE), str(cases)], capture_output=True, encoding="utf-8", timeout=120
             )

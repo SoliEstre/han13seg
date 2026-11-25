@@ -1,6 +1,8 @@
 // 세그먼트 작업대의 계산 구간(tools/segment-lab/core.js)을 Node.js에서 돌립니다.
 // 사용: node segment_lab_check.mjs <index.html> <core.js> [cases.json]   → 표준 출력에 JSON {checks: [{name, ok, detail}], facts: {...}}
-//   cases.json(없어도 됩니다): [{shapes, gap}, ...] — 깎기 계산을 그대로 돌려 facts.trimCases에 담습니다.
+//   cases.json(없어도 됩니다): {trims: [{shapes, gap}, ...], attach: {glyphs: [{code, atoms}, ...], texts: [...]}}
+//     trims — 깎기 계산을 그대로 돌려 facts.trimCases에 담습니다.
+//     attach — 그 글리프(지어낸 것)를 처음 체계에 놓고, 문장마다 미리보기의 칸을 풀어 facts.attach에 담습니다.
 //   checks: 여기서 직접 확인한 것들.  facts: 테스트(Python)가 자기 쪽 값과 맞춰 볼 것들.
 //   페이지에서는 값(DATA)만 JSON으로 읽고, 계산 구간은 파일을 모듈로 불러옵니다. 페이지에 든 계산 구간이
 //   그 파일과 같은지는 테스트(Python)가 따로 봅니다.
@@ -14,7 +16,8 @@ const line = page.split(/\r?\n/).find(text => text.startsWith('const DATA = ') &
 if (!line) throw new Error('페이지에서 DATA를 찾을 수 없습니다');
 const DATA = JSON.parse(line.slice('const DATA = '.length, -1));
 const C = createRequire(import.meta.url)(resolve(process.argv[3]));
-const TRIM_CASES = process.argv[4] ? JSON.parse(readFileSync(process.argv[4], 'utf8')) : [];
+const INPUT = process.argv[4] ? JSON.parse(readFileSync(process.argv[4], 'utf8')) : {};
+const TRIM_CASES = INPUT.trims || [];
 
 const checks = [];
 const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
@@ -659,6 +662,14 @@ const facts = {
       {kind: 'bar', line: [[10, 86], [90, 86.5]], thickness: 5, rank: 4},
     ];
     return {shapes, gap: 2.25, outlines: C.trimOutlines(shapes, 2.25)};
+  })(),
+  // 미리보기가 문장을 칸으로 푸는 규칙 — 마침표 · 쉼표가 앞 칸에 붙는지 (폰트가 같은 규칙으로 풀어야 합니다)
+  attach: (() => {
+    if (!INPUT.attach) return [];
+    const doc = INPUT.attach.glyphs.reduce((made, item) => C.setGlyph(made, item.code, item.atoms), fresh());
+    const top = {level: doc.system.levels - 1, extra: true, rule: 'any'};
+    return INPUT.attach.texts.map(text => C.layout(doc, text, top, true, DATA.hangul)
+      .map(cell => [cell.type, cell.type === 'hangul' ? cell.key : (cell.code === undefined ? null : cell.code), cell.marks]));
   })(),
   // 깎임 순서가 없던 때의 파일을 읽으면 (Python의 판독 모듈이 같은 순서를 줘야 합니다)
   legacyRanks: C.LEGACY_RANKS,
