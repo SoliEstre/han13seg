@@ -596,6 +596,14 @@ check('깎고 나면 거의 남지 않는 세그먼트를 알려 줍니다', () 
     eq(C.wornOut(C.frontier(moved.system, 0, true), style.stroke, style.gap, style.minKept), ['G']),
   );
 });
+check('체계의 이름은 글자 단위로 60자까지입니다', () => {
+  const face = String.fromCodePoint(0x1F600);
+  return all(
+    eq(Array.from(C.setName(fresh(), face.repeat(59) + 'ab').system.name).length, 60),
+    eq(C.setName(fresh(), face.repeat(59) + 'ab').system.name, face.repeat(59) + 'a'), // 한 글자가 반으로 잘리지 않습니다
+    eq(C.setName(fresh(), 'x'.repeat(61)).system.name.length, 60),
+  );
+});
 check('점도 깎임 순서를 가지고, 고칠 수 있습니다', () => {
   let doc = C.toDot(fresh(), 'H'); // 대각선(순서 2)을 점으로 바꾸면 순서를 그대로 가집니다
   const kept = C.segmentMap(doc.system).get('H').rank;
@@ -745,6 +753,9 @@ const facts = {
     return INPUT.attach.texts.map(text => C.layout(doc, text, top, true, DATA.hangul)
       .map(cell => [cell.type, cell.type === 'hangul' ? cell.key : (cell.code === undefined ? null : cell.code), cell.marks]));
   })(),
+  // 체계의 이름을 자르는 자리 (Python과 같아야 합니다: 글자 단위로 60자)
+  names: ['x'.repeat(61), String.fromCodePoint(0x1F600).repeat(59) + 'ab', 'a' + String.fromCodePoint(0x1F600).repeat(30), '짧은 이름']
+    .map(name => ({name, kept: C.normalizeSystem(Object.assign(C.exportSystem(fresh(), 'now'), {name})).name})),
   // 깎임 순서가 없던 때의 파일을 읽으면 (Python의 판독 모듈이 같은 순서를 줘야 합니다)
   legacyRanks: C.LEGACY_RANKS,
   legacy: (() => {

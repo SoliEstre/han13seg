@@ -57,8 +57,9 @@ def _segment(item) -> str:
         parts.append(f'"at": [{item.at[0]!r}, {item.at[1]!r}]')
     if item.weight != 1:
         parts.append(f'"weight": {item.weight!r}')
-    if item.rank != 0:
-        parts.append(f'"rank": {item.rank!r}')
+    # 깎임 순서는 0이어도 적습니다. 순서가 하나도 적히지 않은 체계는 그 항목이 생기기 전의 파일로 읽히므로,
+    # 0을 빼면 "순서가 모두 0"인 정본이 표를 거치면서 옛 파일의 순서로 바뀝니다.
+    parts.append(f'"rank": {item.rank!r}')
     if item.parent is not None:
         parts.append(f'"parent": "{item.parent}"')
     if item.split is not None:
@@ -74,9 +75,11 @@ def _entry(count: int, path: Path) -> tuple[list[str], int]:
     """파일 하나를 읽어 생성물의 한 항목(줄의 목록)과 글리프의 수를 만듭니다."""
     try:
         raw = path.read_bytes()
-        data = json.loads(raw.decode("utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
+        data = segsystem.loads(raw.decode("utf-8-sig"))  # 판독 모듈과 같은 방식으로 읽습니다 (맨 앞의 BOM은 있어도 됩니다)
+    except (OSError, UnicodeDecodeError) as error:
         raise ValueError(f"{path.name}: 읽을 수 없습니다: {error}") from None
+    except ValueError as error:
+        raise ValueError(f"{path.name}: {error}") from None
     try:
         glyphs = segsystem.parse(data)
     except ValueError as error:
@@ -156,8 +159,9 @@ def main(argv: list[str]) -> int:
         print(f"생성물을 만들 수 없습니다: {error}", file=sys.stderr)
         return 1
     if args.check:
-        current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
-        if current != content:
+        # 바이트로 견줍니다. 줄 끝이나 끝의 빈 줄만 달라도 다른 것입니다.
+        current = TARGET.read_bytes() if TARGET.exists() else b""
+        if current != content.encode("utf-8"):
             print("생성물이 정본과 다릅니다. python tools/gen_ascii_table.py 로 다시 만드세요.")
             return 1
         print("생성물이 정본과 같습니다.")

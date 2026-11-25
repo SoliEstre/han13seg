@@ -107,6 +107,46 @@ class SystemTest(unittest.TestCase):
             self.assertEqual(accepted(change), expected, index)
 
 
+class ReadingTest(unittest.TestCase):
+    """파일의 글을 읽는 자리: 작업대(브라우저)가 받지 않는 것은 여기서도 받지 않습니다."""
+
+    def test_only_standard_json_is_read(self):
+        self.assertEqual(segsystem.loads('{"a": [1, 2.5, "x", null, true]}'), {"a": [1, 2.5, "x", None, True]})
+        for text in ('{"a": NaN}', '{"a": Infinity}', '[-Infinity]', "{", "", "[" * 200000, "{'a': 1}"):
+            with self.assertRaises(ValueError, msg=text[:20]):
+                segsystem.loads(text)
+        text = json.dumps(sample())
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "glyphs.json"
+            for bad in (text.replace('"rule"', '"x": NaN, "rule"'), "[" * 200000):  # 읽지 않는 자리에 있어도 거절합니다
+                path.write_text(bad, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    segsystem.load(path)
+
+    def test_the_inset_is_checked_like_the_lab_checks_it(self):
+        def accepted(change) -> bool:
+            data = sample()
+            change(data["system"])
+            try:
+                segsystem.parse(data)
+            except ValueError:
+                return False
+            return True
+
+        for value in (0, 40, 10.5, 3.0):
+            self.assertTrue(accepted(lambda system, value=value: system.update(inset=value)), value)
+        self.assertTrue(accepted(lambda system: system.pop("inset", None)))  # 없으면 처음 값
+        for value in (41, -1, None, "10", True, float("nan"), [10]):
+            self.assertFalse(accepted(lambda system, value=value: system.update(inset=value)), repr(value))
+
+    def test_long_names_are_cut_by_characters(self):
+        face = chr(0x1F600)
+        for name, kept in (("가" * 61, "가" * 60), (face * 59 + "ab", face * 59 + "a"), ("짧은 이름", "짧은 이름"), (5, "")):
+            data = sample()
+            data["system"]["name"] = name
+            self.assertEqual(segsystem.parse(data).system.name, kept)
+
+
 class LegacyRankTest(unittest.TestCase):
     """깎임 순서(`rank`)가 생기기 전에 내보낸 파일: 세그먼트 어디에도 rank가 없습니다."""
 
@@ -372,6 +412,9 @@ class LegacyParityTest(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr[-800:])
         facts = json.loads(run.stdout)["facts"]
         self.assertEqual(facts["legacyRanks"], segsystem.LEGACY_RANKS)
+        # 긴 이름을 자르는 자리도 같습니다(글자 단위).
+        self.assertEqual([case["kept"] for case in facts["names"]], [segsystem.parse_system(dict(facts["legacy"][0]["raw"], name=case["name"])).name for case in facts["names"]])
+        self.assertTrue(any(case["kept"] != case["name"] for case in facts["names"]))
         self.assertGreaterEqual(len(facts["legacy"]), 3)
         for case in facts["legacy"]:
             ours = {item.id: item.rank for item in segsystem.parse_system(case["raw"]).segments}

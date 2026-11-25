@@ -74,8 +74,9 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     content = render()
     if args.check:
-        current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
-        if current != content:
+        # 바이트로 견줍니다. 줄 끝이나 끝의 빈 줄만 달라도 다른 것입니다.
+        current = TARGET.read_bytes() if TARGET.exists() else b""
+        if current != content.encode("utf-8"):
             print("생성물이 정본과 다릅니다. python tools/gen_glyph_table.py 로 다시 만드세요.")
             return 1
         print("생성물이 정본과 같습니다.")

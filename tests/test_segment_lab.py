@@ -164,6 +164,14 @@ class PageDataTest(unittest.TestCase):
         lowest = max(point[1] for point in extra[1]["line"]) + style.stroke * extra[1]["weight"] / 2
         self.assertLessEqual((lowest - segments.BOX_BOTTOM) * style.scale, style.descent)
 
+    def test_the_saved_state_always_carries_the_ranks(self):
+        # 브라우저에 저장할 때도 깎임 순서를 언제나 적어야 합니다(`storedDoc`). 그러지 않으면, 순서를 모두 0으로 둔
+        # 작업 내용이 다시 열 때 "옛 것"으로 읽혀 처음 체계의 순서로 돌아갑니다.
+        ui = UI.read_text(encoding="utf-8")
+        self.assertIn("localStorage.setItem(STORE_KEY, JSON.stringify({doc: storedDoc(doc), view}))", ui)
+        self.assertEqual(ui.count("localStorage.setItem("), 1)
+        self.assertIn("doc = normalizeDoc(saved.doc);", ui)
+
     def test_no_ascii_glyph_ships_with_the_page(self):
         # 어느 세그먼트를 켜는지는 작업대에서 정해 내보내는 것이고, 페이지에 미리 넣어 두지 않습니다.
         data = page_data()
@@ -209,7 +217,7 @@ class CoreScriptTest(unittest.TestCase):
 
     def test_every_check_passes(self):
         checks = self.result["checks"]
-        self.assertGreaterEqual(len(checks), 52)
+        self.assertGreaterEqual(len(checks), 53)
         self.assertEqual([f"{check['name']}: {check['detail']}" for check in checks if not check["ok"]], [])
 
     def test_the_script_read_the_same_page_data(self):

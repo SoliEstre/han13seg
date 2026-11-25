@@ -183,6 +183,58 @@ class GeneratorTest(unittest.TestCase):
         with self.assertRaises(TypeError):
             built.glyphs.no_extra[46] = ()
 
+    def test_ranks_are_written_even_when_they_are_zero(self):
+        # 순서가 모두 0인 정본: 표에 순서가 하나도 적히지 않으면, 읽을 때 "옛 파일"로 보고 처음 체계의 순서를 줍니다.
+        data = sample(exportedAt=EXPORTED_AT)
+        for item in data["system"]["segments"]:
+            item["rank"] = 0
+        parsed = segsystem.parse(data)
+        self.assertFalse(any(item.rank for item in parsed.system.segments))
+        generator = load_generator()
+        text = generator.render({16: self.source(data)})
+        self.assertEqual(text.count('"rank": 0'), len(parsed.system.segments))
+        built = asciitable._build(16, self.tables({16: self.source(data)})[16])
+        self.assertEqual(built.glyphs.system, parsed.system)
+        self.assertFalse(any(item.rank for item in built.glyphs.system.segments))
+        # 순서가 적힌 정본도 그대로입니다.
+        ranked = asciitable._build(16, self.tables({16: self.source(sample(exportedAt=EXPORTED_AT))})[16])
+        self.assertEqual({item.id: item.rank for item in ranked.glyphs.system.segments if item.rank}, segsystem.LEGACY_RANKS)
+
+    def test_the_rule_and_a_split_at_the_first_level_survive(self):
+        data = sample(exportedAt=EXPORTED_AT, rule="all")
+        next(item for item in data["system"]["segments"] if item["id"] == "G")["split"] = 0  # 첫 단계부터 나뉜 세그먼트
+        parsed = segsystem.parse(data)
+        self.assertEqual([plain for plain, _ in parsed.system.counts()], [14, 14, 16])
+        built = asciitable._build(16, self.tables({16: self.source(data)})[16])
+        self.assertEqual(built.glyphs, parsed)
+        self.assertEqual((built.glyphs.rule, built.glyphs.system.segment("G").split), ("all", 0))
+        whole = asciitable._build(13, self.tables({13: self.source(sample(exportedAt=EXPORTED_AT, rule="all"))})[13])
+        self.assertEqual(whole.shown(65), ["A", "B"])  # 규칙 all: 반쪽만 켠 가운데 가로는 꺼진 것
+
+    def test_long_names_are_cut_by_characters(self):
+        face = chr(0x1F600)
+        for name, kept in (("가" * 70, "가" * 60), (face * 59 + "ab", face * 59 + "a")):
+            data = sample(exportedAt=EXPORTED_AT)
+            data["system"]["name"] = name
+            self.assertEqual(self.tables({16: self.source(data)})[16]["system"]["name"], kept)
+
+    def test_sources_are_read_the_way_the_reader_reads_them(self):
+        generator = load_generator()
+        text = json.dumps(sample(exportedAt=EXPORTED_AT))
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        marked = Path(directory.name) / "bom.json"
+        marked.write_bytes(bytes([0xEF, 0xBB, 0xBF]) + text.encode("utf-8"))  # 맨 앞에 BOM
+        tables = self.tables({16: marked})
+        self.assertEqual(tables[16]["sha256"], hashlib.sha256(marked.read_bytes()).hexdigest())  # 해시는 파일의 바이트 그대로
+        self.assertEqual(asciitable._build(16, tables[16]).glyphs, segsystem.load(marked))
+        # 표준 JSON에 없는 값 · 터무니없이 깊은 값은 판독 모듈과 똑같이 거절합니다.
+        for bad in (text.replace('"rule"', '"x": NaN, "rule"'), text.replace('"rule"', '"x": -Infinity, "rule"'), "[" * 200000):
+            with self.assertRaises(ValueError):
+                generator.render({16: self.source(bad)})
+            with self.assertRaises(ValueError):
+                segsystem.load(self.source(bad))
+
     def test_every_detail_of_the_system_survives(self):
         data = sample(exportedAt=EXPORTED_AT)
         # 처음 체계에 없는 항목(늦게 나타나는 세그먼트 · 소수 좌표)도 그대로 옮겨져야 합니다.
@@ -253,6 +305,10 @@ class GeneratorTest(unittest.TestCase):
         written = generator.TARGET.read_bytes()
         self.assertNotIn(b"\r", written)
         self.assertEqual(run("--check")[0], 0)
+        # 바이트로 견줍니다: 끝의 빈 줄이나 줄 끝만 달라도 다른 것입니다.
+        for changed in (written + b"\n", written.rstrip(b"\n"), written.replace(b"\n", b"\r\n")):
+            generator.TARGET.write_bytes(changed)
+            self.assertEqual(run("--check")[0], 1, changed[-12:])
         generator.TARGET.write_bytes(written + b"# changed\n")
         self.assertEqual(run("--check")[0], 1)
         path.write_text("{", encoding="utf-8")  # 정본이 깨지면 아무것도 쓰지 않습니다

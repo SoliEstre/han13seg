@@ -39,6 +39,7 @@ __all__ = [
     "SegmentGlyphs",
     "parse",
     "parse_system",
+    "loads",
     "load",
 ]
 
@@ -46,6 +47,7 @@ SYSTEM_FORMAT = "han13seg-segment-system"
 GLYPH_FORMAT = "han13seg-segment-glyphs"
 FIRST_CODE, LAST_CODE = 0x21, 0x7E  # 인쇄되는 ASCII. 공백은 언제나 빈 칸입니다
 MAX_LEVELS, MAX_SEGMENTS, MAX_RANK = 6, 96, 9
+MAX_INSET, MAX_NAME = 40, 60  # 끝 여백의 상한 · 체계 이름의 길이(글자 수)
 COORD_MIN, COORD_MAX = -60, 260
 WEIGHT_MIN, WEIGHT_MAX = 0.1, 3
 MIN_LENGTH = 2
@@ -211,6 +213,10 @@ def parse_system(data) -> SegmentSystem:
         raise ValueError(f"단계는 1개에서 {MAX_LEVELS}개까지입니다")
     if not 1 <= len(data["segments"]) <= MAX_SEGMENTS:
         raise ValueError(f"세그먼트는 1개에서 {MAX_SEGMENTS}개까지입니다")
+    # 끝 여백은 도구가 쓰는 값이라 여기서는 쓰지 않지만, 작업대가 받지 않는 값이면 여기서도 받지 않습니다.
+    inset = data.get("inset", 10)
+    if not (_number(inset) and 0 <= inset <= MAX_INSET):
+        raise ValueError(f"끝 여백은 0에서 {MAX_INSET} 사이의 수입니다")
     # 어디에도 깎임 순서가 적혀 있지 않으면, 그 항목이 생기기 전의 파일입니다.
     legacy = all("rank" not in raw for raw in data["segments"] if isinstance(raw, dict))
     seen: dict[str, Segment] = {}
@@ -271,7 +277,7 @@ def parse_system(data) -> SegmentSystem:
             if item.split < floor:
                 raise ValueError(f"{item.id}: 절단 단계가 그 세그먼트가 나타나는 단계보다 앞설 수 없습니다")
     name = data.get("name")
-    return SegmentSystem(name[:60] if isinstance(name, str) else "", levels, tuple(seen.values()))
+    return SegmentSystem(name[:MAX_NAME] if isinstance(name, str) else "", levels, tuple(seen.values()))
 
 
 def parse(data) -> SegmentGlyphs:
@@ -323,10 +329,31 @@ def parse(data) -> SegmentGlyphs:
     return SegmentGlyphs(system, glyphs, rule, no_extra)
 
 
+def _no_constant(token: str):
+    raise ValueError(f"JSON에 없는 값입니다: {token}")
+
+
+def loads(text: str):
+    """파일의 글을 JSON으로 읽습니다. JSON이 아니면 `ValueError`를 냅니다.
+
+    표준 JSON에 없는 `NaN` · `Infinity`는 어디에 적혀 있든 받지 않습니다(작업대의 브라우저도 받지 않습니다).
+    """
+    try:
+        return json.loads(text, parse_constant=_no_constant)
+    except RecursionError:  # 터무니없이 깊게 겹친 값
+        raise ValueError("JSON으로 읽을 수 없습니다: 값이 너무 깊게 겹쳐 있습니다") from None
+    except json.JSONDecodeError as error:
+        raise ValueError(f"JSON으로 읽을 수 없습니다: {error}") from None
+
+
 def load(path: str | Path) -> SegmentGlyphs:
     """세그먼트 글리프 파일을 읽습니다. 읽을 수 없거나 말이 되지 않으면 `ValueError`를 냅니다."""
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))  # 맨 앞의 BOM은 있어도 됩니다
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
+        text = Path(path).read_text(encoding="utf-8-sig")  # 맨 앞의 BOM은 있어도 됩니다
+    except (OSError, UnicodeDecodeError) as error:
+        raise ValueError(f"세그먼트 글리프 파일을 읽을 수 없습니다: {error}") from None
+    try:
+        data = loads(text)
+    except ValueError as error:
         raise ValueError(f"세그먼트 글리프 파일을 읽을 수 없습니다: {error}") from None
     return parse(data)

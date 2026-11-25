@@ -546,6 +546,9 @@ function checkSystem(system) {
 // 내보낼 때와 저장할 때는 rank를 언제나 적으므로(0도), 새로 쓴 것에는 해당하지 않습니다. Python의 segsystem.LEGACY_RANKS와 같습니다.
 const LEGACY_RANKS = {H: 2, I: 1, J: 2, K: 2, L: 1, M: 2};
 
+// 체계의 이름은 60자까지입니다. 글자 단위로 자릅니다(코드 단위로 자르면 한 글자가 반으로 잘릴 수 있습니다). Python과 같습니다.
+function clipName(name) { return Array.from(name).slice(0, 60).join(''); }
+
 // 밖에서 온 값(파일 · 붙여넣기 · 저장해 둔 상태)을 받아들일 때: 아는 항목만 옮기고 검사합니다.
 function normalizeSystem(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('세그먼트 체계의 모양이 아닙니다');
@@ -576,7 +579,7 @@ function normalizeSystem(raw) {
     }
   }
   return checkSystem({
-    name: typeof raw.name === 'string' ? raw.name.slice(0, 60) : '',
+    name: typeof raw.name === 'string' ? clipName(raw.name) : '',
     levels: raw.levels,
     inset: raw.inset === undefined ? 10 : raw.inset,
     segments,
@@ -815,7 +818,7 @@ function renameSegment(doc, id, name) {
   });
 }
 function setInset(doc, value) { return edit(doc, (next, system) => { system.inset = value; }); }
-function setName(doc, value) { return edit(doc, (next, system) => { system.name = String(value).slice(0, 60); }); }
+function setName(doc, value) { return edit(doc, (next, system) => { system.name = clipName(String(value)); }); }
 // 더 세밀한 단계를 하나 더합니다. 처음에는 바로 앞 단계와 같습니다.
 function addLevel(doc) { return edit(doc, (next, system) => { system.levels += 1; }); }
 // 단계를 지웁니다.
