@@ -158,6 +158,9 @@ function touchesCircle(polygon, cx, cy, radius) {
   }
   return positive || negative;
 }
+// 두 방향으로 다 자를 수 있을 때, 끝에서 자르는 쪽은 이만큼은 더 남아야 고릅니다. 거의 같게 남으면 긴 변에 나란한 쪽입니다
+// — 그런 자리에서 결과가 계산의 마지막 자리에 따라 갈리지 않게 합니다 (Python의 segments.CLEARLY_MORE와 같은 값).
+const CLEARLY_MORE = 1 + 1e-9;
 // 윤곽을 직선 하나(cut: [ox, oy, nx, ny, limit])로 잘랐을 때 남는 넓이(의 두 배).
 function keptArea(polygon, cut) {
   const clipped = clipPolygon(polygon, cut[0], cut[1], cut[2], cut[3], cut[4]);
@@ -172,7 +175,7 @@ function keptArea(polygon, cut) {
 //     (중심선을 길게 늘인 것) 밖에 있을 때 쓸 수 있습니다.
 //   - 상대의 축에 수직인 직선: 상대의 끝(뾰족한 끝이면 그 끝)에서 gap만큼 떨어진 자리. 막대의 가운데가
 //     축 방향으로 상대의 끝 너머에 있을 때 쓸 수 있습니다(끝과 끝이 마주 보는 배치).
-//   - 둘 다 쓸 수 있으면 막대가 더 많이 남는 쪽을 고릅니다.
+//   - 둘 다 쓸 수 있으면 막대가 더 많이 남는 쪽을 고릅니다. 거의 같게 남으면 긴 변에 나란한 쪽입니다(CLEARLY_MORE).
 //   - 막대의 가운데가 상대의 도형 안에 있으면(가로질러 놓인 배치) 깎지 않습니다. 이때는 겹침이 남습니다.
 // 자르고 나서 남는 것이 없으면 그 막대의 윤곽은 빈 배열입니다.
 function trimOutlines(shapes, gap) {
@@ -208,7 +211,7 @@ function trimOutlines(shapes, gap) {
         if (along > length) candidates.push([px, py, ux, uy, (endFlat ? 0 : half) + gap]);
         let best = candidates[0];
         for (const candidate of candidates.slice(1)) {
-          if (keptArea(polygon, candidate) > keptArea(polygon, best)) best = candidate;
+          if (keptArea(polygon, candidate) > keptArea(polygon, best) * CLEARLY_MORE) best = candidate;
         }
         cuts.push(best);
       } else {
@@ -750,7 +753,8 @@ function layout(doc, text, mode, attach, hangul) {
       // 빈 칸 바로 뒤: 그 빈 칸의 자리에 놓입니다.
       if (mark && prev && prev.type === 'blank') { cells[cells.length - 1] = {type: 'ascii', code, ids, marks: [], overBlank: true}; continue; }
       // 붙일 수 있는 경우: 앞 칸이 있고, 아직 붙은 것이 없고, 앞 칸이 같은 세그먼트를 이미 켜고 있지 않을 때.
-      const free = prev && prev.type !== 'break' && !prev.marks.length && !(prev.ids || []).some(id => ids.includes(id));
+      // 폰트에 없는 글자의 칸(unknown)에는 붙지 않습니다 — 폰트에서 그 글자는 다른 폰트로 넘어가거나 빈 네모라서 붙을 칸이 아닙니다.
+      const free = prev && prev.type !== 'break' && prev.type !== 'unknown' && !prev.marks.length && !(prev.ids || []).some(id => ids.includes(id));
       if (mark && free) prev.marks = ids;
       else cells.push({type: 'ascii', code, ids, marks: []});
       continue;

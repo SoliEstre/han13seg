@@ -121,6 +121,16 @@ function shape(seg, cls, attrs, outlines) {
   const polygon = trimmed && trimmed.length ? trimmed : barPolygon(seg.line, thicknessOf(seg), seg.flat);
   return `<polygon ${head} points="${polygon.map(point => num(point[0]) + ',' + num(point[1])).join(' ')}"/>`;
 }
+// 세그먼트 여럿을 한 번에 그립니다: 막대들은 path 하나로 묶습니다. 따로따로 그리면 맞닿은 조각(통짜를 세로로 나눈 것)의
+// 가장자리가 따로 다듬어져 그 사이로 바탕이 비칩니다(이음매). 한 경로로 그리면 폰트에서처럼 한 덩어리로 칠해집니다.
+function shapes(segs, cls, outlines) {
+  const bars = segs.filter(seg => seg.kind === 'bar').map(seg => {
+    const trimmed = outlines && outlines.get(seg.id);
+    const polygon = trimmed && trimmed.length ? trimmed : barPolygon(seg.line, thicknessOf(seg), seg.flat);
+    return 'M' + polygon.map(point => num(point[0]) + ' ' + num(point[1])).join('L') + 'Z';
+  }).join('');
+  return (bars ? `<path class="${cls}" d="${bars}"/>` : '') + segs.filter(seg => seg.kind === 'dot').map(seg => shape(seg, cls, '', outlines)).join('');
+}
 function outlineMap(segments) { return outlinesOf(segments, STYLE.stroke, STYLE.gap); }
 function hangulRoots() {
   return Array.from(HANGUL.bits).map(letter => doc.system.segments.find(seg => seg.id === letter && seg.parent == null));
@@ -130,24 +140,20 @@ function charLabel(code) { return esc(String.fromCharCode(code)); }
 function cellBody(cell, visible, roots, outlines, hangulOutlines) {
   let body = '';
   if (cell.type === 'hangul') {
-    roots.forEach((root, bit) => {
-      if (!root) return;
-      const on = Math.floor(cell.mask / 2 ** bit) % 2 === 1;
-      if (on || view.ghost) body += shape(root, on ? 'on' : 'off', '', hangulOutlines);
-    });
+    const there = roots.map((root, bit) => [root, Math.floor(cell.mask / 2 ** bit) % 2 === 1]).filter(([root]) => root);
+    if (view.ghost) body += shapes(there.filter(([, on]) => !on).map(([root]) => root), 'off', hangulOutlines);
+    body += shapes(there.filter(([, on]) => on).map(([root]) => root), 'on', hangulOutlines);
   } else if (cell.type === 'unknown') {
     const cx = (BOX.left + BOX.right) / 2, cy = (BOX.top + BOX.bottom) / 2, r = 14;
     body += `<polygon class="unk" points="${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}"/>`;
   } else {
     const lit = new Set(cell.ids || []);
-    for (const seg of visible) {
-      if (lit.has(seg.id)) body += shape(seg, 'on', '', outlines);
-      else if (view.ghost) body += shape(seg, 'off', '', outlines);
-    }
+    if (view.ghost) body += shapes(visible.filter(seg => !lit.has(seg.id)), 'off', outlines);
+    body += shapes(visible.filter(seg => lit.has(seg.id)), 'on', outlines);
   }
   if (cell.marks.length) {
     const marks = new Set(cell.marks);
-    for (const seg of visible) if (marks.has(seg.id)) body += shape(seg, 'on', '', outlines);
+    body += shapes(visible.filter(seg => marks.has(seg.id)), 'on', outlines);
   }
   return body;
 }
@@ -185,7 +191,7 @@ function renderGlyphTab() {
   $('tiles').innerHTML = allCodes().map(code => {
     const lit = new Set(shownIds(doc, code, mode));
     const classes = ['tile', code === view.code ? 'sel' : '', doc.glyphs[code] ? '' : 'undef', inGroup.has(code) ? 'dup' : '', twins.has(code) ? 'twin' : ''];
-    const svg = `<svg viewBox="${CELL_L - 2} ${VIEW_TOP} ${CELL_W + 10} ${VIEW_H}">${visible.map(seg => shape(seg, lit.has(seg.id) ? 'on' : 'off', '', outlines)).join('')}</svg>`;
+    const svg = `<svg viewBox="${CELL_L - 2} ${VIEW_TOP} ${CELL_W + 10} ${VIEW_H}">${shapes(visible.filter(seg => !lit.has(seg.id)), 'off', outlines)}${shapes(visible.filter(seg => lit.has(seg.id)), 'on', outlines)}</svg>`;
     return `<button class="${classes.filter(Boolean).join(' ')}" data-code="${code}">${svg}<span class="lb">${charLabel(code)}</span></button>`;
   }).join('');
 
@@ -193,10 +199,13 @@ function renderGlyphTab() {
   const lit = litFor(doc, view.code, mode);
   let body = `<rect class="cellbox" x="${CELL_L}" y="${BOX.top}" width="${CELL_W}" height="${BOX.bottom - BOX.top}"/>`;
   let labels = '', chips = '', partial = 0;
+  const shownNow = new Set(visible.filter(seg => isShown(stateOf(doc.system, lit, seg.id), mode.rule)).map(seg => seg.id));
+  // 보이는 모습은 한 번에 그리고(맞닿은 조각 사이에 이음매가 없게), 누르는 자리는 세그먼트마다 투명한 도형으로 그 위에 놓습니다.
+  body += shapes(visible.filter(seg => !shownNow.has(seg.id)), 'off', outlines) + shapes(visible.filter(seg => shownNow.has(seg.id)), 'on', outlines);
   for (const seg of visible) {
     const state = stateOf(doc.system, lit, seg.id), shown = isShown(state, mode.rule);
     if (state === 'partial') partial += 1;
-    const cls = 'seg ' + (shown ? 'on' : 'off') + (state === 'partial' ? ' part' : '');
+    const cls = 'seg ' + (shown ? 'lit' : 'unlit') + (state === 'partial' ? ' part' : '');
     body += shape(seg, cls, ` data-seg="${seg.id}"`, outlines);
     if (seg.kind === 'dot') body += `<circle class="hit" data-seg="${seg.id}" cx="${num(seg.at[0])}" cy="${num(seg.at[1])}" r="${num(thicknessOf(seg) / 2 + 4)}"/>`;
     const center = centerOf(seg);

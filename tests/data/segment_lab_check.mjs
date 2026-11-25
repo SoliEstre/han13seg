@@ -329,6 +329,11 @@ check('미리보기: 추가 묶음만 켜진 글자는 앞 칸에 붙습니다',
     eq(shape(C.layout(doc, ' .', mode(2, true), false, DATA.hangul)), 'b aDP'), // "앞 칸에 붙이기"를 끄면 빈 칸도 그대로입니다
     eq(shape(C.layout(doc, ' .', mode(2, false), true, DATA.hangul)), 'b a'), // 추가 묶음을 끄면 보통의 칸입니다(따로 정한 모양이 없으면 빈 칸)
     eq(shape(C.layout(doc, '가.', mode(2, true), true, DATA.hangul)).split(' ').pop().endsWith('+DP'), true), // 한글의 칸에는 붙습니다
+    // 폰트에 없는 글자의 칸에는 붙지 않습니다(폰트에서 그 글자는 붙을 칸이 아닙니다). 그 뒤의 빈 칸은 보통의 빈 칸입니다
+    eq(shape(C.layout(doc, String.fromCharCode(0xE9) + '.', mode(2, true), true, DATA.hangul)), 'u aDP'),
+    eq(shape(C.layout(doc, 'A' + String.fromCharCode(0xAD) + '.', mode(2, true), true, DATA.hangul)), 'aB u aDP'),
+    eq(shape(C.layout(doc, String.fromCharCode(0x4E2D) + ' .', mode(2, true), true, DATA.hangul)), 'u aDP'),
+    eq(shape(C.layout(doc, ' ' + String.fromCharCode(0xE9) + '.', mode(2, true), true, DATA.hangul)), 'b u aDP'),
   );
 });
 check('미리보기: 한글은 자모 칸으로 풀리고, 모르는 글자는 표시로 남습니다', () => {
@@ -365,10 +370,11 @@ check('점검: 한글 자모와 켜진 자리가 같은 글자를 찾습니다',
 });
 check('저장해 둔 화면 상태는 뜻이 있는 값만 받아들입니다', () => {
   const system = fresh().system, base = C.cleanView(null, system);
-  const hostile = C.cleanView({tab: 'x', level: 9, extra: 'yes', rule: 'none', code: 7, text: 5, tool: 'hammer', selected: 'ZZ', snap: 3, labels: 1}, system);
-  const good = C.cleanView({tab: 'design', level: 1, extra: false, rule: 'all', code: 0x7e, text: 'x'.repeat(999), tool: 'cut', selected: 'G1', snap: 0.5, labels: true, ghost: false}, system);
+  const hostile = C.cleanView({tab: 'x', level: 9, extra: 'yes', rule: 'none', code: 7, text: 5, tool: 'hammer', selected: 'ZZ', snap: 3, labels: 1, cutStyle: 'round'}, system);
+  const good = C.cleanView({tab: 'design', level: 1, extra: false, rule: 'all', code: 0x7e, text: 'x'.repeat(999), tool: 'cut', selected: 'G1', snap: 0.5, labels: true, ghost: false, cutStyle: 'flat'}, system);
   return all(
-    eq(hostile, base), eq(base.level, 2),
+    eq(hostile, base), eq(base.level, 2), eq(base.cutStyle, 'point'),
+    eq(good.cutStyle, 'flat'), // 고른 "자른 끝의 모양"은 다시 열어도 그대로입니다
     eq([good.tab, good.level, good.extra, good.rule, good.code, good.text.length, good.tool, good.selected, good.snap, good.labels, good.ghost], ['design', 1, false, 'all', 0x7e, 400, 'cut', 'G1', 0.5, true, false]),
     eq(C.cleanView('junk', system), base), eq(C.cleanView([1, 2], system).tab, 'glyph'),
   );
@@ -588,6 +594,11 @@ check('자른 끝의 모양: 뾰족하게(끝 여백을 두고) 또는 평평하
     throws(() => C.normalizeSystem(Object.assign(C.exportSystem(fresh(), 'now'), {segments: [{id: 'P', kind: 'dot', at: [5, 5], flat: 'end'}]})), '평평한 끝'),
     // 점으로 떼면 바깥쪽 끝의 모양만 남습니다
     eq(C.childrenOf(C.carve(C.updateSegment(base, 'B', {flat: 'both'}), 'B', 0.5, 2, 18).system, 'B').map(seg => [seg.kind, seg.flat]), [['bar', 'start'], ['dot', undefined], ['bar', 'end']]),
+    // 끝 가까이에서 떼면 그쪽에는 점만 남습니다: 점은 끝 모양을 물려받지 않습니다
+    eq(C.childrenOf(C.carve(C.updateSegment(base, 'B', {flat: 'both'}), 'B', 0.05, 2, 18).system, 'B').map(seg => [seg.kind, seg.flat]), [['dot', undefined], ['bar', 'end']]),
+    eq(C.childrenOf(C.carve(C.updateSegment(base, 'B', {flat: 'both'}), 'B', 0.95, 2, 18).system, 'B').map(seg => [seg.kind, seg.flat]), [['bar', 'start'], ['dot', undefined]]),
+    // 불러올 때: "flat": null은 "없음"으로 다듬어 받습니다 (작업대는 다듬고, Python의 판독 모듈은 거절합니다)
+    eq(C.segmentMap(C.normalizeSystem(Object.assign(C.exportSystem(fresh(), 'now'), {segments: [{id: 'P', kind: 'bar', line: [[0, 0], [20, 0]], flat: null}]}))).get('P').flat, undefined),
     // 내보내고 다시 읽어도 그대로입니다
     eq(C.importText(JSON.stringify(C.exportSystem(blunt, 'now')), blunt).doc.system, blunt.system),
     eq(C.exportSystem(blunt, 'now').segments.find(seg => seg.id === 'B1').flat, 'end'),

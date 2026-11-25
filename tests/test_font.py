@@ -346,11 +346,11 @@ class MetadataTest(unittest.TestCase):
         self.assertIn(cells.GLYPH_SOURCE_SHA256[:8], version)
         # ASCII 글리프의 출처도 적힙니다: 세그먼트의 수와 그 파일의 해시 앞자리.
         table = asciitable.table()
-        self.assertTrue(version.endswith(f"; glyphs {cells.GLYPH_SOURCE_SHA256[:8]}; ascii{table.segments} {table.sha256[:8]}"), version)
+        self.assertTrue(version.endswith(f"; glyphs {cells.GLYPH_SOURCE_SHA256[:8]}; ascii{table.segments}+2 {table.sha256[:8]}"), version)
         plain = windows_names(built_hangul())[5]
         self.assertTrue(plain.endswith(f"; glyphs {cells.GLYPH_SOURCE_SHA256[:8]}"), plain)
         coarse = font._version("0.1.0", font.AsciiGlyphs.builtin(13))[1]
-        self.assertTrue(coarse.endswith(f"; ascii13 {asciitable.table(13).sha256[:8]}"), coarse)
+        self.assertTrue(coarse.endswith(f"; ascii13+2 {asciitable.table(13).sha256[:8]}"), coarse)
 
     def test_version_mapping(self):
         cases = {"0.1.0": 0.010, "0.1.0.dev0": 0.010, "0.1.2": 0.012, "0.10.0": 0.100, "1.0.0": 1.000, "1.12.3": 1.123, "2.5": 2.050}
@@ -866,10 +866,10 @@ class AsciiTest(unittest.TestCase):
             path.write_bytes(raw)
             digest = hashlib.sha256(raw).hexdigest()[:8]
             fine = font.AsciiGlyphs.from_file(path)
-            self.assertEqual((fine.source, fine.level, fine.extras), (f"ascii16 {digest}", None, True))
+            self.assertEqual((fine.source, fine.level, fine.extras), (f"ascii16+2 {digest}", None, True))
             self.assertEqual(fine.glyphs.glyphs, segsystem.parse(sample()).glyphs)
-            self.assertEqual(font.AsciiGlyphs.from_file(str(path), 0).source, f"ascii13 {digest}")
-            self.assertEqual(font.AsciiGlyphs.from_file(path, 1).source, f"ascii14 {digest}")
+            self.assertEqual(font.AsciiGlyphs.from_file(str(path), 0).source, f"ascii13+2 {digest}")
+            self.assertEqual(font.AsciiGlyphs.from_file(path, 1).source, f"ascii14+2 {digest}")
             self.assertEqual(font.AsciiGlyphs.from_file(path, 2, extras=False).source, f"ascii16-noextra {digest}")
             self.assertNotIn("my", fine.source)
             # 내용이 다르면 표시가 다릅니다 (BOM 하나만 달라도 — 파일의 바이트로 따집니다).
@@ -878,8 +878,19 @@ class AsciiTest(unittest.TestCase):
             self.assertNotEqual(marked.source, fine.source)
             self.assertEqual(marked.glyphs.glyphs, fine.glyphs.glyphs)
             # 폰트의 버전 문자열에 들어갑니다.
-            self.assertTrue(windows_names(font.build_font(ascii=fine))[5].endswith(f"; ascii16 {digest}"))
-            for level in (3, -1):
+            self.assertTrue(windows_names(font.build_font(ascii=fine))[5].endswith(f"; ascii16+2 {digest}"))
+            # 세그먼트의 수는 같고 추가 묶음의 수만 다른 두 단계: 서로 다른 폰트이므로 표시도 달라야 합니다.
+            data = sample()
+            data["system"]["levels"] = 4
+            data["system"]["segments"].append({"id": "Y", "kind": "dot", "at": [108, 100], "weight": 0.6, "extra": True, "from": 3})
+            data["glyphs"].append({"char": "!", "code": 33, "atoms": ["B", "Y"]})
+            path.write_text(json.dumps(data), encoding="utf-8")
+            third, fourth = font.AsciiGlyphs.from_file(path, 2), font.AsciiGlyphs.from_file(path, 3)
+            self.assertEqual(third.glyphs.system.counts()[2:], [(16, 2), (16, 3)])
+            self.assertEqual((third.source[:9], fourth.source[:9]), ("ascii16+2", "ascii16+3"))
+            self.assertNotEqual(third.source, fourth.source)
+            self.assertEqual(font.AsciiGlyphs.from_file(path, 3, extras=False).source[:15], "ascii16-noextra")
+            for level in (4, -1):  # 이 파일의 단계는 넷(0 – 3)입니다
                 with self.assertRaises(ValueError, msg=str(level)):
                     font.AsciiGlyphs.from_file(path, level)
             with self.assertRaises(ValueError):
@@ -947,7 +958,7 @@ class AsciiTest(unittest.TestCase):
             table = asciitable.table(count)
             ascii_set = font.AsciiGlyphs.builtin(count)
             self.assertEqual((ascii_set.glyphs, ascii_set.level), (table.glyphs, table.level))
-            self.assertEqual(ascii_set.source, f"ascii{count} {table.sha256[:8]}")
+            self.assertEqual(ascii_set.source, f"ascii{count}+2 {table.sha256[:8]}")
             ttf = font.build_font(ascii=ascii_set)
             outlines = font._ascii_outlines(ascii_set, style)
             self.assertEqual(len(outlines), count + 2)
@@ -1051,8 +1062,8 @@ class AsciiTest(unittest.TestCase):
             self.assertEqual(len(fine), 4)
             # 버전 문자열이 글리프의 출처(세그먼트의 수 · 파일의 해시 앞자리)를 가리킵니다: 단계가 다르면, ASCII가 없으면 다릅니다.
             digest = hashlib.sha256(source.read_bytes()).hexdigest()[:8]
-            self.assertTrue(coarse_version.endswith(f"; ascii13 {digest}"), coarse_version)
-            self.assertTrue(fine_version.endswith(f"; ascii16 {digest}"), fine_version)
+            self.assertTrue(coarse_version.endswith(f"; ascii13+2 {digest}"), coarse_version)
+            self.assertTrue(fine_version.endswith(f"; ascii16+2 {digest}"), fine_version)
             self.assertTrue(made_with("--ascii", str(source), "--ascii-no-extra")[2].endswith(f"; ascii16-noextra {digest}"))
             cmap, none, bare_version, bare_id = made_with("--no-ascii")
             self.assertIsNone(none)
@@ -1180,10 +1191,12 @@ def shape_with(ttf, order, text):
 
 
 # 시험용 글리프(A · 마침표 · 쉼표 · x)로 쓸 수 있는 글자만 든 문장들. x는 마침표의 점을 스스로 켭니다.
+OUTSIDE = chr(0xE9)  # 폰트에 없는 글자 (é). 붙을 칸이 아닙니다
 ATTACH_TEXTS = [
     "A.", "A...", ".A", "A.,", "A,.", "x.", "x,", ". .", "A. x.", " .", " ,", "..", ",,", ".,", ",.", "x", "", "A" + NBSP + ",",
     "가.", "가,.", "값.", "ㅋ.,", "A가.", "가A.", ".가", "x가.", "가 . ,", "A.A.A,", "xx..", ",x,",
     " .A", "A .", "  .", " ..", "A. .", "x ,", " , .", "가  ,", NBSP + ".", "." + NBSP + NBSP + ",",
+    OUTSIDE + ".", "A" + OUTSIDE + ",", OUTSIDE + " .", " " + OUTSIDE + ".", "가" + OUTSIDE + ".,", OUTSIDE + OUTSIDE + ".",
 ]  # fmt: skip
 
 
@@ -1198,7 +1211,7 @@ def cmap_names(ttf) -> set[str]:
 
 def attach_texts() -> list[str]:
     rng = random.Random(1302)
-    pool = ["A", "x", ".", ",", ".", ",", " ", " ", "가", "ㅋ"]
+    pool = ["A", "x", ".", ",", ".", ",", " ", " ", "가", "ㅋ", OUTSIDE]
     return ATTACH_TEXTS + ["".join(rng.choice(pool) for _ in range(rng.randint(1, 9))) for _ in range(400)]
 
 
@@ -1253,6 +1266,27 @@ class AsciiShapingTest(unittest.TestCase):
         }.items():
             self.assertEqual(self.names(text), expected, text)
 
+    def test_a_mark_does_not_attach_across_an_invisible_character(self):
+        # 텍스트 엔진은 보이지 않는 서식 문자(소프트 하이픈 · 폭 없는 공백 · 결합 표시 등)를 문맥에서 건너뜁니다. 건너뛰어 붙이면,
+        # 그 자리에서 줄이 바뀔 때 줄의 처음에 폭 없는 글자가 남는 브라우저가 있습니다. 그런 글자 뒤에서는 붙지 않습니다.
+        own_dot, own_comma = ("ascii002E", self.advance), ("ascii002C", self.advance)
+        for code in (0xAD, 0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x034F, 0xFE0F):
+            hidden = chr(code)
+            for host in ("A", "가"):
+                shaped = shape_with(self.ttf, self.order, host + hidden + ".")
+                self.assertEqual(shaped[-1], own_dot, (host, hex(code)))
+                self.assertEqual(shaped[-2][1], 0, (host, hex(code)))  # 그 글자 자체는 엔진이 폭 없이 숨깁니다
+            self.assertEqual(shape_with(self.ttf, self.order, "A" + hidden + ",")[-1], own_comma, hex(code))
+            # 빈 칸과 마침표 사이에 있을 때: 빈 칸은 자리를 내주지 않습니다(둘 다 제 칸).
+            self.assertEqual([item for item in shape_with(self.ttf, self.order, " " + hidden + ".") if item[1]], [("space", self.advance), own_dot], hex(code))
+        # 폰트에 없는 보통의 글자 뒤에서도 붙지 않습니다. Python의 규칙과 같습니다.
+        for text in (OUTSIDE + ".", "A" + OUTSIDE + ".", chr(0x4E2D) + ",", OUTSIDE + " ."):
+            names = [name for name, _ in shape_with(self.ttf, self.order, text)]
+            self.assertEqual(names, font.glyph_names_for(text, ascii=self.ascii_set), text)
+            self.assertFalse(any(name.startswith("attached") for name in names), text)
+        self.assertEqual(font.glyph_names_for(OUTSIDE + " .", ascii=self.ascii_set), [".notdef", font.SPACE_GONE_GLYPH, "ascii002E"])
+        self.assertEqual(font.glyph_names_for(" " + OUTSIDE + ".", ascii=self.ascii_set), ["space", ".notdef", "ascii002E"])
+
     def test_the_font_follows_the_rule_written_in_python(self):
         texts = attach_texts()
         for text, shaped in zip(texts, shape_with(self.ttf, self.order, texts)):
@@ -1289,6 +1323,8 @@ class AsciiShapingTest(unittest.TestCase):
                     ours[-1][2] = self.ascii_set.glyphs.shown(int(name[len("attached") :], 16), level)
                 elif name == font.SPACE_GONE_GLYPH:
                     continue  # 자리를 내준 빈 칸: 미리보기에서도 칸이 없습니다(뒤의 글자가 그 자리에 놓입니다)
+                elif name == ".notdef":
+                    ours.append(["unknown", None, []])  # 폰트에 없는 글자: 미리보기에서도 붙을 칸이 아닙니다
                 elif name == "space":
                     ours.append(["blank", None, []])
                 elif name.startswith("cell"):
@@ -1314,7 +1350,7 @@ class AsciiShapingTest(unittest.TestCase):
         for text, shaped in zip(texts, shape_with(ttf, order, texts)):
             expected, cells_count = [], 0
             for name in font.glyph_names_for(text, ascii=self.ascii_set):
-                if name == "space" or widthless(name):
+                if name in ("space", ".notdef") or widthless(name):  # 빈 칸 · 폰트에 없는 글자 · 폭 없는 것 앞에는 놓이지 않습니다
                     expected.append(name)
                 elif name.startswith("ascii"):  # 제 칸을 가진 마침표 · 쉼표도 칸입니다
                     expected += [font.ASCII_UNDER_GLYPH, name]

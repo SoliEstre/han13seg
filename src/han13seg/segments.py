@@ -107,6 +107,9 @@ FloatPoint = tuple[float, float]
 
 
 POINTED = (False, False)  # 막대의 두 끝(중심선의 첫 점 쪽, 둘째 점 쪽)이 평평한가. 기본은 둘 다 뾰족합니다
+# 두 방향으로 다 자를 수 있을 때, 끝에서 자르는 쪽은 이만큼은 더 남아야 고릅니다. 거의 같게 남으면(계산의 마지막
+# 자리만 다르면) 긴 변에 나란한 쪽입니다 — 그런 자리에서 결과가 계산의 잡음에 따라 갈리지 않게 합니다.
+CLEARLY_MORE = 1 + 1e-9
 
 
 def _length(dx: float, dy: float) -> float:
@@ -184,7 +187,7 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
       (중심선을 길게 늘인 것) 밖에 있을 때 쓸 수 있습니다.
     - 상대의 축에 수직인 직선: 상대의 끝(뾰족한 끝이면 그 끝)에서 `gap`만큼 떨어진 자리. 막대의 가운데가
       축 방향으로 상대의 끝 너머에 있을 때 쓸 수 있습니다(끝과 끝이 마주 보는 배치).
-    - 둘 다 쓸 수 있으면 막대가 더 많이 남는 쪽을 고릅니다.
+    - 둘 다 쓸 수 있으면 막대가 더 많이 남는 쪽을 고릅니다. 거의 같게 남으면 긴 변에 나란한 쪽입니다(`CLEARLY_MORE`).
     - 막대의 가운데가 상대의 도형 안에 있으면(가로질러 놓인 배치) 깎지 않습니다. 이때는 겹침이 남습니다.
 
     자르고 나서 남는 것이 없으면 그 막대의 윤곽은 빈 목록입니다.
@@ -230,7 +233,7 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
                     candidates.append((px, py, ux, uy, (0 if end_flat else half) + gap))
                 best = candidates[0]
                 for candidate in candidates[1:]:
-                    if _kept(polygon, candidate) > _kept(polygon, best):
+                    if _kept(polygon, candidate) > _kept(polygon, best) * CLEARLY_MORE:
                         best = candidate
                 cuts.append(best)
             else:
@@ -256,7 +259,17 @@ def too_little_left(line, thickness: float, outline, flat=POINTED) -> bool:
 
 
 def _shoelace(contour) -> float:
-    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(contour, contour[1:] + contour[:1]))
+    """윤곽의 부호 있는 넓이의 두 배. 앞에서부터 차례로 더합니다.
+
+    `sum()`을 쓰지 않습니다 — Python 3.12부터 소수를 보정해 더하므로, 차례로 더하는 JavaScript의 계산과
+    마지막 자리가 달라져 "어느 쪽이 더 많이 남는가"가 두 쪽에서 갈릴 수 있습니다.
+    """
+    total = 0.0
+    count = len(contour)
+    for index in range(count):
+        a, b = contour[index], contour[(index + 1) % count]
+        total += a[0] * b[1] - b[0] * a[1]
+    return total
 
 
 def _tidy(points: list[Point]) -> list[Point]:

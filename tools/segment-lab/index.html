@@ -54,8 +54,8 @@ svg .unk{fill:var(--muted)}
 .edrow{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
 .big{width:280px;flex:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
 .big svg{width:100%;height:auto;display:block}
-.big .seg{cursor:pointer}
-.big .seg.off:hover{fill:rgba(255,255,255,.18)}
+.big .seg{cursor:pointer;fill:transparent}
+.big .seg.unlit:hover{fill:rgba(255,255,255,.18)}
 .big .part{stroke:var(--warn);stroke-width:1.6;stroke-dasharray:4 3}
 .big .hit{fill:transparent;cursor:pointer}
 .cellbox{fill:none;stroke:var(--muted);stroke-width:.5;stroke-dasharray:2 3;opacity:.6}
@@ -374,6 +374,9 @@ function touchesCircle(polygon, cx, cy, radius) {
   }
   return positive || negative;
 }
+// 두 방향으로 다 자를 수 있을 때, 끝에서 자르는 쪽은 이만큼은 더 남아야 고릅니다. 거의 같게 남으면 긴 변에 나란한 쪽입니다
+// — 그런 자리에서 결과가 계산의 마지막 자리에 따라 갈리지 않게 합니다 (Python의 segments.CLEARLY_MORE와 같은 값).
+const CLEARLY_MORE = 1 + 1e-9;
 // 윤곽을 직선 하나(cut: [ox, oy, nx, ny, limit])로 잘랐을 때 남는 넓이(의 두 배).
 function keptArea(polygon, cut) {
   const clipped = clipPolygon(polygon, cut[0], cut[1], cut[2], cut[3], cut[4]);
@@ -388,7 +391,7 @@ function keptArea(polygon, cut) {
 //     (중심선을 길게 늘인 것) 밖에 있을 때 쓸 수 있습니다.
 //   - 상대의 축에 수직인 직선: 상대의 끝(뾰족한 끝이면 그 끝)에서 gap만큼 떨어진 자리. 막대의 가운데가
 //     축 방향으로 상대의 끝 너머에 있을 때 쓸 수 있습니다(끝과 끝이 마주 보는 배치).
-//   - 둘 다 쓸 수 있으면 막대가 더 많이 남는 쪽을 고릅니다.
+//   - 둘 다 쓸 수 있으면 막대가 더 많이 남는 쪽을 고릅니다. 거의 같게 남으면 긴 변에 나란한 쪽입니다(CLEARLY_MORE).
 //   - 막대의 가운데가 상대의 도형 안에 있으면(가로질러 놓인 배치) 깎지 않습니다. 이때는 겹침이 남습니다.
 // 자르고 나서 남는 것이 없으면 그 막대의 윤곽은 빈 배열입니다.
 function trimOutlines(shapes, gap) {
@@ -424,7 +427,7 @@ function trimOutlines(shapes, gap) {
         if (along > length) candidates.push([px, py, ux, uy, (endFlat ? 0 : half) + gap]);
         let best = candidates[0];
         for (const candidate of candidates.slice(1)) {
-          if (keptArea(polygon, candidate) > keptArea(polygon, best)) best = candidate;
+          if (keptArea(polygon, candidate) > keptArea(polygon, best) * CLEARLY_MORE) best = candidate;
         }
         cuts.push(best);
       } else {
@@ -966,7 +969,8 @@ function layout(doc, text, mode, attach, hangul) {
       // 빈 칸 바로 뒤: 그 빈 칸의 자리에 놓입니다.
       if (mark && prev && prev.type === 'blank') { cells[cells.length - 1] = {type: 'ascii', code, ids, marks: [], overBlank: true}; continue; }
       // 붙일 수 있는 경우: 앞 칸이 있고, 아직 붙은 것이 없고, 앞 칸이 같은 세그먼트를 이미 켜고 있지 않을 때.
-      const free = prev && prev.type !== 'break' && !prev.marks.length && !(prev.ids || []).some(id => ids.includes(id));
+      // 폰트에 없는 글자의 칸(unknown)에는 붙지 않습니다 — 폰트에서 그 글자는 다른 폰트로 넘어가거나 빈 네모라서 붙을 칸이 아닙니다.
+      const free = prev && prev.type !== 'break' && prev.type !== 'unknown' && !prev.marks.length && !(prev.ids || []).some(id => ids.includes(id));
       if (mark && free) prev.marks = ids;
       else cells.push({type: 'ascii', code, ids, marks: []});
       continue;
@@ -1266,6 +1270,16 @@ function shape(seg, cls, attrs, outlines) {
   const polygon = trimmed && trimmed.length ? trimmed : barPolygon(seg.line, thicknessOf(seg), seg.flat);
   return `<polygon ${head} points="${polygon.map(point => num(point[0]) + ',' + num(point[1])).join(' ')}"/>`;
 }
+// 세그먼트 여럿을 한 번에 그립니다: 막대들은 path 하나로 묶습니다. 따로따로 그리면 맞닿은 조각(통짜를 세로로 나눈 것)의
+// 가장자리가 따로 다듬어져 그 사이로 바탕이 비칩니다(이음매). 한 경로로 그리면 폰트에서처럼 한 덩어리로 칠해집니다.
+function shapes(segs, cls, outlines) {
+  const bars = segs.filter(seg => seg.kind === 'bar').map(seg => {
+    const trimmed = outlines && outlines.get(seg.id);
+    const polygon = trimmed && trimmed.length ? trimmed : barPolygon(seg.line, thicknessOf(seg), seg.flat);
+    return 'M' + polygon.map(point => num(point[0]) + ' ' + num(point[1])).join('L') + 'Z';
+  }).join('');
+  return (bars ? `<path class="${cls}" d="${bars}"/>` : '') + segs.filter(seg => seg.kind === 'dot').map(seg => shape(seg, cls, '', outlines)).join('');
+}
 function outlineMap(segments) { return outlinesOf(segments, STYLE.stroke, STYLE.gap); }
 function hangulRoots() {
   return Array.from(HANGUL.bits).map(letter => doc.system.segments.find(seg => seg.id === letter && seg.parent == null));
@@ -1275,24 +1289,20 @@ function charLabel(code) { return esc(String.fromCharCode(code)); }
 function cellBody(cell, visible, roots, outlines, hangulOutlines) {
   let body = '';
   if (cell.type === 'hangul') {
-    roots.forEach((root, bit) => {
-      if (!root) return;
-      const on = Math.floor(cell.mask / 2 ** bit) % 2 === 1;
-      if (on || view.ghost) body += shape(root, on ? 'on' : 'off', '', hangulOutlines);
-    });
+    const there = roots.map((root, bit) => [root, Math.floor(cell.mask / 2 ** bit) % 2 === 1]).filter(([root]) => root);
+    if (view.ghost) body += shapes(there.filter(([, on]) => !on).map(([root]) => root), 'off', hangulOutlines);
+    body += shapes(there.filter(([, on]) => on).map(([root]) => root), 'on', hangulOutlines);
   } else if (cell.type === 'unknown') {
     const cx = (BOX.left + BOX.right) / 2, cy = (BOX.top + BOX.bottom) / 2, r = 14;
     body += `<polygon class="unk" points="${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}"/>`;
   } else {
     const lit = new Set(cell.ids || []);
-    for (const seg of visible) {
-      if (lit.has(seg.id)) body += shape(seg, 'on', '', outlines);
-      else if (view.ghost) body += shape(seg, 'off', '', outlines);
-    }
+    if (view.ghost) body += shapes(visible.filter(seg => !lit.has(seg.id)), 'off', outlines);
+    body += shapes(visible.filter(seg => lit.has(seg.id)), 'on', outlines);
   }
   if (cell.marks.length) {
     const marks = new Set(cell.marks);
-    for (const seg of visible) if (marks.has(seg.id)) body += shape(seg, 'on', '', outlines);
+    body += shapes(visible.filter(seg => marks.has(seg.id)), 'on', outlines);
   }
   return body;
 }
@@ -1330,7 +1340,7 @@ function renderGlyphTab() {
   $('tiles').innerHTML = allCodes().map(code => {
     const lit = new Set(shownIds(doc, code, mode));
     const classes = ['tile', code === view.code ? 'sel' : '', doc.glyphs[code] ? '' : 'undef', inGroup.has(code) ? 'dup' : '', twins.has(code) ? 'twin' : ''];
-    const svg = `<svg viewBox="${CELL_L - 2} ${VIEW_TOP} ${CELL_W + 10} ${VIEW_H}">${visible.map(seg => shape(seg, lit.has(seg.id) ? 'on' : 'off', '', outlines)).join('')}</svg>`;
+    const svg = `<svg viewBox="${CELL_L - 2} ${VIEW_TOP} ${CELL_W + 10} ${VIEW_H}">${shapes(visible.filter(seg => !lit.has(seg.id)), 'off', outlines)}${shapes(visible.filter(seg => lit.has(seg.id)), 'on', outlines)}</svg>`;
     return `<button class="${classes.filter(Boolean).join(' ')}" data-code="${code}">${svg}<span class="lb">${charLabel(code)}</span></button>`;
   }).join('');
 
@@ -1338,10 +1348,13 @@ function renderGlyphTab() {
   const lit = litFor(doc, view.code, mode);
   let body = `<rect class="cellbox" x="${CELL_L}" y="${BOX.top}" width="${CELL_W}" height="${BOX.bottom - BOX.top}"/>`;
   let labels = '', chips = '', partial = 0;
+  const shownNow = new Set(visible.filter(seg => isShown(stateOf(doc.system, lit, seg.id), mode.rule)).map(seg => seg.id));
+  // 보이는 모습은 한 번에 그리고(맞닿은 조각 사이에 이음매가 없게), 누르는 자리는 세그먼트마다 투명한 도형으로 그 위에 놓습니다.
+  body += shapes(visible.filter(seg => !shownNow.has(seg.id)), 'off', outlines) + shapes(visible.filter(seg => shownNow.has(seg.id)), 'on', outlines);
   for (const seg of visible) {
     const state = stateOf(doc.system, lit, seg.id), shown = isShown(state, mode.rule);
     if (state === 'partial') partial += 1;
-    const cls = 'seg ' + (shown ? 'on' : 'off') + (state === 'partial' ? ' part' : '');
+    const cls = 'seg ' + (shown ? 'lit' : 'unlit') + (state === 'partial' ? ' part' : '');
     body += shape(seg, cls, ` data-seg="${seg.id}"`, outlines);
     if (seg.kind === 'dot') body += `<circle class="hit" data-seg="${seg.id}" cx="${num(seg.at[0])}" cy="${num(seg.at[1])}" r="${num(thicknessOf(seg) / 2 + 4)}"/>`;
     const center = centerOf(seg);

@@ -176,19 +176,19 @@ class AsciiGlyphs:
     def builtin(cls, segments: int = asciitable.DEFAULT_SEGMENTS, *, extras: bool = True) -> AsciiGlyphs:
         """패키지에 든 표. `segments`는 세그먼트의 수(13 · 14 · 16)이고, 주지 않으면 기본 단계(16)입니다."""
         table = asciitable.table(segments)
-        return cls(table.glyphs, table.level, f"ascii{table.segments}{'' if extras else '-noextra'} {table.sha256[:8]}", extras)
+        return cls(table.glyphs, table.level, _source_label(table.glyphs, table.level, extras, table.sha256), extras)
 
     @classmethod
     def from_file(cls, path: str | Path, level: int | None = None, *, extras: bool = True) -> AsciiGlyphs:
         """세그먼트 글리프 파일에서 읽습니다. 읽을 수 없거나 말이 되지 않으면 `ValueError`를 냅니다.
 
-        출처 표시는 패키지에 든 표와 같은 꼴입니다: 그 단계의 세그먼트 수와 파일 내용의 해시 앞자리
-        (`ascii16 1a2b3c4d`). 파일의 이름이나 경로는 적지 않습니다.
+        출처 표시는 패키지에 든 표와 같은 꼴입니다: 그 단계의 세그먼트 수(추가 묶음의 수와 함께)와 파일 내용의
+        해시 앞자리(`ascii16+2 1a2b3c4d`). 파일의 이름이나 경로는 적지 않습니다.
         """
         raw = segsystem.read_bytes(path)
         glyphs = segsystem.from_bytes(raw)
-        count = glyphs.system.counts()[cls(glyphs, level, extras=extras).resolved_level][0]  # 단계가 맞는지도 여기서 확인됩니다
-        return cls(glyphs, level, f"ascii{count}{'' if extras else '-noextra'} {hashlib.sha256(raw).hexdigest()[:8]}", extras)
+        resolved = cls(glyphs, level, extras=extras).resolved_level  # 단계가 맞는지도 여기서 확인됩니다
+        return cls(glyphs, level, _source_label(glyphs, resolved, extras, hashlib.sha256(raw).hexdigest()), extras)
 
     @property
     def resolved_level(self) -> int:
@@ -197,6 +197,17 @@ class AsciiGlyphs:
     def blank_codes(self) -> list[int]:
         """이 구성에서 아무것도 켜지지 않는 글자의 코드. 추가 묶음 없이 그릴 때, 그때의 모양을 따로 정하지 않은 마침표 같은 글자입니다."""
         return [code for code, lit in _ascii_shown(self).items() if not lit]
+
+
+def _source_label(glyphs: segsystem.SegmentGlyphs, level: int, extras: bool, digest: str) -> str:
+    """출처 표시: 그 단계의 세그먼트 수와 내용의 해시 앞자리 — `ascii16+2 1a2b3c4d`.
+
+    추가 묶음을 넣고 그리면 그 수를 `+N`으로, 빼고 그리면 `-noextra`를 붙입니다. 세그먼트의 수가 같고 추가 묶음의
+    수만 다른 단계들이 서로 다른 표시를 갖게 됩니다.
+    """
+    plain, extra = glyphs.system.counts()[level]
+    tail = (f"+{extra}" if extra else "") if extras else "-noextra"
+    return f"ascii{plain}{tail} {digest[:8]}"
 
 
 # 폰트의 기본 구성에 드는 ASCII 글리프: 패키지에 든 표의 기본 단계(16세그먼트).
@@ -500,6 +511,10 @@ def _features(*, ghost: bool = False, ascii_cells: list[str] | None = None, atta
     - `mark_attach`: 마침표 · 쉼표처럼 추가(+) 묶음만 켠 글자를, 붙을 수 있는 칸 바로 뒤에서 "앞 칸에 붙은
       모양"으로 바꿉니다. 붙을 수 있는 칸은 한글의 칸과 같은 세그먼트를 켜지 않은 ASCII 칸입니다. 붙은 모양은
       그 목록에 없으므로 한 칸에는 하나만 붙습니다.
+    - 두 룩업 모두 첫 규칙이 "폰트에 없는 글자(`.notdef`)가 사이에 있으면 하지 않는다"입니다. 텍스트 엔진은
+      보이지 않는 서식 문자(소프트 하이픈 U+00AD · 폭 없는 공백 U+200B 등)를 문맥에서 건너뛰는데, 그런 글자는
+      줄이 바뀔 수 있는 자리이기도 해서, 건너뛰어 붙이면 Firefox에서 줄의 처음에 폭 없는 글자가 남습니다.
+      규칙에 그 글자를 적어 두면 건너뛰지 않고 걸립니다.
     - `blank_mark`: 그런 글자 바로 앞의 빈 칸(공백)을 폭 없는 `spacegone`으로 바꿉니다. 글자는 제 칸을 가진
       모양 그대로이므로, 보이는 것은 "빈 칸의 점이 켜진 것"입니다. 빈 칸을 붙을 수 있는 칸으로 두지 않는 까닭:
       브라우저(Firefox)는 글을 다 풀어 놓은 뒤에 줄의 처음과 끝의 공백을 없애고 다시 풀지 않아서, 공백에 붙은
@@ -522,8 +537,9 @@ def _features(*, ghost: bool = False, ascii_cells: list[str] | None = None, atta
         lookups.setdefault(name, []).append(rule(_syllable_name(code), jamo.decompose(chr(code))))
     if attach:
         plain = " ".join(map(cell_glyph_name, cells.GLYPH_MASKS))
-        lookups["blank_mark"] = [f"sub space' [{' '.join(attach)}] by {SPACE_GONE_GLYPH};"]
-        lookups["mark_attach"] = [
+        marks = " ".join(attach)
+        lookups["blank_mark"] = ["ignore sub space' .notdef;", f"sub space' [{marks}] by {SPACE_GONE_GLYPH};"]
+        lookups["mark_attach"] = [f"ignore sub .notdef [{marks}]';"] + [
             f"sub [{plain} {' '.join(hosts)}] {name}' by {attached};" if hosts else f"sub [{plain}] {name}' by {attached};"
             for name, (attached, hosts) in attach.items()
         ]
