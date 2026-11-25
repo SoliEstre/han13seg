@@ -1,0 +1,7882 @@
+{
+ "format": "han13seg-segment-glyphs",
+ "version": 1,
+ "exportedAt": "2026-11-25T05:26:23.639Z",
+ "system": {
+  "name": "13 · 14 · 16세그먼트 + 2",
+  "levels": 3,
+  "inset": 10,
+  "segments": [
+   {
+    "id": "A",
+    "kind": "bar",
+    "line": [
+     [
+      22,
+      12
+     ],
+     [
+      78,
+      12
+     ]
+    ],
+    "split": 2
+   },
+   {
+    "id": "A1",
+    "kind": "bar",
+    "line": [
+     [
+      22,
+      12
+     ],
+     [
+      40,
+      12
+     ]
+    ],
+    "parent": "A"
+   },
+   {
+    "id": "A2",
+    "kind": "bar",
+    "line": [
+     [
+      60,
+      12
+     ],
+     [
+      78,
+      12
+     ]
+    ],
+    "parent": "A"
+   },
+   {
+    "id": "B",
+    "kind": "bar",
+    "line": [
+     [
+      88,
+      22
+     ],
+     [
+      88,
+      76
+     ]
+    ]
+   },
+   {
+    "id": "C",
+    "kind": "bar",
+    "line": [
+     [
+      88,
+      96
+     ],
+     [
+      88,
+      150
+     ]
+    ]
+   },
+   {
+    "id": "D",
+    "kind": "bar",
+    "line": [
+     [
+      22,
+      160
+     ],
+     [
+      78,
+      160
+     ]
+    ],
+    "split": 2
+   },
+   {
+    "id": "D1",
+    "kind": "bar",
+    "line": [
+     [
+      22,
+      160
+     ],
+     [
+      40,
+      160
+     ]
+    ],
+    "parent": "D"
+   },
+   {
+    "id": "D2",
+    "kind": "bar",
+    "line": [
+     [
+      60,
+      160
+     ],
+     [
+      78,
+      160
+     ]
+    ],
+    "parent": "D"
+   },
+   {
+    "id": "E",
+    "kind": "bar",
+    "line": [
+     [
+      12,
+      96
+     ],
+     [
+      12,
+      150
+     ]
+    ]
+   },
+   {
+    "id": "F",
+    "kind": "bar",
+    "line": [
+     [
+      12,
+      22
+     ],
+     [
+      12,
+      76
+     ]
+    ]
+   },
+   {
+    "id": "G",
+    "kind": "bar",
+    "line": [
+     [
+      22,
+      86
+     ],
+     [
+      78,
+      86
+     ]
+    ],
+    "split": 1
+   },
+   {
+    "id": "G1",
+    "kind": "bar",
+    "line": [
+     [
+      22,
+      86
+     ],
+     [
+      40,
+      86
+     ]
+    ],
+    "parent": "G"
+   },
+   {
+    "id": "G2",
+    "kind": "bar",
+    "line": [
+     [
+      60,
+      86
+     ],
+     [
+      78,
+      86
+     ]
+    ],
+    "parent": "G"
+   },
+   {
+    "id": "H",
+    "kind": "bar",
+    "line": [
+     [
+      24,
+      26
+     ],
+     [
+      39,
+      70
+     ]
+    ]
+   },
+   {
+    "id": "I",
+    "kind": "bar",
+    "line": [
+     [
+      50,
+      22
+     ],
+     [
+      50,
+      75
+     ]
+    ]
+   },
+   {
+    "id": "J",
+    "kind": "bar",
+    "line": [
+     [
+      76,
+      26
+     ],
+     [
+      61,
+      70
+     ]
+    ]
+   },
+   {
+    "id": "K",
+    "kind": "bar",
+    "line": [
+     [
+      24,
+      146
+     ],
+     [
+      39,
+      102
+     ]
+    ]
+   },
+   {
+    "id": "L",
+    "kind": "bar",
+    "line": [
+     [
+      50,
+      97
+     ],
+     [
+      50,
+      150
+     ]
+    ]
+   },
+   {
+    "id": "M",
+    "kind": "bar",
+    "line": [
+     [
+      76,
+      146
+     ],
+     [
+      61,
+      102
+     ]
+    ]
+   },
+   {
+    "id": "DP",
+    "kind": "dot",
+    "at": [
+     108,
+     160
+    ],
+    "weight": 0.6,
+    "extra": true
+   },
+   {
+    "id": "CM",
+    "kind": "bar",
+    "line": [
+     [
+      107,
+      171
+     ],
+     [
+      104,
+      178
+     ]
+    ],
+    "weight": 0.35,
+    "extra": true
+   }
+  ]
+ },
+ "glyphs": [
+  {
+   "char": "!",
+   "code": 33,
+   "atoms": [
+    "D1",
+    "I"
+   ]
+  },
+  {
+   "char": "\"",
+   "code": 34,
+   "atoms": [
+    "B",
+    "H"
+   ]
+  },
+  {
+   "char": "#",
+   "code": 35,
+   "atoms": [
+    "A1",
+    "A2",
+    "E",
+    "F",
+    "G1",
+    "G2",
+    "I",
+    "L"
+   ]
+  },
+  {
+   "char": "$",
+   "code": 36,
+   "atoms": [
+    "A1",
+    "A2",
+    "C",
+    "D1",
+    "D2",
+    "F",
+    "G1",
+    "G2",
+    "I",
+    "L"
+   ]
+  },
+  {
+   "char": "%",
+   "code": 37,
+   "atoms": [
+    "A1",
+    "D2",
+    "J",
+    "K"
+   ]
+  },
+  {
+   "char": "&",
+   "code": 38,
+   "atoms": [
+    "A1",
+    "D1",
+    "E",
+    "F",
+    "G1",
+    "G2",
+    "I",
+    "L",
+    "M"
+   ]
+  },
+  {
+   "char": "'",
+   "code": 39,
+   "atoms": [
+    "J"
+   ]
+  },
+  {
+   "char": "(",
+   "code": 40,
+   "atoms": [
+    "A2",
+    "D2",
+    "I",
+    "L"
+   ]
+  },
+  {
+   "char": ")",
+   "code": 41,
+   "atoms": [
+    "A1",
+    "D1",
+    "I",
+    "L"
+   ]
+  },
+  {
+   "char": "*",
+   "code": 42,
+   "atoms": [
+    "G1",
+    "G2",
+    "H",
+    "J",
+    "K",
+    "M"
+   ]
+  },
+  {
+   "char": "+",
+   "code": 43,
+   "atoms": [
+    "G1",
+    "G2",
+    "I",
+    "L"
+   ]
+  },
+  {
+   "char": ",",
+   "code": 44,
+   "atoms": [
+    "DP",
+    "CM"
+   ]
+  },
+  {
+   "char": "-",
+   "code": 45,
+   "atoms": [
+    "G1",
+    "G2"
+   ]
+  },
+  {
+   "char": ".",
+   "code": 46,
+   "atoms": [
+    "DP"
+   ]
+  },
+  {
+   "char": "/",
+   "code": 47,
+   "atoms": [
+    "J",
+    "K"
+   ]
+  },
+  {
+   "char": "0",
+   "code": 48,
+   "atoms": [
+    "A1",
+    "A2",
+    "B",
+    "C",
+    "D1",
+    "D2",
+    "E",
+    "F",
+    "J",
+    "K"
+   ]
+  },
+  {
+   "char": "1",
+   "code": 49,
+   "atoms": [
+    "B",
+    "C",
+    "J"
+   ]
+  },
+  {
+   "char": "2",
+   "code": 50,
+   "atoms": [
+    "A1",
+    "A2",
+    "B",
+    "D1",
+    "D2",
+    "E",
+    "G1",
+    "G2"
+   ]
+  },
+  {
+   "char": "3",
+   "code": 51,
+   "atoms": [
+    "A1",
+    "A2",
+    "B",
+    "C",
+    "D1",
+    "D2",
+    "G2"
+   ]
+  },
+  {
+   "char": "4",
+   "code": 52,
+   "atoms": [
+    "B",
+    "C",
+    "F",
+    "G1",
+    "G2"
+   ]
+  },
+  {
+   "char": "5",
+   "code": 53,
+   "atoms": [
+    "A1",
+    "A2",
+    "C",
+    "D1",
+    "D2",
+    "G2",
+    "H"
+   ]
+  },
+  {
+   "char": "6",
+   "code": 54,
+   "atoms": [
+    "A1",
+    "C",
+    "D1",
+    "D2",
+    "E",
+    "F",
+    "G1",
+    "G2"
+   ]
+  },
+  {
+   "char": "7",
+   "code": 55,
+   "atoms": [
+    "A1",
+    "A2",
+    "J",
+    "K"
+   ]
+  },
+  {
+   "char": "8",
+   "code": 56,
+   "atoms": [
+    "A1",
+    "A2",
+    "B",
+    "C",
+    "D1",
+    "D2",
+    "E",
+    "F",
+    "G1",
+    "G2"
+   ]
+  },
+  {
+   "char": "9",
+   "code": 57,
+   "atoms": [
+    "A1",
+    "A2",
+    "B",
+    "C",
+    "D1",
+    "D2",
+    "F",
+    "G1",
+    "G2"
+   ]
+  },
+  {
+   "char": ":",
+   "code": 58,
+   "atoms": [
+    "A1",
+    "G1"
+   ]
+  },
+  {
+   "char": ";",
+   "code": 59,
+   "atoms": [
+    "A1",
+    "K"
+   ]
+  },
+  {
+   "char": "<",
+   "code": 60,
+   "atoms": [
+    "J",
+    "M"
+   ]
+  },
+  {
+   "char": "=",
+   "code": 61,
+   "atoms": [
+    "D1",
+    "D2",
+    "G1",
+    "G2"
+   ]
+  },
+  {
+   "char": ">",
+   "code": 62,
+   "atoms": [
+    "H",
+    "K"
+   ]
+  },
+  {
+   "char": "?",
+   "code": 63,
+   "atoms": [
+    "A1",
+    "A2",
+    "B",
+    "D1",
+    "G2"
+   ]
+  },
+  {
+   "char": "@",
+   "code": 64,
+   "atoms": [
+    "A1",
+    "A2",
+    "B",
+    "D1",
+    "D2",
+    "E",
+    "F",
+    "G2",
+    "I"
+   ]
+  },
+  {
+   "char": "A",
+   "code": 65,
+   "atoms": [
+    "E",
+    "F",
+    "G1",
+    "G2",
+    "H",
+    "M"
+   ]
+  },
+  {
+   "char": "B",
+   "code": 66,
+   "atoms": [
+    "A1",
+    "C",
+    "D1",
+    "D2",
+    "E",
+    "F",
+    "G1",
+    "G2",
+    "I"
+   ]
+  },
+  {
+   "char": "C",
+   "code": 67,
+   "atoms": [
+    "A1",
+    "A2",
+    "D1",
+    "D2",
+    "E",
+    "F"
+   ]
+  },
+  {
+   "char": "D",
+   "code": 68,
+   "atoms": [
+    "A1",
+    "A2",
+    "B",
+    "C",
+    "D1",
+    "D2",
+    "H",
+    "K"
+   ]
+  },
+  {
+   "char": "E",
+   "code": 69,
+   "atoms": [
+    "A1",
+    "A2",
+    "D1",
+    "D2",
+    "E",
+    "F",
+    "G1"
+   ]
+  },
+  {
+   "char": "F",
+   "code": 70,
+   "atoms": [
+    "A1",
+    "A2",
+    "E",
+    "F",
+    "G1"
+   ]
+  },
+  {
+   "char": "G",
+   "code": 71,
+   "atoms": [
+    "A1",
+    "A2",
+    "C",
+    "D1",
+    "D2",
+    "E",
+    "F",
+    "G2"
+   ]
+  },
+  {
+   "char": "H",
+   "code": 72,
+   "atoms": [
+    "B",
+    "C",
+    "E",
+    "F",
+    "G1",
+    "G2"
+   ]
+  },
+  {
+   "char": "I",
+   "code": 73,
+   "atoms": [
+    "A1",
+    "A2",
+    "D1",
+    "D2",
+    "I",
+    "L"
+   ]
+  },
+  {
+   "char": "J",
+   "code": 74,
+   "atoms": [
+    "B",
+    "C",
+    "D1",
+    "D2",
+    "E"
+   ]
+  },
+  {
+   "char": "K",
+   "code": 75,
+   "atoms": [
+    "E",
+    "F",
+    "G1",
+    "J",
+    "M"
+   ]
+  },
+  {
+   "char": "L",
+   "code": 76,
+   "atoms": [
+    "D1",
+    "D2",
+    "E",
+    "F"
+   ]
+  },
+  {
+   "char": "M",
+   "code": 77,
+   "atoms": [
+    "B",
+    "C",
+    "E",
+    "F",
+    "H",
+    "J"
+   ]
+  },
+  {
+   "char": "N",
+   "code": 78,
+   "atoms": [
+    "B",
+    "C",
+    "E",
+    "F",
+    "H",
+    "M"
+   ]
+  },
+  {
+   "char": "O",
+   "code": 79,
+   "atoms": [
+    "A1",
+    "A2",
+    "B",
+    "C",
+    "D1",
+    "D2",
+    "E",
+    "F"
+   ]
+  },
+  {
+   "char": "P",
+   "code": 80,
+   "atoms": [
+    "A1",
+    "A2",
+    "B",
+    "E",
+    "F",
+    "G1",
+    "G2"
+   ]
+  },
+  {
+   "char": "Q",
+   "code": 81,
+   "atoms": [
+    "A1",
+    "A2",
+    "B",
+    "C",
+    "D1",
+    "D2",
+    "E",
+    "F",
+    "M"
+   ]
+  },
+  {
+   "char": "R",
+   "code": 82,
+   "atoms": [
+    "A1",
+    "A2",
+    "B",
+    "E",
+    "F",
+    "G1",
+    "G2",
+    "M"
+   ]
+  },
+  {
+   "char": "S",
+   "code": 83,
+   "atoms": [
+    "A1",
+    "A2",
+    "C",
+    "D1",
+    "D2",
+    "F",
+    "G1",
+    "G2"
+   ]
+  },
+  {
+   "char": "T",
+   "code": 84,
+   "atoms": [
+    "A1",
+    "A2",
+    "I",
+    "L"
+   ]
+  },
+  {
+   "char": "U",
+   "code": 85,
+   "atoms": [
+    "B",
+    "C",
+    "D1",
+    "D2",
+    "E",
+    "F"
+   ]
+  },
+  {
+   "char": "V",
+   "code": 86,
+   "atoms": [
+    "E",
+    "F",
+    "J",
+    "K"
+   ]
+  },
+  {
+   "char": "W",
+   "code": 87,
+   "atoms": [
+    "B",
+    "C",
+    "E",
+    "F",
+    "K",
+    "M"
+   ]
+  },
+  {
+   "char": "X",
+   "code": 88,
+   "atoms": [
+    "H",
+    "J",
+    "K",
+    "M"
+   ]
+  },
+  {
+   "char": "Y",
+   "code": 89,
+   "atoms": [
+    "H",
+    "J",
+    "L"
+   ]
+  },
+  {
+   "char": "Z",
+   "code": 90,
+   "atoms": [
+    "A1",
+    "A2",
+    "D1",
+    "D2",
+    "J",
+    "K"
+   ]
+  },
+  {
+   "char": "[",
+   "code": 91,
+   "atoms": [
+    "A1",
+    "A2",
+    "D1",
+    "D2",
+    "E",
+    "F"
+   ]
+  },
+  {
+   "char": "\\",
+   "code": 92,
+   "atoms": [
+    "H",
+    "M"
+   ]
+  },
+  {
+   "char": "]",
+   "code": 93,
+   "atoms": [
+    "A1",
+    "A2",
+    "B",
+    "C",
+    "D1",
+    "D2"
+   ]
+  },
+  {
+   "char": "^",
+   "code": 94,
+   "atoms": [
+    "F",
+    "H"
+   ]
+  },
+  {
+   "char": "_",
+   "code": 95,
+   "atoms": [
+    "D1",
+    "D2"
+   ]
+  },
+  {
+   "char": "`",
+   "code": 96,
+   "atoms": [
+    "H"
+   ]
+  },
+  {
+   "char": "a",
+   "code": 97,
+   "atoms": [
+    "D1",
+    "D2",
+    "E",
+    "G1",
+    "G2",
+    "M"
+   ]
+  },
+  {
+   "char": "b",
+   "code": 98,
+   "atoms": [
+    "D1",
+    "D2",
+    "E",
+    "F",
+    "G1",
+    "M"
+   ]
+  },
+  {
+   "char": "c",
+   "code": 99,
+   "atoms": [
+    "D1",
+    "D2",
+    "E",
+    "G1",
+    "G2"
+   ]
+  },
+  {
+   "char": "d",
+   "code": 100,
+   "atoms": [
+    "B",
+    "C",
+    "D1",
+    "D2",
+    "G2",
+    "K"
+   ]
+  },
+  {
+   "char": "e",
+   "code": 101,
+   "atoms": [
+    "D1",
+    "D2",
+    "E",
+    "G1",
+    "K"
+   ]
+  },
+  {
+   "char": "f",
+   "code": 102,
+   "atoms": [
+    "G1",
+    "G2",
+    "J",
+    "K"
+   ]
+  },
+  {
+   "char": "g",
+   "code": 103,
+   "atoms": [
+    "C",
+    "D1",
+    "D2",
+    "G2",
+    "M"
+   ]
+  },
+  {
+   "char": "h",
+   "code": 104,
+   "atoms": [
+    "E",
+    "F",
+    "G1",
+    "M"
+   ]
+  },
+  {
+   "char": "i",
+   "code": 105,
+   "atoms": [
+    "A2",
+    "L"
+   ]
+  },
+  {
+   "char": "j",
+   "code": 106,
+   "atoms": [
+    "A2",
+    "D1",
+    "L"
+   ]
+  },
+  {
+   "char": "k",
+   "code": 107,
+   "atoms": [
+    "E",
+    "F",
+    "G1",
+    "G2",
+    "M"
+   ]
+  },
+  {
+   "char": "l",
+   "code": 108,
+   "atoms": [
+    "D1",
+    "E",
+    "F"
+   ]
+  },
+  {
+   "char": "m",
+   "code": 109,
+   "atoms": [
+    "C",
+    "E",
+    "G1",
+    "G2",
+    "L"
+   ]
+  },
+  {
+   "char": "n",
+   "code": 110,
+   "atoms": [
+    "C",
+    "E",
+    "G1",
+    "G2"
+   ]
+  },
+  {
+   "char": "o",
+   "code": 111,
+   "atoms": [
+    "C",
+    "D1",
+    "D2",
+    "E",
+    "G1",
+    "G2"
+   ]
+  },
+  {
+   "char": "p",
+   "code": 112,
+   "atoms": [
+    "D1",
+    "E",
+    "G1",
+    "K"
+   ]
+  },
+  {
+   "char": "q",
+   "code": 113,
+   "atoms": [
+    "C",
+    "D2",
+    "G2",
+    "M"
+   ]
+  },
+  {
+   "char": "r",
+   "code": 114,
+   "atoms": [
+    "E",
+    "G2",
+    "K"
+   ]
+  },
+  {
+   "char": "s",
+   "code": 115,
+   "atoms": [
+    "D2",
+    "G2",
+    "M"
+   ]
+  },
+  {
+   "char": "t",
+   "code": 116,
+   "atoms": [
+    "D2",
+    "G1",
+    "G2",
+    "I",
+    "L"
+   ]
+  },
+  {
+   "char": "u",
+   "code": 117,
+   "atoms": [
+    "C",
+    "D1",
+    "D2",
+    "E"
+   ]
+  },
+  {
+   "char": "v",
+   "code": 118,
+   "atoms": [
+    "E",
+    "K"
+   ]
+  },
+  {
+   "char": "w",
+   "code": 119,
+   "atoms": [
+    "C",
+    "D1",
+    "D2",
+    "E",
+    "L"
+   ]
+  },
+  {
+   "char": "x",
+   "code": 120,
+   "atoms": [
+    "D1",
+    "D2",
+    "G1",
+    "G2",
+    "L"
+   ]
+  },
+  {
+   "char": "y",
+   "code": 121,
+   "atoms": [
+    "C",
+    "D2",
+    "M"
+   ]
+  },
+  {
+   "char": "z",
+   "code": 122,
+   "atoms": [
+    "D1",
+    "G1",
+    "K"
+   ]
+  },
+  {
+   "char": "{",
+   "code": 123,
+   "atoms": [
+    "A2",
+    "D2",
+    "G1",
+    "I",
+    "L"
+   ]
+  },
+  {
+   "char": "|",
+   "code": 124,
+   "atoms": [
+    "I",
+    "L"
+   ]
+  },
+  {
+   "char": "}",
+   "code": 125,
+   "atoms": [
+    "A1",
+    "D1",
+    "G2",
+    "I",
+    "L"
+   ]
+  },
+  {
+   "char": "~",
+   "code": 126,
+   "atoms": [
+    "A1",
+    "A2"
+   ]
+  }
+ ],
+ "rule": "any",
+ "tables": [
+  {
+   "level": 0,
+   "extra": false,
+   "rule": "any",
+   "segments": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M"
+   ],
+   "glyphs": [
+    {
+     "char": "!",
+     "code": 33,
+     "segments": [
+      "D",
+      "I"
+     ],
+     "hex": "0x0108"
+    },
+    {
+     "char": "\"",
+     "code": 34,
+     "segments": [
+      "B",
+      "H"
+     ],
+     "hex": "0x0082"
+    },
+    {
+     "char": "#",
+     "code": 35,
+     "segments": [
+      "A",
+      "E",
+      "F",
+      "G",
+      "I",
+      "L"
+     ],
+     "hex": "0x0971"
+    },
+    {
+     "char": "$",
+     "code": 36,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "F",
+      "G",
+      "I",
+      "L"
+     ],
+     "hex": "0x096D"
+    },
+    {
+     "char": "%",
+     "code": 37,
+     "segments": [
+      "A",
+      "D",
+      "J",
+      "K"
+     ],
+     "hex": "0x0609"
+    },
+    {
+     "char": "&",
+     "code": 38,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F",
+      "G",
+      "I",
+      "L",
+      "M"
+     ],
+     "hex": "0x1979"
+    },
+    {
+     "char": "'",
+     "code": 39,
+     "segments": [
+      "J"
+     ],
+     "hex": "0x0200"
+    },
+    {
+     "char": "(",
+     "code": 40,
+     "segments": [
+      "A",
+      "D",
+      "I",
+      "L"
+     ],
+     "hex": "0x0909"
+    },
+    {
+     "char": ")",
+     "code": 41,
+     "segments": [
+      "A",
+      "D",
+      "I",
+      "L"
+     ],
+     "hex": "0x0909"
+    },
+    {
+     "char": "*",
+     "code": 42,
+     "segments": [
+      "G",
+      "H",
+      "J",
+      "K",
+      "M"
+     ],
+     "hex": "0x16C0"
+    },
+    {
+     "char": "+",
+     "code": 43,
+     "segments": [
+      "G",
+      "I",
+      "L"
+     ],
+     "hex": "0x0940"
+    },
+    {
+     "char": ",",
+     "code": 44,
+     "segments": [],
+     "hex": "0x0000"
+    },
+    {
+     "char": "-",
+     "code": 45,
+     "segments": [
+      "G"
+     ],
+     "hex": "0x0040"
+    },
+    {
+     "char": ".",
+     "code": 46,
+     "segments": [],
+     "hex": "0x0000"
+    },
+    {
+     "char": "/",
+     "code": 47,
+     "segments": [
+      "J",
+      "K"
+     ],
+     "hex": "0x0600"
+    },
+    {
+     "char": "0",
+     "code": 48,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "J",
+      "K"
+     ],
+     "hex": "0x063F"
+    },
+    {
+     "char": "1",
+     "code": 49,
+     "segments": [
+      "B",
+      "C",
+      "J"
+     ],
+     "hex": "0x0206"
+    },
+    {
+     "char": "2",
+     "code": 50,
+     "segments": [
+      "A",
+      "B",
+      "D",
+      "E",
+      "G"
+     ],
+     "hex": "0x005B"
+    },
+    {
+     "char": "3",
+     "code": 51,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "G"
+     ],
+     "hex": "0x004F"
+    },
+    {
+     "char": "4",
+     "code": 52,
+     "segments": [
+      "B",
+      "C",
+      "F",
+      "G"
+     ],
+     "hex": "0x0066"
+    },
+    {
+     "char": "5",
+     "code": 53,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "G",
+      "H"
+     ],
+     "hex": "0x00CD"
+    },
+    {
+     "char": "6",
+     "code": 54,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x007D"
+    },
+    {
+     "char": "7",
+     "code": 55,
+     "segments": [
+      "A",
+      "J",
+      "K"
+     ],
+     "hex": "0x0601"
+    },
+    {
+     "char": "8",
+     "code": 56,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x007F"
+    },
+    {
+     "char": "9",
+     "code": 57,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "F",
+      "G"
+     ],
+     "hex": "0x006F"
+    },
+    {
+     "char": ":",
+     "code": 58,
+     "segments": [
+      "A",
+      "G"
+     ],
+     "hex": "0x0041"
+    },
+    {
+     "char": ";",
+     "code": 59,
+     "segments": [
+      "A",
+      "K"
+     ],
+     "hex": "0x0401"
+    },
+    {
+     "char": "<",
+     "code": 60,
+     "segments": [
+      "J",
+      "M"
+     ],
+     "hex": "0x1200"
+    },
+    {
+     "char": "=",
+     "code": 61,
+     "segments": [
+      "D",
+      "G"
+     ],
+     "hex": "0x0048"
+    },
+    {
+     "char": ">",
+     "code": 62,
+     "segments": [
+      "H",
+      "K"
+     ],
+     "hex": "0x0480"
+    },
+    {
+     "char": "?",
+     "code": 63,
+     "segments": [
+      "A",
+      "B",
+      "D",
+      "G"
+     ],
+     "hex": "0x004B"
+    },
+    {
+     "char": "@",
+     "code": 64,
+     "segments": [
+      "A",
+      "B",
+      "D",
+      "E",
+      "F",
+      "G",
+      "I"
+     ],
+     "hex": "0x017B"
+    },
+    {
+     "char": "A",
+     "code": 65,
+     "segments": [
+      "E",
+      "F",
+      "G",
+      "H",
+      "M"
+     ],
+     "hex": "0x10F0"
+    },
+    {
+     "char": "B",
+     "code": 66,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "I"
+     ],
+     "hex": "0x017D"
+    },
+    {
+     "char": "C",
+     "code": 67,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0039"
+    },
+    {
+     "char": "D",
+     "code": 68,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "H",
+      "K"
+     ],
+     "hex": "0x048F"
+    },
+    {
+     "char": "E",
+     "code": 69,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x0079"
+    },
+    {
+     "char": "F",
+     "code": 70,
+     "segments": [
+      "A",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x0071"
+    },
+    {
+     "char": "G",
+     "code": 71,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x007D"
+    },
+    {
+     "char": "H",
+     "code": 72,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x0076"
+    },
+    {
+     "char": "I",
+     "code": 73,
+     "segments": [
+      "A",
+      "D",
+      "I",
+      "L"
+     ],
+     "hex": "0x0909"
+    },
+    {
+     "char": "J",
+     "code": 74,
+     "segments": [
+      "B",
+      "C",
+      "D",
+      "E"
+     ],
+     "hex": "0x001E"
+    },
+    {
+     "char": "K",
+     "code": 75,
+     "segments": [
+      "E",
+      "F",
+      "G",
+      "J",
+      "M"
+     ],
+     "hex": "0x1270"
+    },
+    {
+     "char": "L",
+     "code": 76,
+     "segments": [
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0038"
+    },
+    {
+     "char": "M",
+     "code": 77,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "H",
+      "J"
+     ],
+     "hex": "0x02B6"
+    },
+    {
+     "char": "N",
+     "code": 78,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "H",
+      "M"
+     ],
+     "hex": "0x10B6"
+    },
+    {
+     "char": "O",
+     "code": 79,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x003F"
+    },
+    {
+     "char": "P",
+     "code": 80,
+     "segments": [
+      "A",
+      "B",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x0073"
+    },
+    {
+     "char": "Q",
+     "code": 81,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "M"
+     ],
+     "hex": "0x103F"
+    },
+    {
+     "char": "R",
+     "code": 82,
+     "segments": [
+      "A",
+      "B",
+      "E",
+      "F",
+      "G",
+      "M"
+     ],
+     "hex": "0x1073"
+    },
+    {
+     "char": "S",
+     "code": 83,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "F",
+      "G"
+     ],
+     "hex": "0x006D"
+    },
+    {
+     "char": "T",
+     "code": 84,
+     "segments": [
+      "A",
+      "I",
+      "L"
+     ],
+     "hex": "0x0901"
+    },
+    {
+     "char": "U",
+     "code": 85,
+     "segments": [
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x003E"
+    },
+    {
+     "char": "V",
+     "code": 86,
+     "segments": [
+      "E",
+      "F",
+      "J",
+      "K"
+     ],
+     "hex": "0x0630"
+    },
+    {
+     "char": "W",
+     "code": 87,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "K",
+      "M"
+     ],
+     "hex": "0x1436"
+    },
+    {
+     "char": "X",
+     "code": 88,
+     "segments": [
+      "H",
+      "J",
+      "K",
+      "M"
+     ],
+     "hex": "0x1680"
+    },
+    {
+     "char": "Y",
+     "code": 89,
+     "segments": [
+      "H",
+      "J",
+      "L"
+     ],
+     "hex": "0x0A80"
+    },
+    {
+     "char": "Z",
+     "code": 90,
+     "segments": [
+      "A",
+      "D",
+      "J",
+      "K"
+     ],
+     "hex": "0x0609"
+    },
+    {
+     "char": "[",
+     "code": 91,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0039"
+    },
+    {
+     "char": "\\",
+     "code": 92,
+     "segments": [
+      "H",
+      "M"
+     ],
+     "hex": "0x1080"
+    },
+    {
+     "char": "]",
+     "code": 93,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D"
+     ],
+     "hex": "0x000F"
+    },
+    {
+     "char": "^",
+     "code": 94,
+     "segments": [
+      "F",
+      "H"
+     ],
+     "hex": "0x00A0"
+    },
+    {
+     "char": "_",
+     "code": 95,
+     "segments": [
+      "D"
+     ],
+     "hex": "0x0008"
+    },
+    {
+     "char": "`",
+     "code": 96,
+     "segments": [
+      "H"
+     ],
+     "hex": "0x0080"
+    },
+    {
+     "char": "a",
+     "code": 97,
+     "segments": [
+      "D",
+      "E",
+      "G",
+      "M"
+     ],
+     "hex": "0x1058"
+    },
+    {
+     "char": "b",
+     "code": 98,
+     "segments": [
+      "D",
+      "E",
+      "F",
+      "G",
+      "M"
+     ],
+     "hex": "0x1078"
+    },
+    {
+     "char": "c",
+     "code": 99,
+     "segments": [
+      "D",
+      "E",
+      "G"
+     ],
+     "hex": "0x0058"
+    },
+    {
+     "char": "d",
+     "code": 100,
+     "segments": [
+      "B",
+      "C",
+      "D",
+      "G",
+      "K"
+     ],
+     "hex": "0x044E"
+    },
+    {
+     "char": "e",
+     "code": 101,
+     "segments": [
+      "D",
+      "E",
+      "G",
+      "K"
+     ],
+     "hex": "0x0458"
+    },
+    {
+     "char": "f",
+     "code": 102,
+     "segments": [
+      "G",
+      "J",
+      "K"
+     ],
+     "hex": "0x0640"
+    },
+    {
+     "char": "g",
+     "code": 103,
+     "segments": [
+      "C",
+      "D",
+      "G",
+      "M"
+     ],
+     "hex": "0x104C"
+    },
+    {
+     "char": "h",
+     "code": 104,
+     "segments": [
+      "E",
+      "F",
+      "G",
+      "M"
+     ],
+     "hex": "0x1070"
+    },
+    {
+     "char": "i",
+     "code": 105,
+     "segments": [
+      "A",
+      "L"
+     ],
+     "hex": "0x0801"
+    },
+    {
+     "char": "j",
+     "code": 106,
+     "segments": [
+      "A",
+      "D",
+      "L"
+     ],
+     "hex": "0x0809"
+    },
+    {
+     "char": "k",
+     "code": 107,
+     "segments": [
+      "E",
+      "F",
+      "G",
+      "M"
+     ],
+     "hex": "0x1070"
+    },
+    {
+     "char": "l",
+     "code": 108,
+     "segments": [
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0038"
+    },
+    {
+     "char": "m",
+     "code": 109,
+     "segments": [
+      "C",
+      "E",
+      "G",
+      "L"
+     ],
+     "hex": "0x0854"
+    },
+    {
+     "char": "n",
+     "code": 110,
+     "segments": [
+      "C",
+      "E",
+      "G"
+     ],
+     "hex": "0x0054"
+    },
+    {
+     "char": "o",
+     "code": 111,
+     "segments": [
+      "C",
+      "D",
+      "E",
+      "G"
+     ],
+     "hex": "0x005C"
+    },
+    {
+     "char": "p",
+     "code": 112,
+     "segments": [
+      "D",
+      "E",
+      "G",
+      "K"
+     ],
+     "hex": "0x0458"
+    },
+    {
+     "char": "q",
+     "code": 113,
+     "segments": [
+      "C",
+      "D",
+      "G",
+      "M"
+     ],
+     "hex": "0x104C"
+    },
+    {
+     "char": "r",
+     "code": 114,
+     "segments": [
+      "E",
+      "G",
+      "K"
+     ],
+     "hex": "0x0450"
+    },
+    {
+     "char": "s",
+     "code": 115,
+     "segments": [
+      "D",
+      "G",
+      "M"
+     ],
+     "hex": "0x1048"
+    },
+    {
+     "char": "t",
+     "code": 116,
+     "segments": [
+      "D",
+      "G",
+      "I",
+      "L"
+     ],
+     "hex": "0x0948"
+    },
+    {
+     "char": "u",
+     "code": 117,
+     "segments": [
+      "C",
+      "D",
+      "E"
+     ],
+     "hex": "0x001C"
+    },
+    {
+     "char": "v",
+     "code": 118,
+     "segments": [
+      "E",
+      "K"
+     ],
+     "hex": "0x0410"
+    },
+    {
+     "char": "w",
+     "code": 119,
+     "segments": [
+      "C",
+      "D",
+      "E",
+      "L"
+     ],
+     "hex": "0x081C"
+    },
+    {
+     "char": "x",
+     "code": 120,
+     "segments": [
+      "D",
+      "G",
+      "L"
+     ],
+     "hex": "0x0848"
+    },
+    {
+     "char": "y",
+     "code": 121,
+     "segments": [
+      "C",
+      "D",
+      "M"
+     ],
+     "hex": "0x100C"
+    },
+    {
+     "char": "z",
+     "code": 122,
+     "segments": [
+      "D",
+      "G",
+      "K"
+     ],
+     "hex": "0x0448"
+    },
+    {
+     "char": "{",
+     "code": 123,
+     "segments": [
+      "A",
+      "D",
+      "G",
+      "I",
+      "L"
+     ],
+     "hex": "0x0949"
+    },
+    {
+     "char": "|",
+     "code": 124,
+     "segments": [
+      "I",
+      "L"
+     ],
+     "hex": "0x0900"
+    },
+    {
+     "char": "}",
+     "code": 125,
+     "segments": [
+      "A",
+      "D",
+      "G",
+      "I",
+      "L"
+     ],
+     "hex": "0x0949"
+    },
+    {
+     "char": "~",
+     "code": 126,
+     "segments": [
+      "A"
+     ],
+     "hex": "0x0001"
+    }
+   ]
+  },
+  {
+   "level": 0,
+   "extra": true,
+   "rule": "any",
+   "segments": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "DP",
+    "CM"
+   ],
+   "glyphs": [
+    {
+     "char": "!",
+     "code": 33,
+     "segments": [
+      "D",
+      "I"
+     ],
+     "hex": "0x0108"
+    },
+    {
+     "char": "\"",
+     "code": 34,
+     "segments": [
+      "B",
+      "H"
+     ],
+     "hex": "0x0082"
+    },
+    {
+     "char": "#",
+     "code": 35,
+     "segments": [
+      "A",
+      "E",
+      "F",
+      "G",
+      "I",
+      "L"
+     ],
+     "hex": "0x0971"
+    },
+    {
+     "char": "$",
+     "code": 36,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "F",
+      "G",
+      "I",
+      "L"
+     ],
+     "hex": "0x096D"
+    },
+    {
+     "char": "%",
+     "code": 37,
+     "segments": [
+      "A",
+      "D",
+      "J",
+      "K"
+     ],
+     "hex": "0x0609"
+    },
+    {
+     "char": "&",
+     "code": 38,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F",
+      "G",
+      "I",
+      "L",
+      "M"
+     ],
+     "hex": "0x1979"
+    },
+    {
+     "char": "'",
+     "code": 39,
+     "segments": [
+      "J"
+     ],
+     "hex": "0x0200"
+    },
+    {
+     "char": "(",
+     "code": 40,
+     "segments": [
+      "A",
+      "D",
+      "I",
+      "L"
+     ],
+     "hex": "0x0909"
+    },
+    {
+     "char": ")",
+     "code": 41,
+     "segments": [
+      "A",
+      "D",
+      "I",
+      "L"
+     ],
+     "hex": "0x0909"
+    },
+    {
+     "char": "*",
+     "code": 42,
+     "segments": [
+      "G",
+      "H",
+      "J",
+      "K",
+      "M"
+     ],
+     "hex": "0x16C0"
+    },
+    {
+     "char": "+",
+     "code": 43,
+     "segments": [
+      "G",
+      "I",
+      "L"
+     ],
+     "hex": "0x0940"
+    },
+    {
+     "char": ",",
+     "code": 44,
+     "segments": [
+      "DP",
+      "CM"
+     ],
+     "hex": "0x6000"
+    },
+    {
+     "char": "-",
+     "code": 45,
+     "segments": [
+      "G"
+     ],
+     "hex": "0x0040"
+    },
+    {
+     "char": ".",
+     "code": 46,
+     "segments": [
+      "DP"
+     ],
+     "hex": "0x2000"
+    },
+    {
+     "char": "/",
+     "code": 47,
+     "segments": [
+      "J",
+      "K"
+     ],
+     "hex": "0x0600"
+    },
+    {
+     "char": "0",
+     "code": 48,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "J",
+      "K"
+     ],
+     "hex": "0x063F"
+    },
+    {
+     "char": "1",
+     "code": 49,
+     "segments": [
+      "B",
+      "C",
+      "J"
+     ],
+     "hex": "0x0206"
+    },
+    {
+     "char": "2",
+     "code": 50,
+     "segments": [
+      "A",
+      "B",
+      "D",
+      "E",
+      "G"
+     ],
+     "hex": "0x005B"
+    },
+    {
+     "char": "3",
+     "code": 51,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "G"
+     ],
+     "hex": "0x004F"
+    },
+    {
+     "char": "4",
+     "code": 52,
+     "segments": [
+      "B",
+      "C",
+      "F",
+      "G"
+     ],
+     "hex": "0x0066"
+    },
+    {
+     "char": "5",
+     "code": 53,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "G",
+      "H"
+     ],
+     "hex": "0x00CD"
+    },
+    {
+     "char": "6",
+     "code": 54,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x007D"
+    },
+    {
+     "char": "7",
+     "code": 55,
+     "segments": [
+      "A",
+      "J",
+      "K"
+     ],
+     "hex": "0x0601"
+    },
+    {
+     "char": "8",
+     "code": 56,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x007F"
+    },
+    {
+     "char": "9",
+     "code": 57,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "F",
+      "G"
+     ],
+     "hex": "0x006F"
+    },
+    {
+     "char": ":",
+     "code": 58,
+     "segments": [
+      "A",
+      "G"
+     ],
+     "hex": "0x0041"
+    },
+    {
+     "char": ";",
+     "code": 59,
+     "segments": [
+      "A",
+      "K"
+     ],
+     "hex": "0x0401"
+    },
+    {
+     "char": "<",
+     "code": 60,
+     "segments": [
+      "J",
+      "M"
+     ],
+     "hex": "0x1200"
+    },
+    {
+     "char": "=",
+     "code": 61,
+     "segments": [
+      "D",
+      "G"
+     ],
+     "hex": "0x0048"
+    },
+    {
+     "char": ">",
+     "code": 62,
+     "segments": [
+      "H",
+      "K"
+     ],
+     "hex": "0x0480"
+    },
+    {
+     "char": "?",
+     "code": 63,
+     "segments": [
+      "A",
+      "B",
+      "D",
+      "G"
+     ],
+     "hex": "0x004B"
+    },
+    {
+     "char": "@",
+     "code": 64,
+     "segments": [
+      "A",
+      "B",
+      "D",
+      "E",
+      "F",
+      "G",
+      "I"
+     ],
+     "hex": "0x017B"
+    },
+    {
+     "char": "A",
+     "code": 65,
+     "segments": [
+      "E",
+      "F",
+      "G",
+      "H",
+      "M"
+     ],
+     "hex": "0x10F0"
+    },
+    {
+     "char": "B",
+     "code": 66,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "I"
+     ],
+     "hex": "0x017D"
+    },
+    {
+     "char": "C",
+     "code": 67,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0039"
+    },
+    {
+     "char": "D",
+     "code": 68,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "H",
+      "K"
+     ],
+     "hex": "0x048F"
+    },
+    {
+     "char": "E",
+     "code": 69,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x0079"
+    },
+    {
+     "char": "F",
+     "code": 70,
+     "segments": [
+      "A",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x0071"
+    },
+    {
+     "char": "G",
+     "code": 71,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x007D"
+    },
+    {
+     "char": "H",
+     "code": 72,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x0076"
+    },
+    {
+     "char": "I",
+     "code": 73,
+     "segments": [
+      "A",
+      "D",
+      "I",
+      "L"
+     ],
+     "hex": "0x0909"
+    },
+    {
+     "char": "J",
+     "code": 74,
+     "segments": [
+      "B",
+      "C",
+      "D",
+      "E"
+     ],
+     "hex": "0x001E"
+    },
+    {
+     "char": "K",
+     "code": 75,
+     "segments": [
+      "E",
+      "F",
+      "G",
+      "J",
+      "M"
+     ],
+     "hex": "0x1270"
+    },
+    {
+     "char": "L",
+     "code": 76,
+     "segments": [
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0038"
+    },
+    {
+     "char": "M",
+     "code": 77,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "H",
+      "J"
+     ],
+     "hex": "0x02B6"
+    },
+    {
+     "char": "N",
+     "code": 78,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "H",
+      "M"
+     ],
+     "hex": "0x10B6"
+    },
+    {
+     "char": "O",
+     "code": 79,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x003F"
+    },
+    {
+     "char": "P",
+     "code": 80,
+     "segments": [
+      "A",
+      "B",
+      "E",
+      "F",
+      "G"
+     ],
+     "hex": "0x0073"
+    },
+    {
+     "char": "Q",
+     "code": 81,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "M"
+     ],
+     "hex": "0x103F"
+    },
+    {
+     "char": "R",
+     "code": 82,
+     "segments": [
+      "A",
+      "B",
+      "E",
+      "F",
+      "G",
+      "M"
+     ],
+     "hex": "0x1073"
+    },
+    {
+     "char": "S",
+     "code": 83,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "F",
+      "G"
+     ],
+     "hex": "0x006D"
+    },
+    {
+     "char": "T",
+     "code": 84,
+     "segments": [
+      "A",
+      "I",
+      "L"
+     ],
+     "hex": "0x0901"
+    },
+    {
+     "char": "U",
+     "code": 85,
+     "segments": [
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x003E"
+    },
+    {
+     "char": "V",
+     "code": 86,
+     "segments": [
+      "E",
+      "F",
+      "J",
+      "K"
+     ],
+     "hex": "0x0630"
+    },
+    {
+     "char": "W",
+     "code": 87,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "K",
+      "M"
+     ],
+     "hex": "0x1436"
+    },
+    {
+     "char": "X",
+     "code": 88,
+     "segments": [
+      "H",
+      "J",
+      "K",
+      "M"
+     ],
+     "hex": "0x1680"
+    },
+    {
+     "char": "Y",
+     "code": 89,
+     "segments": [
+      "H",
+      "J",
+      "L"
+     ],
+     "hex": "0x0A80"
+    },
+    {
+     "char": "Z",
+     "code": 90,
+     "segments": [
+      "A",
+      "D",
+      "J",
+      "K"
+     ],
+     "hex": "0x0609"
+    },
+    {
+     "char": "[",
+     "code": 91,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0039"
+    },
+    {
+     "char": "\\",
+     "code": 92,
+     "segments": [
+      "H",
+      "M"
+     ],
+     "hex": "0x1080"
+    },
+    {
+     "char": "]",
+     "code": 93,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D"
+     ],
+     "hex": "0x000F"
+    },
+    {
+     "char": "^",
+     "code": 94,
+     "segments": [
+      "F",
+      "H"
+     ],
+     "hex": "0x00A0"
+    },
+    {
+     "char": "_",
+     "code": 95,
+     "segments": [
+      "D"
+     ],
+     "hex": "0x0008"
+    },
+    {
+     "char": "`",
+     "code": 96,
+     "segments": [
+      "H"
+     ],
+     "hex": "0x0080"
+    },
+    {
+     "char": "a",
+     "code": 97,
+     "segments": [
+      "D",
+      "E",
+      "G",
+      "M"
+     ],
+     "hex": "0x1058"
+    },
+    {
+     "char": "b",
+     "code": 98,
+     "segments": [
+      "D",
+      "E",
+      "F",
+      "G",
+      "M"
+     ],
+     "hex": "0x1078"
+    },
+    {
+     "char": "c",
+     "code": 99,
+     "segments": [
+      "D",
+      "E",
+      "G"
+     ],
+     "hex": "0x0058"
+    },
+    {
+     "char": "d",
+     "code": 100,
+     "segments": [
+      "B",
+      "C",
+      "D",
+      "G",
+      "K"
+     ],
+     "hex": "0x044E"
+    },
+    {
+     "char": "e",
+     "code": 101,
+     "segments": [
+      "D",
+      "E",
+      "G",
+      "K"
+     ],
+     "hex": "0x0458"
+    },
+    {
+     "char": "f",
+     "code": 102,
+     "segments": [
+      "G",
+      "J",
+      "K"
+     ],
+     "hex": "0x0640"
+    },
+    {
+     "char": "g",
+     "code": 103,
+     "segments": [
+      "C",
+      "D",
+      "G",
+      "M"
+     ],
+     "hex": "0x104C"
+    },
+    {
+     "char": "h",
+     "code": 104,
+     "segments": [
+      "E",
+      "F",
+      "G",
+      "M"
+     ],
+     "hex": "0x1070"
+    },
+    {
+     "char": "i",
+     "code": 105,
+     "segments": [
+      "A",
+      "L"
+     ],
+     "hex": "0x0801"
+    },
+    {
+     "char": "j",
+     "code": 106,
+     "segments": [
+      "A",
+      "D",
+      "L"
+     ],
+     "hex": "0x0809"
+    },
+    {
+     "char": "k",
+     "code": 107,
+     "segments": [
+      "E",
+      "F",
+      "G",
+      "M"
+     ],
+     "hex": "0x1070"
+    },
+    {
+     "char": "l",
+     "code": 108,
+     "segments": [
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0038"
+    },
+    {
+     "char": "m",
+     "code": 109,
+     "segments": [
+      "C",
+      "E",
+      "G",
+      "L"
+     ],
+     "hex": "0x0854"
+    },
+    {
+     "char": "n",
+     "code": 110,
+     "segments": [
+      "C",
+      "E",
+      "G"
+     ],
+     "hex": "0x0054"
+    },
+    {
+     "char": "o",
+     "code": 111,
+     "segments": [
+      "C",
+      "D",
+      "E",
+      "G"
+     ],
+     "hex": "0x005C"
+    },
+    {
+     "char": "p",
+     "code": 112,
+     "segments": [
+      "D",
+      "E",
+      "G",
+      "K"
+     ],
+     "hex": "0x0458"
+    },
+    {
+     "char": "q",
+     "code": 113,
+     "segments": [
+      "C",
+      "D",
+      "G",
+      "M"
+     ],
+     "hex": "0x104C"
+    },
+    {
+     "char": "r",
+     "code": 114,
+     "segments": [
+      "E",
+      "G",
+      "K"
+     ],
+     "hex": "0x0450"
+    },
+    {
+     "char": "s",
+     "code": 115,
+     "segments": [
+      "D",
+      "G",
+      "M"
+     ],
+     "hex": "0x1048"
+    },
+    {
+     "char": "t",
+     "code": 116,
+     "segments": [
+      "D",
+      "G",
+      "I",
+      "L"
+     ],
+     "hex": "0x0948"
+    },
+    {
+     "char": "u",
+     "code": 117,
+     "segments": [
+      "C",
+      "D",
+      "E"
+     ],
+     "hex": "0x001C"
+    },
+    {
+     "char": "v",
+     "code": 118,
+     "segments": [
+      "E",
+      "K"
+     ],
+     "hex": "0x0410"
+    },
+    {
+     "char": "w",
+     "code": 119,
+     "segments": [
+      "C",
+      "D",
+      "E",
+      "L"
+     ],
+     "hex": "0x081C"
+    },
+    {
+     "char": "x",
+     "code": 120,
+     "segments": [
+      "D",
+      "G",
+      "L"
+     ],
+     "hex": "0x0848"
+    },
+    {
+     "char": "y",
+     "code": 121,
+     "segments": [
+      "C",
+      "D",
+      "M"
+     ],
+     "hex": "0x100C"
+    },
+    {
+     "char": "z",
+     "code": 122,
+     "segments": [
+      "D",
+      "G",
+      "K"
+     ],
+     "hex": "0x0448"
+    },
+    {
+     "char": "{",
+     "code": 123,
+     "segments": [
+      "A",
+      "D",
+      "G",
+      "I",
+      "L"
+     ],
+     "hex": "0x0949"
+    },
+    {
+     "char": "|",
+     "code": 124,
+     "segments": [
+      "I",
+      "L"
+     ],
+     "hex": "0x0900"
+    },
+    {
+     "char": "}",
+     "code": 125,
+     "segments": [
+      "A",
+      "D",
+      "G",
+      "I",
+      "L"
+     ],
+     "hex": "0x0949"
+    },
+    {
+     "char": "~",
+     "code": 126,
+     "segments": [
+      "A"
+     ],
+     "hex": "0x0001"
+    }
+   ]
+  },
+  {
+   "level": 1,
+   "extra": false,
+   "rule": "any",
+   "segments": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G1",
+    "G2",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M"
+   ],
+   "glyphs": [
+    {
+     "char": "!",
+     "code": 33,
+     "segments": [
+      "D",
+      "I"
+     ],
+     "hex": "0x0208"
+    },
+    {
+     "char": "\"",
+     "code": 34,
+     "segments": [
+      "B",
+      "H"
+     ],
+     "hex": "0x0102"
+    },
+    {
+     "char": "#",
+     "code": 35,
+     "segments": [
+      "A",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x12F1"
+    },
+    {
+     "char": "$",
+     "code": 36,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "F",
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x12ED"
+    },
+    {
+     "char": "%",
+     "code": 37,
+     "segments": [
+      "A",
+      "D",
+      "J",
+      "K"
+     ],
+     "hex": "0x0C09"
+    },
+    {
+     "char": "&",
+     "code": 38,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "I",
+      "L",
+      "M"
+     ],
+     "hex": "0x32F9"
+    },
+    {
+     "char": "'",
+     "code": 39,
+     "segments": [
+      "J"
+     ],
+     "hex": "0x0400"
+    },
+    {
+     "char": "(",
+     "code": 40,
+     "segments": [
+      "A",
+      "D",
+      "I",
+      "L"
+     ],
+     "hex": "0x1209"
+    },
+    {
+     "char": ")",
+     "code": 41,
+     "segments": [
+      "A",
+      "D",
+      "I",
+      "L"
+     ],
+     "hex": "0x1209"
+    },
+    {
+     "char": "*",
+     "code": 42,
+     "segments": [
+      "G1",
+      "G2",
+      "H",
+      "J",
+      "K",
+      "M"
+     ],
+     "hex": "0x2DC0"
+    },
+    {
+     "char": "+",
+     "code": 43,
+     "segments": [
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x12C0"
+    },
+    {
+     "char": ",",
+     "code": 44,
+     "segments": [],
+     "hex": "0x0000"
+    },
+    {
+     "char": "-",
+     "code": 45,
+     "segments": [
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00C0"
+    },
+    {
+     "char": ".",
+     "code": 46,
+     "segments": [],
+     "hex": "0x0000"
+    },
+    {
+     "char": "/",
+     "code": 47,
+     "segments": [
+      "J",
+      "K"
+     ],
+     "hex": "0x0C00"
+    },
+    {
+     "char": "0",
+     "code": 48,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "J",
+      "K"
+     ],
+     "hex": "0x0C3F"
+    },
+    {
+     "char": "1",
+     "code": 49,
+     "segments": [
+      "B",
+      "C",
+      "J"
+     ],
+     "hex": "0x0406"
+    },
+    {
+     "char": "2",
+     "code": 50,
+     "segments": [
+      "A",
+      "B",
+      "D",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00DB"
+    },
+    {
+     "char": "3",
+     "code": 51,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "G2"
+     ],
+     "hex": "0x008F"
+    },
+    {
+     "char": "4",
+     "code": 52,
+     "segments": [
+      "B",
+      "C",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00E6"
+    },
+    {
+     "char": "5",
+     "code": 53,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "G2",
+      "H"
+     ],
+     "hex": "0x018D"
+    },
+    {
+     "char": "6",
+     "code": 54,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00FD"
+    },
+    {
+     "char": "7",
+     "code": 55,
+     "segments": [
+      "A",
+      "J",
+      "K"
+     ],
+     "hex": "0x0C01"
+    },
+    {
+     "char": "8",
+     "code": 56,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00FF"
+    },
+    {
+     "char": "9",
+     "code": 57,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00EF"
+    },
+    {
+     "char": ":",
+     "code": 58,
+     "segments": [
+      "A",
+      "G1"
+     ],
+     "hex": "0x0041"
+    },
+    {
+     "char": ";",
+     "code": 59,
+     "segments": [
+      "A",
+      "K"
+     ],
+     "hex": "0x0801"
+    },
+    {
+     "char": "<",
+     "code": 60,
+     "segments": [
+      "J",
+      "M"
+     ],
+     "hex": "0x2400"
+    },
+    {
+     "char": "=",
+     "code": 61,
+     "segments": [
+      "D",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00C8"
+    },
+    {
+     "char": ">",
+     "code": 62,
+     "segments": [
+      "H",
+      "K"
+     ],
+     "hex": "0x0900"
+    },
+    {
+     "char": "?",
+     "code": 63,
+     "segments": [
+      "A",
+      "B",
+      "D",
+      "G2"
+     ],
+     "hex": "0x008B"
+    },
+    {
+     "char": "@",
+     "code": 64,
+     "segments": [
+      "A",
+      "B",
+      "D",
+      "E",
+      "F",
+      "G2",
+      "I"
+     ],
+     "hex": "0x02BB"
+    },
+    {
+     "char": "A",
+     "code": 65,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "H",
+      "M"
+     ],
+     "hex": "0x21F0"
+    },
+    {
+     "char": "B",
+     "code": 66,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "I"
+     ],
+     "hex": "0x02FD"
+    },
+    {
+     "char": "C",
+     "code": 67,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0039"
+    },
+    {
+     "char": "D",
+     "code": 68,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "H",
+      "K"
+     ],
+     "hex": "0x090F"
+    },
+    {
+     "char": "E",
+     "code": 69,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F",
+      "G1"
+     ],
+     "hex": "0x0079"
+    },
+    {
+     "char": "F",
+     "code": 70,
+     "segments": [
+      "A",
+      "E",
+      "F",
+      "G1"
+     ],
+     "hex": "0x0071"
+    },
+    {
+     "char": "G",
+     "code": 71,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G2"
+     ],
+     "hex": "0x00BD"
+    },
+    {
+     "char": "H",
+     "code": 72,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00F6"
+    },
+    {
+     "char": "I",
+     "code": 73,
+     "segments": [
+      "A",
+      "D",
+      "I",
+      "L"
+     ],
+     "hex": "0x1209"
+    },
+    {
+     "char": "J",
+     "code": 74,
+     "segments": [
+      "B",
+      "C",
+      "D",
+      "E"
+     ],
+     "hex": "0x001E"
+    },
+    {
+     "char": "K",
+     "code": 75,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "J",
+      "M"
+     ],
+     "hex": "0x2470"
+    },
+    {
+     "char": "L",
+     "code": 76,
+     "segments": [
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0038"
+    },
+    {
+     "char": "M",
+     "code": 77,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "H",
+      "J"
+     ],
+     "hex": "0x0536"
+    },
+    {
+     "char": "N",
+     "code": 78,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "H",
+      "M"
+     ],
+     "hex": "0x2136"
+    },
+    {
+     "char": "O",
+     "code": 79,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x003F"
+    },
+    {
+     "char": "P",
+     "code": 80,
+     "segments": [
+      "A",
+      "B",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00F3"
+    },
+    {
+     "char": "Q",
+     "code": 81,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "M"
+     ],
+     "hex": "0x203F"
+    },
+    {
+     "char": "R",
+     "code": 82,
+     "segments": [
+      "A",
+      "B",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "M"
+     ],
+     "hex": "0x20F3"
+    },
+    {
+     "char": "S",
+     "code": 83,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00ED"
+    },
+    {
+     "char": "T",
+     "code": 84,
+     "segments": [
+      "A",
+      "I",
+      "L"
+     ],
+     "hex": "0x1201"
+    },
+    {
+     "char": "U",
+     "code": 85,
+     "segments": [
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x003E"
+    },
+    {
+     "char": "V",
+     "code": 86,
+     "segments": [
+      "E",
+      "F",
+      "J",
+      "K"
+     ],
+     "hex": "0x0C30"
+    },
+    {
+     "char": "W",
+     "code": 87,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "K",
+      "M"
+     ],
+     "hex": "0x2836"
+    },
+    {
+     "char": "X",
+     "code": 88,
+     "segments": [
+      "H",
+      "J",
+      "K",
+      "M"
+     ],
+     "hex": "0x2D00"
+    },
+    {
+     "char": "Y",
+     "code": 89,
+     "segments": [
+      "H",
+      "J",
+      "L"
+     ],
+     "hex": "0x1500"
+    },
+    {
+     "char": "Z",
+     "code": 90,
+     "segments": [
+      "A",
+      "D",
+      "J",
+      "K"
+     ],
+     "hex": "0x0C09"
+    },
+    {
+     "char": "[",
+     "code": 91,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0039"
+    },
+    {
+     "char": "\\",
+     "code": 92,
+     "segments": [
+      "H",
+      "M"
+     ],
+     "hex": "0x2100"
+    },
+    {
+     "char": "]",
+     "code": 93,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D"
+     ],
+     "hex": "0x000F"
+    },
+    {
+     "char": "^",
+     "code": 94,
+     "segments": [
+      "F",
+      "H"
+     ],
+     "hex": "0x0120"
+    },
+    {
+     "char": "_",
+     "code": 95,
+     "segments": [
+      "D"
+     ],
+     "hex": "0x0008"
+    },
+    {
+     "char": "`",
+     "code": 96,
+     "segments": [
+      "H"
+     ],
+     "hex": "0x0100"
+    },
+    {
+     "char": "a",
+     "code": 97,
+     "segments": [
+      "D",
+      "E",
+      "G1",
+      "G2",
+      "M"
+     ],
+     "hex": "0x20D8"
+    },
+    {
+     "char": "b",
+     "code": 98,
+     "segments": [
+      "D",
+      "E",
+      "F",
+      "G1",
+      "M"
+     ],
+     "hex": "0x2078"
+    },
+    {
+     "char": "c",
+     "code": 99,
+     "segments": [
+      "D",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00D8"
+    },
+    {
+     "char": "d",
+     "code": 100,
+     "segments": [
+      "B",
+      "C",
+      "D",
+      "G2",
+      "K"
+     ],
+     "hex": "0x088E"
+    },
+    {
+     "char": "e",
+     "code": 101,
+     "segments": [
+      "D",
+      "E",
+      "G1",
+      "K"
+     ],
+     "hex": "0x0858"
+    },
+    {
+     "char": "f",
+     "code": 102,
+     "segments": [
+      "G1",
+      "G2",
+      "J",
+      "K"
+     ],
+     "hex": "0x0CC0"
+    },
+    {
+     "char": "g",
+     "code": 103,
+     "segments": [
+      "C",
+      "D",
+      "G2",
+      "M"
+     ],
+     "hex": "0x208C"
+    },
+    {
+     "char": "h",
+     "code": 104,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "M"
+     ],
+     "hex": "0x2070"
+    },
+    {
+     "char": "i",
+     "code": 105,
+     "segments": [
+      "A",
+      "L"
+     ],
+     "hex": "0x1001"
+    },
+    {
+     "char": "j",
+     "code": 106,
+     "segments": [
+      "A",
+      "D",
+      "L"
+     ],
+     "hex": "0x1009"
+    },
+    {
+     "char": "k",
+     "code": 107,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "M"
+     ],
+     "hex": "0x20F0"
+    },
+    {
+     "char": "l",
+     "code": 108,
+     "segments": [
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0038"
+    },
+    {
+     "char": "m",
+     "code": 109,
+     "segments": [
+      "C",
+      "E",
+      "G1",
+      "G2",
+      "L"
+     ],
+     "hex": "0x10D4"
+    },
+    {
+     "char": "n",
+     "code": 110,
+     "segments": [
+      "C",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00D4"
+    },
+    {
+     "char": "o",
+     "code": 111,
+     "segments": [
+      "C",
+      "D",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00DC"
+    },
+    {
+     "char": "p",
+     "code": 112,
+     "segments": [
+      "D",
+      "E",
+      "G1",
+      "K"
+     ],
+     "hex": "0x0858"
+    },
+    {
+     "char": "q",
+     "code": 113,
+     "segments": [
+      "C",
+      "D",
+      "G2",
+      "M"
+     ],
+     "hex": "0x208C"
+    },
+    {
+     "char": "r",
+     "code": 114,
+     "segments": [
+      "E",
+      "G2",
+      "K"
+     ],
+     "hex": "0x0890"
+    },
+    {
+     "char": "s",
+     "code": 115,
+     "segments": [
+      "D",
+      "G2",
+      "M"
+     ],
+     "hex": "0x2088"
+    },
+    {
+     "char": "t",
+     "code": 116,
+     "segments": [
+      "D",
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x12C8"
+    },
+    {
+     "char": "u",
+     "code": 117,
+     "segments": [
+      "C",
+      "D",
+      "E"
+     ],
+     "hex": "0x001C"
+    },
+    {
+     "char": "v",
+     "code": 118,
+     "segments": [
+      "E",
+      "K"
+     ],
+     "hex": "0x0810"
+    },
+    {
+     "char": "w",
+     "code": 119,
+     "segments": [
+      "C",
+      "D",
+      "E",
+      "L"
+     ],
+     "hex": "0x101C"
+    },
+    {
+     "char": "x",
+     "code": 120,
+     "segments": [
+      "D",
+      "G1",
+      "G2",
+      "L"
+     ],
+     "hex": "0x10C8"
+    },
+    {
+     "char": "y",
+     "code": 121,
+     "segments": [
+      "C",
+      "D",
+      "M"
+     ],
+     "hex": "0x200C"
+    },
+    {
+     "char": "z",
+     "code": 122,
+     "segments": [
+      "D",
+      "G1",
+      "K"
+     ],
+     "hex": "0x0848"
+    },
+    {
+     "char": "{",
+     "code": 123,
+     "segments": [
+      "A",
+      "D",
+      "G1",
+      "I",
+      "L"
+     ],
+     "hex": "0x1249"
+    },
+    {
+     "char": "|",
+     "code": 124,
+     "segments": [
+      "I",
+      "L"
+     ],
+     "hex": "0x1200"
+    },
+    {
+     "char": "}",
+     "code": 125,
+     "segments": [
+      "A",
+      "D",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x1289"
+    },
+    {
+     "char": "~",
+     "code": 126,
+     "segments": [
+      "A"
+     ],
+     "hex": "0x0001"
+    }
+   ]
+  },
+  {
+   "level": 1,
+   "extra": true,
+   "rule": "any",
+   "segments": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G1",
+    "G2",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "DP",
+    "CM"
+   ],
+   "glyphs": [
+    {
+     "char": "!",
+     "code": 33,
+     "segments": [
+      "D",
+      "I"
+     ],
+     "hex": "0x0208"
+    },
+    {
+     "char": "\"",
+     "code": 34,
+     "segments": [
+      "B",
+      "H"
+     ],
+     "hex": "0x0102"
+    },
+    {
+     "char": "#",
+     "code": 35,
+     "segments": [
+      "A",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x12F1"
+    },
+    {
+     "char": "$",
+     "code": 36,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "F",
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x12ED"
+    },
+    {
+     "char": "%",
+     "code": 37,
+     "segments": [
+      "A",
+      "D",
+      "J",
+      "K"
+     ],
+     "hex": "0x0C09"
+    },
+    {
+     "char": "&",
+     "code": 38,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "I",
+      "L",
+      "M"
+     ],
+     "hex": "0x32F9"
+    },
+    {
+     "char": "'",
+     "code": 39,
+     "segments": [
+      "J"
+     ],
+     "hex": "0x0400"
+    },
+    {
+     "char": "(",
+     "code": 40,
+     "segments": [
+      "A",
+      "D",
+      "I",
+      "L"
+     ],
+     "hex": "0x1209"
+    },
+    {
+     "char": ")",
+     "code": 41,
+     "segments": [
+      "A",
+      "D",
+      "I",
+      "L"
+     ],
+     "hex": "0x1209"
+    },
+    {
+     "char": "*",
+     "code": 42,
+     "segments": [
+      "G1",
+      "G2",
+      "H",
+      "J",
+      "K",
+      "M"
+     ],
+     "hex": "0x2DC0"
+    },
+    {
+     "char": "+",
+     "code": 43,
+     "segments": [
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x12C0"
+    },
+    {
+     "char": ",",
+     "code": 44,
+     "segments": [
+      "DP",
+      "CM"
+     ],
+     "hex": "0xC000"
+    },
+    {
+     "char": "-",
+     "code": 45,
+     "segments": [
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00C0"
+    },
+    {
+     "char": ".",
+     "code": 46,
+     "segments": [
+      "DP"
+     ],
+     "hex": "0x4000"
+    },
+    {
+     "char": "/",
+     "code": 47,
+     "segments": [
+      "J",
+      "K"
+     ],
+     "hex": "0x0C00"
+    },
+    {
+     "char": "0",
+     "code": 48,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "J",
+      "K"
+     ],
+     "hex": "0x0C3F"
+    },
+    {
+     "char": "1",
+     "code": 49,
+     "segments": [
+      "B",
+      "C",
+      "J"
+     ],
+     "hex": "0x0406"
+    },
+    {
+     "char": "2",
+     "code": 50,
+     "segments": [
+      "A",
+      "B",
+      "D",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00DB"
+    },
+    {
+     "char": "3",
+     "code": 51,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "G2"
+     ],
+     "hex": "0x008F"
+    },
+    {
+     "char": "4",
+     "code": 52,
+     "segments": [
+      "B",
+      "C",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00E6"
+    },
+    {
+     "char": "5",
+     "code": 53,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "G2",
+      "H"
+     ],
+     "hex": "0x018D"
+    },
+    {
+     "char": "6",
+     "code": 54,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00FD"
+    },
+    {
+     "char": "7",
+     "code": 55,
+     "segments": [
+      "A",
+      "J",
+      "K"
+     ],
+     "hex": "0x0C01"
+    },
+    {
+     "char": "8",
+     "code": 56,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00FF"
+    },
+    {
+     "char": "9",
+     "code": 57,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00EF"
+    },
+    {
+     "char": ":",
+     "code": 58,
+     "segments": [
+      "A",
+      "G1"
+     ],
+     "hex": "0x0041"
+    },
+    {
+     "char": ";",
+     "code": 59,
+     "segments": [
+      "A",
+      "K"
+     ],
+     "hex": "0x0801"
+    },
+    {
+     "char": "<",
+     "code": 60,
+     "segments": [
+      "J",
+      "M"
+     ],
+     "hex": "0x2400"
+    },
+    {
+     "char": "=",
+     "code": 61,
+     "segments": [
+      "D",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00C8"
+    },
+    {
+     "char": ">",
+     "code": 62,
+     "segments": [
+      "H",
+      "K"
+     ],
+     "hex": "0x0900"
+    },
+    {
+     "char": "?",
+     "code": 63,
+     "segments": [
+      "A",
+      "B",
+      "D",
+      "G2"
+     ],
+     "hex": "0x008B"
+    },
+    {
+     "char": "@",
+     "code": 64,
+     "segments": [
+      "A",
+      "B",
+      "D",
+      "E",
+      "F",
+      "G2",
+      "I"
+     ],
+     "hex": "0x02BB"
+    },
+    {
+     "char": "A",
+     "code": 65,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "H",
+      "M"
+     ],
+     "hex": "0x21F0"
+    },
+    {
+     "char": "B",
+     "code": 66,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "I"
+     ],
+     "hex": "0x02FD"
+    },
+    {
+     "char": "C",
+     "code": 67,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0039"
+    },
+    {
+     "char": "D",
+     "code": 68,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "H",
+      "K"
+     ],
+     "hex": "0x090F"
+    },
+    {
+     "char": "E",
+     "code": 69,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F",
+      "G1"
+     ],
+     "hex": "0x0079"
+    },
+    {
+     "char": "F",
+     "code": 70,
+     "segments": [
+      "A",
+      "E",
+      "F",
+      "G1"
+     ],
+     "hex": "0x0071"
+    },
+    {
+     "char": "G",
+     "code": 71,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G2"
+     ],
+     "hex": "0x00BD"
+    },
+    {
+     "char": "H",
+     "code": 72,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00F6"
+    },
+    {
+     "char": "I",
+     "code": 73,
+     "segments": [
+      "A",
+      "D",
+      "I",
+      "L"
+     ],
+     "hex": "0x1209"
+    },
+    {
+     "char": "J",
+     "code": 74,
+     "segments": [
+      "B",
+      "C",
+      "D",
+      "E"
+     ],
+     "hex": "0x001E"
+    },
+    {
+     "char": "K",
+     "code": 75,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "J",
+      "M"
+     ],
+     "hex": "0x2470"
+    },
+    {
+     "char": "L",
+     "code": 76,
+     "segments": [
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0038"
+    },
+    {
+     "char": "M",
+     "code": 77,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "H",
+      "J"
+     ],
+     "hex": "0x0536"
+    },
+    {
+     "char": "N",
+     "code": 78,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "H",
+      "M"
+     ],
+     "hex": "0x2136"
+    },
+    {
+     "char": "O",
+     "code": 79,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x003F"
+    },
+    {
+     "char": "P",
+     "code": 80,
+     "segments": [
+      "A",
+      "B",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00F3"
+    },
+    {
+     "char": "Q",
+     "code": 81,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "M"
+     ],
+     "hex": "0x203F"
+    },
+    {
+     "char": "R",
+     "code": 82,
+     "segments": [
+      "A",
+      "B",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "M"
+     ],
+     "hex": "0x20F3"
+    },
+    {
+     "char": "S",
+     "code": 83,
+     "segments": [
+      "A",
+      "C",
+      "D",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00ED"
+    },
+    {
+     "char": "T",
+     "code": 84,
+     "segments": [
+      "A",
+      "I",
+      "L"
+     ],
+     "hex": "0x1201"
+    },
+    {
+     "char": "U",
+     "code": 85,
+     "segments": [
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x003E"
+    },
+    {
+     "char": "V",
+     "code": 86,
+     "segments": [
+      "E",
+      "F",
+      "J",
+      "K"
+     ],
+     "hex": "0x0C30"
+    },
+    {
+     "char": "W",
+     "code": 87,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "K",
+      "M"
+     ],
+     "hex": "0x2836"
+    },
+    {
+     "char": "X",
+     "code": 88,
+     "segments": [
+      "H",
+      "J",
+      "K",
+      "M"
+     ],
+     "hex": "0x2D00"
+    },
+    {
+     "char": "Y",
+     "code": 89,
+     "segments": [
+      "H",
+      "J",
+      "L"
+     ],
+     "hex": "0x1500"
+    },
+    {
+     "char": "Z",
+     "code": 90,
+     "segments": [
+      "A",
+      "D",
+      "J",
+      "K"
+     ],
+     "hex": "0x0C09"
+    },
+    {
+     "char": "[",
+     "code": 91,
+     "segments": [
+      "A",
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0039"
+    },
+    {
+     "char": "\\",
+     "code": 92,
+     "segments": [
+      "H",
+      "M"
+     ],
+     "hex": "0x2100"
+    },
+    {
+     "char": "]",
+     "code": 93,
+     "segments": [
+      "A",
+      "B",
+      "C",
+      "D"
+     ],
+     "hex": "0x000F"
+    },
+    {
+     "char": "^",
+     "code": 94,
+     "segments": [
+      "F",
+      "H"
+     ],
+     "hex": "0x0120"
+    },
+    {
+     "char": "_",
+     "code": 95,
+     "segments": [
+      "D"
+     ],
+     "hex": "0x0008"
+    },
+    {
+     "char": "`",
+     "code": 96,
+     "segments": [
+      "H"
+     ],
+     "hex": "0x0100"
+    },
+    {
+     "char": "a",
+     "code": 97,
+     "segments": [
+      "D",
+      "E",
+      "G1",
+      "G2",
+      "M"
+     ],
+     "hex": "0x20D8"
+    },
+    {
+     "char": "b",
+     "code": 98,
+     "segments": [
+      "D",
+      "E",
+      "F",
+      "G1",
+      "M"
+     ],
+     "hex": "0x2078"
+    },
+    {
+     "char": "c",
+     "code": 99,
+     "segments": [
+      "D",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00D8"
+    },
+    {
+     "char": "d",
+     "code": 100,
+     "segments": [
+      "B",
+      "C",
+      "D",
+      "G2",
+      "K"
+     ],
+     "hex": "0x088E"
+    },
+    {
+     "char": "e",
+     "code": 101,
+     "segments": [
+      "D",
+      "E",
+      "G1",
+      "K"
+     ],
+     "hex": "0x0858"
+    },
+    {
+     "char": "f",
+     "code": 102,
+     "segments": [
+      "G1",
+      "G2",
+      "J",
+      "K"
+     ],
+     "hex": "0x0CC0"
+    },
+    {
+     "char": "g",
+     "code": 103,
+     "segments": [
+      "C",
+      "D",
+      "G2",
+      "M"
+     ],
+     "hex": "0x208C"
+    },
+    {
+     "char": "h",
+     "code": 104,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "M"
+     ],
+     "hex": "0x2070"
+    },
+    {
+     "char": "i",
+     "code": 105,
+     "segments": [
+      "A",
+      "L"
+     ],
+     "hex": "0x1001"
+    },
+    {
+     "char": "j",
+     "code": 106,
+     "segments": [
+      "A",
+      "D",
+      "L"
+     ],
+     "hex": "0x1009"
+    },
+    {
+     "char": "k",
+     "code": 107,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "M"
+     ],
+     "hex": "0x20F0"
+    },
+    {
+     "char": "l",
+     "code": 108,
+     "segments": [
+      "D",
+      "E",
+      "F"
+     ],
+     "hex": "0x0038"
+    },
+    {
+     "char": "m",
+     "code": 109,
+     "segments": [
+      "C",
+      "E",
+      "G1",
+      "G2",
+      "L"
+     ],
+     "hex": "0x10D4"
+    },
+    {
+     "char": "n",
+     "code": 110,
+     "segments": [
+      "C",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00D4"
+    },
+    {
+     "char": "o",
+     "code": 111,
+     "segments": [
+      "C",
+      "D",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00DC"
+    },
+    {
+     "char": "p",
+     "code": 112,
+     "segments": [
+      "D",
+      "E",
+      "G1",
+      "K"
+     ],
+     "hex": "0x0858"
+    },
+    {
+     "char": "q",
+     "code": 113,
+     "segments": [
+      "C",
+      "D",
+      "G2",
+      "M"
+     ],
+     "hex": "0x208C"
+    },
+    {
+     "char": "r",
+     "code": 114,
+     "segments": [
+      "E",
+      "G2",
+      "K"
+     ],
+     "hex": "0x0890"
+    },
+    {
+     "char": "s",
+     "code": 115,
+     "segments": [
+      "D",
+      "G2",
+      "M"
+     ],
+     "hex": "0x2088"
+    },
+    {
+     "char": "t",
+     "code": 116,
+     "segments": [
+      "D",
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x12C8"
+    },
+    {
+     "char": "u",
+     "code": 117,
+     "segments": [
+      "C",
+      "D",
+      "E"
+     ],
+     "hex": "0x001C"
+    },
+    {
+     "char": "v",
+     "code": 118,
+     "segments": [
+      "E",
+      "K"
+     ],
+     "hex": "0x0810"
+    },
+    {
+     "char": "w",
+     "code": 119,
+     "segments": [
+      "C",
+      "D",
+      "E",
+      "L"
+     ],
+     "hex": "0x101C"
+    },
+    {
+     "char": "x",
+     "code": 120,
+     "segments": [
+      "D",
+      "G1",
+      "G2",
+      "L"
+     ],
+     "hex": "0x10C8"
+    },
+    {
+     "char": "y",
+     "code": 121,
+     "segments": [
+      "C",
+      "D",
+      "M"
+     ],
+     "hex": "0x200C"
+    },
+    {
+     "char": "z",
+     "code": 122,
+     "segments": [
+      "D",
+      "G1",
+      "K"
+     ],
+     "hex": "0x0848"
+    },
+    {
+     "char": "{",
+     "code": 123,
+     "segments": [
+      "A",
+      "D",
+      "G1",
+      "I",
+      "L"
+     ],
+     "hex": "0x1249"
+    },
+    {
+     "char": "|",
+     "code": 124,
+     "segments": [
+      "I",
+      "L"
+     ],
+     "hex": "0x1200"
+    },
+    {
+     "char": "}",
+     "code": 125,
+     "segments": [
+      "A",
+      "D",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x1289"
+    },
+    {
+     "char": "~",
+     "code": 126,
+     "segments": [
+      "A"
+     ],
+     "hex": "0x0001"
+    }
+   ]
+  },
+  {
+   "level": 2,
+   "extra": false,
+   "rule": "any",
+   "segments": [
+    "A1",
+    "A2",
+    "B",
+    "C",
+    "D1",
+    "D2",
+    "E",
+    "F",
+    "G1",
+    "G2",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M"
+   ],
+   "glyphs": [
+    {
+     "char": "!",
+     "code": 33,
+     "segments": [
+      "D1",
+      "I"
+     ],
+     "hex": "0x0810"
+    },
+    {
+     "char": "\"",
+     "code": 34,
+     "segments": [
+      "B",
+      "H"
+     ],
+     "hex": "0x0404"
+    },
+    {
+     "char": "#",
+     "code": 35,
+     "segments": [
+      "A1",
+      "A2",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x4BC3"
+    },
+    {
+     "char": "$",
+     "code": 36,
+     "segments": [
+      "A1",
+      "A2",
+      "C",
+      "D1",
+      "D2",
+      "F",
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x4BBB"
+    },
+    {
+     "char": "%",
+     "code": 37,
+     "segments": [
+      "A1",
+      "D2",
+      "J",
+      "K"
+     ],
+     "hex": "0x3021"
+    },
+    {
+     "char": "&",
+     "code": 38,
+     "segments": [
+      "A1",
+      "D1",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "I",
+      "L",
+      "M"
+     ],
+     "hex": "0xCBD1"
+    },
+    {
+     "char": "'",
+     "code": 39,
+     "segments": [
+      "J"
+     ],
+     "hex": "0x1000"
+    },
+    {
+     "char": "(",
+     "code": 40,
+     "segments": [
+      "A2",
+      "D2",
+      "I",
+      "L"
+     ],
+     "hex": "0x4822"
+    },
+    {
+     "char": ")",
+     "code": 41,
+     "segments": [
+      "A1",
+      "D1",
+      "I",
+      "L"
+     ],
+     "hex": "0x4811"
+    },
+    {
+     "char": "*",
+     "code": 42,
+     "segments": [
+      "G1",
+      "G2",
+      "H",
+      "J",
+      "K",
+      "M"
+     ],
+     "hex": "0xB700"
+    },
+    {
+     "char": "+",
+     "code": 43,
+     "segments": [
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x4B00"
+    },
+    {
+     "char": ",",
+     "code": 44,
+     "segments": [],
+     "hex": "0x0000"
+    },
+    {
+     "char": "-",
+     "code": 45,
+     "segments": [
+      "G1",
+      "G2"
+     ],
+     "hex": "0x0300"
+    },
+    {
+     "char": ".",
+     "code": 46,
+     "segments": [],
+     "hex": "0x0000"
+    },
+    {
+     "char": "/",
+     "code": 47,
+     "segments": [
+      "J",
+      "K"
+     ],
+     "hex": "0x3000"
+    },
+    {
+     "char": "0",
+     "code": 48,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "J",
+      "K"
+     ],
+     "hex": "0x30FF"
+    },
+    {
+     "char": "1",
+     "code": 49,
+     "segments": [
+      "B",
+      "C",
+      "J"
+     ],
+     "hex": "0x100C"
+    },
+    {
+     "char": "2",
+     "code": 50,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "D1",
+      "D2",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x0377"
+    },
+    {
+     "char": "3",
+     "code": 51,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "G2"
+     ],
+     "hex": "0x023F"
+    },
+    {
+     "char": "4",
+     "code": 52,
+     "segments": [
+      "B",
+      "C",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x038C"
+    },
+    {
+     "char": "5",
+     "code": 53,
+     "segments": [
+      "A1",
+      "A2",
+      "C",
+      "D1",
+      "D2",
+      "G2",
+      "H"
+     ],
+     "hex": "0x063B"
+    },
+    {
+     "char": "6",
+     "code": 54,
+     "segments": [
+      "A1",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x03F9"
+    },
+    {
+     "char": "7",
+     "code": 55,
+     "segments": [
+      "A1",
+      "A2",
+      "J",
+      "K"
+     ],
+     "hex": "0x3003"
+    },
+    {
+     "char": "8",
+     "code": 56,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x03FF"
+    },
+    {
+     "char": "9",
+     "code": 57,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x03BF"
+    },
+    {
+     "char": ":",
+     "code": 58,
+     "segments": [
+      "A1",
+      "G1"
+     ],
+     "hex": "0x0101"
+    },
+    {
+     "char": ";",
+     "code": 59,
+     "segments": [
+      "A1",
+      "K"
+     ],
+     "hex": "0x2001"
+    },
+    {
+     "char": "<",
+     "code": 60,
+     "segments": [
+      "J",
+      "M"
+     ],
+     "hex": "0x9000"
+    },
+    {
+     "char": "=",
+     "code": 61,
+     "segments": [
+      "D1",
+      "D2",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x0330"
+    },
+    {
+     "char": ">",
+     "code": 62,
+     "segments": [
+      "H",
+      "K"
+     ],
+     "hex": "0x2400"
+    },
+    {
+     "char": "?",
+     "code": 63,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "D1",
+      "G2"
+     ],
+     "hex": "0x0217"
+    },
+    {
+     "char": "@",
+     "code": 64,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G2",
+      "I"
+     ],
+     "hex": "0x0AF7"
+    },
+    {
+     "char": "A",
+     "code": 65,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "H",
+      "M"
+     ],
+     "hex": "0x87C0"
+    },
+    {
+     "char": "B",
+     "code": 66,
+     "segments": [
+      "A1",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "I"
+     ],
+     "hex": "0x0BF9"
+    },
+    {
+     "char": "C",
+     "code": 67,
+     "segments": [
+      "A1",
+      "A2",
+      "D1",
+      "D2",
+      "E",
+      "F"
+     ],
+     "hex": "0x00F3"
+    },
+    {
+     "char": "D",
+     "code": 68,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "H",
+      "K"
+     ],
+     "hex": "0x243F"
+    },
+    {
+     "char": "E",
+     "code": 69,
+     "segments": [
+      "A1",
+      "A2",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G1"
+     ],
+     "hex": "0x01F3"
+    },
+    {
+     "char": "F",
+     "code": 70,
+     "segments": [
+      "A1",
+      "A2",
+      "E",
+      "F",
+      "G1"
+     ],
+     "hex": "0x01C3"
+    },
+    {
+     "char": "G",
+     "code": 71,
+     "segments": [
+      "A1",
+      "A2",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G2"
+     ],
+     "hex": "0x02FB"
+    },
+    {
+     "char": "H",
+     "code": 72,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x03CC"
+    },
+    {
+     "char": "I",
+     "code": 73,
+     "segments": [
+      "A1",
+      "A2",
+      "D1",
+      "D2",
+      "I",
+      "L"
+     ],
+     "hex": "0x4833"
+    },
+    {
+     "char": "J",
+     "code": 74,
+     "segments": [
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "E"
+     ],
+     "hex": "0x007C"
+    },
+    {
+     "char": "K",
+     "code": 75,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "J",
+      "M"
+     ],
+     "hex": "0x91C0"
+    },
+    {
+     "char": "L",
+     "code": 76,
+     "segments": [
+      "D1",
+      "D2",
+      "E",
+      "F"
+     ],
+     "hex": "0x00F0"
+    },
+    {
+     "char": "M",
+     "code": 77,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "H",
+      "J"
+     ],
+     "hex": "0x14CC"
+    },
+    {
+     "char": "N",
+     "code": 78,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "H",
+      "M"
+     ],
+     "hex": "0x84CC"
+    },
+    {
+     "char": "O",
+     "code": 79,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F"
+     ],
+     "hex": "0x00FF"
+    },
+    {
+     "char": "P",
+     "code": 80,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x03C7"
+    },
+    {
+     "char": "Q",
+     "code": 81,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "M"
+     ],
+     "hex": "0x80FF"
+    },
+    {
+     "char": "R",
+     "code": 82,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "M"
+     ],
+     "hex": "0x83C7"
+    },
+    {
+     "char": "S",
+     "code": 83,
+     "segments": [
+      "A1",
+      "A2",
+      "C",
+      "D1",
+      "D2",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x03BB"
+    },
+    {
+     "char": "T",
+     "code": 84,
+     "segments": [
+      "A1",
+      "A2",
+      "I",
+      "L"
+     ],
+     "hex": "0x4803"
+    },
+    {
+     "char": "U",
+     "code": 85,
+     "segments": [
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F"
+     ],
+     "hex": "0x00FC"
+    },
+    {
+     "char": "V",
+     "code": 86,
+     "segments": [
+      "E",
+      "F",
+      "J",
+      "K"
+     ],
+     "hex": "0x30C0"
+    },
+    {
+     "char": "W",
+     "code": 87,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "K",
+      "M"
+     ],
+     "hex": "0xA0CC"
+    },
+    {
+     "char": "X",
+     "code": 88,
+     "segments": [
+      "H",
+      "J",
+      "K",
+      "M"
+     ],
+     "hex": "0xB400"
+    },
+    {
+     "char": "Y",
+     "code": 89,
+     "segments": [
+      "H",
+      "J",
+      "L"
+     ],
+     "hex": "0x5400"
+    },
+    {
+     "char": "Z",
+     "code": 90,
+     "segments": [
+      "A1",
+      "A2",
+      "D1",
+      "D2",
+      "J",
+      "K"
+     ],
+     "hex": "0x3033"
+    },
+    {
+     "char": "[",
+     "code": 91,
+     "segments": [
+      "A1",
+      "A2",
+      "D1",
+      "D2",
+      "E",
+      "F"
+     ],
+     "hex": "0x00F3"
+    },
+    {
+     "char": "\\",
+     "code": 92,
+     "segments": [
+      "H",
+      "M"
+     ],
+     "hex": "0x8400"
+    },
+    {
+     "char": "]",
+     "code": 93,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2"
+     ],
+     "hex": "0x003F"
+    },
+    {
+     "char": "^",
+     "code": 94,
+     "segments": [
+      "F",
+      "H"
+     ],
+     "hex": "0x0480"
+    },
+    {
+     "char": "_",
+     "code": 95,
+     "segments": [
+      "D1",
+      "D2"
+     ],
+     "hex": "0x0030"
+    },
+    {
+     "char": "`",
+     "code": 96,
+     "segments": [
+      "H"
+     ],
+     "hex": "0x0400"
+    },
+    {
+     "char": "a",
+     "code": 97,
+     "segments": [
+      "D1",
+      "D2",
+      "E",
+      "G1",
+      "G2",
+      "M"
+     ],
+     "hex": "0x8370"
+    },
+    {
+     "char": "b",
+     "code": 98,
+     "segments": [
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G1",
+      "M"
+     ],
+     "hex": "0x81F0"
+    },
+    {
+     "char": "c",
+     "code": 99,
+     "segments": [
+      "D1",
+      "D2",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x0370"
+    },
+    {
+     "char": "d",
+     "code": 100,
+     "segments": [
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "G2",
+      "K"
+     ],
+     "hex": "0x223C"
+    },
+    {
+     "char": "e",
+     "code": 101,
+     "segments": [
+      "D1",
+      "D2",
+      "E",
+      "G1",
+      "K"
+     ],
+     "hex": "0x2170"
+    },
+    {
+     "char": "f",
+     "code": 102,
+     "segments": [
+      "G1",
+      "G2",
+      "J",
+      "K"
+     ],
+     "hex": "0x3300"
+    },
+    {
+     "char": "g",
+     "code": 103,
+     "segments": [
+      "C",
+      "D1",
+      "D2",
+      "G2",
+      "M"
+     ],
+     "hex": "0x8238"
+    },
+    {
+     "char": "h",
+     "code": 104,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "M"
+     ],
+     "hex": "0x81C0"
+    },
+    {
+     "char": "i",
+     "code": 105,
+     "segments": [
+      "A2",
+      "L"
+     ],
+     "hex": "0x4002"
+    },
+    {
+     "char": "j",
+     "code": 106,
+     "segments": [
+      "A2",
+      "D1",
+      "L"
+     ],
+     "hex": "0x4012"
+    },
+    {
+     "char": "k",
+     "code": 107,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "M"
+     ],
+     "hex": "0x83C0"
+    },
+    {
+     "char": "l",
+     "code": 108,
+     "segments": [
+      "D1",
+      "E",
+      "F"
+     ],
+     "hex": "0x00D0"
+    },
+    {
+     "char": "m",
+     "code": 109,
+     "segments": [
+      "C",
+      "E",
+      "G1",
+      "G2",
+      "L"
+     ],
+     "hex": "0x4348"
+    },
+    {
+     "char": "n",
+     "code": 110,
+     "segments": [
+      "C",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x0348"
+    },
+    {
+     "char": "o",
+     "code": 111,
+     "segments": [
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x0378"
+    },
+    {
+     "char": "p",
+     "code": 112,
+     "segments": [
+      "D1",
+      "E",
+      "G1",
+      "K"
+     ],
+     "hex": "0x2150"
+    },
+    {
+     "char": "q",
+     "code": 113,
+     "segments": [
+      "C",
+      "D2",
+      "G2",
+      "M"
+     ],
+     "hex": "0x8228"
+    },
+    {
+     "char": "r",
+     "code": 114,
+     "segments": [
+      "E",
+      "G2",
+      "K"
+     ],
+     "hex": "0x2240"
+    },
+    {
+     "char": "s",
+     "code": 115,
+     "segments": [
+      "D2",
+      "G2",
+      "M"
+     ],
+     "hex": "0x8220"
+    },
+    {
+     "char": "t",
+     "code": 116,
+     "segments": [
+      "D2",
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x4B20"
+    },
+    {
+     "char": "u",
+     "code": 117,
+     "segments": [
+      "C",
+      "D1",
+      "D2",
+      "E"
+     ],
+     "hex": "0x0078"
+    },
+    {
+     "char": "v",
+     "code": 118,
+     "segments": [
+      "E",
+      "K"
+     ],
+     "hex": "0x2040"
+    },
+    {
+     "char": "w",
+     "code": 119,
+     "segments": [
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "L"
+     ],
+     "hex": "0x4078"
+    },
+    {
+     "char": "x",
+     "code": 120,
+     "segments": [
+      "D1",
+      "D2",
+      "G1",
+      "G2",
+      "L"
+     ],
+     "hex": "0x4330"
+    },
+    {
+     "char": "y",
+     "code": 121,
+     "segments": [
+      "C",
+      "D2",
+      "M"
+     ],
+     "hex": "0x8028"
+    },
+    {
+     "char": "z",
+     "code": 122,
+     "segments": [
+      "D1",
+      "G1",
+      "K"
+     ],
+     "hex": "0x2110"
+    },
+    {
+     "char": "{",
+     "code": 123,
+     "segments": [
+      "A2",
+      "D2",
+      "G1",
+      "I",
+      "L"
+     ],
+     "hex": "0x4922"
+    },
+    {
+     "char": "|",
+     "code": 124,
+     "segments": [
+      "I",
+      "L"
+     ],
+     "hex": "0x4800"
+    },
+    {
+     "char": "}",
+     "code": 125,
+     "segments": [
+      "A1",
+      "D1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x4A11"
+    },
+    {
+     "char": "~",
+     "code": 126,
+     "segments": [
+      "A1",
+      "A2"
+     ],
+     "hex": "0x0003"
+    }
+   ]
+  },
+  {
+   "level": 2,
+   "extra": true,
+   "rule": "any",
+   "segments": [
+    "A1",
+    "A2",
+    "B",
+    "C",
+    "D1",
+    "D2",
+    "E",
+    "F",
+    "G1",
+    "G2",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "DP",
+    "CM"
+   ],
+   "glyphs": [
+    {
+     "char": "!",
+     "code": 33,
+     "segments": [
+      "D1",
+      "I"
+     ],
+     "hex": "0x00810"
+    },
+    {
+     "char": "\"",
+     "code": 34,
+     "segments": [
+      "B",
+      "H"
+     ],
+     "hex": "0x00404"
+    },
+    {
+     "char": "#",
+     "code": 35,
+     "segments": [
+      "A1",
+      "A2",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x04BC3"
+    },
+    {
+     "char": "$",
+     "code": 36,
+     "segments": [
+      "A1",
+      "A2",
+      "C",
+      "D1",
+      "D2",
+      "F",
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x04BBB"
+    },
+    {
+     "char": "%",
+     "code": 37,
+     "segments": [
+      "A1",
+      "D2",
+      "J",
+      "K"
+     ],
+     "hex": "0x03021"
+    },
+    {
+     "char": "&",
+     "code": 38,
+     "segments": [
+      "A1",
+      "D1",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "I",
+      "L",
+      "M"
+     ],
+     "hex": "0x0CBD1"
+    },
+    {
+     "char": "'",
+     "code": 39,
+     "segments": [
+      "J"
+     ],
+     "hex": "0x01000"
+    },
+    {
+     "char": "(",
+     "code": 40,
+     "segments": [
+      "A2",
+      "D2",
+      "I",
+      "L"
+     ],
+     "hex": "0x04822"
+    },
+    {
+     "char": ")",
+     "code": 41,
+     "segments": [
+      "A1",
+      "D1",
+      "I",
+      "L"
+     ],
+     "hex": "0x04811"
+    },
+    {
+     "char": "*",
+     "code": 42,
+     "segments": [
+      "G1",
+      "G2",
+      "H",
+      "J",
+      "K",
+      "M"
+     ],
+     "hex": "0x0B700"
+    },
+    {
+     "char": "+",
+     "code": 43,
+     "segments": [
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x04B00"
+    },
+    {
+     "char": ",",
+     "code": 44,
+     "segments": [
+      "DP",
+      "CM"
+     ],
+     "hex": "0x30000"
+    },
+    {
+     "char": "-",
+     "code": 45,
+     "segments": [
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00300"
+    },
+    {
+     "char": ".",
+     "code": 46,
+     "segments": [
+      "DP"
+     ],
+     "hex": "0x10000"
+    },
+    {
+     "char": "/",
+     "code": 47,
+     "segments": [
+      "J",
+      "K"
+     ],
+     "hex": "0x03000"
+    },
+    {
+     "char": "0",
+     "code": 48,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "J",
+      "K"
+     ],
+     "hex": "0x030FF"
+    },
+    {
+     "char": "1",
+     "code": 49,
+     "segments": [
+      "B",
+      "C",
+      "J"
+     ],
+     "hex": "0x0100C"
+    },
+    {
+     "char": "2",
+     "code": 50,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "D1",
+      "D2",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00377"
+    },
+    {
+     "char": "3",
+     "code": 51,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "G2"
+     ],
+     "hex": "0x0023F"
+    },
+    {
+     "char": "4",
+     "code": 52,
+     "segments": [
+      "B",
+      "C",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x0038C"
+    },
+    {
+     "char": "5",
+     "code": 53,
+     "segments": [
+      "A1",
+      "A2",
+      "C",
+      "D1",
+      "D2",
+      "G2",
+      "H"
+     ],
+     "hex": "0x0063B"
+    },
+    {
+     "char": "6",
+     "code": 54,
+     "segments": [
+      "A1",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x003F9"
+    },
+    {
+     "char": "7",
+     "code": 55,
+     "segments": [
+      "A1",
+      "A2",
+      "J",
+      "K"
+     ],
+     "hex": "0x03003"
+    },
+    {
+     "char": "8",
+     "code": 56,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x003FF"
+    },
+    {
+     "char": "9",
+     "code": 57,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x003BF"
+    },
+    {
+     "char": ":",
+     "code": 58,
+     "segments": [
+      "A1",
+      "G1"
+     ],
+     "hex": "0x00101"
+    },
+    {
+     "char": ";",
+     "code": 59,
+     "segments": [
+      "A1",
+      "K"
+     ],
+     "hex": "0x02001"
+    },
+    {
+     "char": "<",
+     "code": 60,
+     "segments": [
+      "J",
+      "M"
+     ],
+     "hex": "0x09000"
+    },
+    {
+     "char": "=",
+     "code": 61,
+     "segments": [
+      "D1",
+      "D2",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00330"
+    },
+    {
+     "char": ">",
+     "code": 62,
+     "segments": [
+      "H",
+      "K"
+     ],
+     "hex": "0x02400"
+    },
+    {
+     "char": "?",
+     "code": 63,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "D1",
+      "G2"
+     ],
+     "hex": "0x00217"
+    },
+    {
+     "char": "@",
+     "code": 64,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G2",
+      "I"
+     ],
+     "hex": "0x00AF7"
+    },
+    {
+     "char": "A",
+     "code": 65,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "H",
+      "M"
+     ],
+     "hex": "0x087C0"
+    },
+    {
+     "char": "B",
+     "code": 66,
+     "segments": [
+      "A1",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "I"
+     ],
+     "hex": "0x00BF9"
+    },
+    {
+     "char": "C",
+     "code": 67,
+     "segments": [
+      "A1",
+      "A2",
+      "D1",
+      "D2",
+      "E",
+      "F"
+     ],
+     "hex": "0x000F3"
+    },
+    {
+     "char": "D",
+     "code": 68,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "H",
+      "K"
+     ],
+     "hex": "0x0243F"
+    },
+    {
+     "char": "E",
+     "code": 69,
+     "segments": [
+      "A1",
+      "A2",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G1"
+     ],
+     "hex": "0x001F3"
+    },
+    {
+     "char": "F",
+     "code": 70,
+     "segments": [
+      "A1",
+      "A2",
+      "E",
+      "F",
+      "G1"
+     ],
+     "hex": "0x001C3"
+    },
+    {
+     "char": "G",
+     "code": 71,
+     "segments": [
+      "A1",
+      "A2",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G2"
+     ],
+     "hex": "0x002FB"
+    },
+    {
+     "char": "H",
+     "code": 72,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x003CC"
+    },
+    {
+     "char": "I",
+     "code": 73,
+     "segments": [
+      "A1",
+      "A2",
+      "D1",
+      "D2",
+      "I",
+      "L"
+     ],
+     "hex": "0x04833"
+    },
+    {
+     "char": "J",
+     "code": 74,
+     "segments": [
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "E"
+     ],
+     "hex": "0x0007C"
+    },
+    {
+     "char": "K",
+     "code": 75,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "J",
+      "M"
+     ],
+     "hex": "0x091C0"
+    },
+    {
+     "char": "L",
+     "code": 76,
+     "segments": [
+      "D1",
+      "D2",
+      "E",
+      "F"
+     ],
+     "hex": "0x000F0"
+    },
+    {
+     "char": "M",
+     "code": 77,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "H",
+      "J"
+     ],
+     "hex": "0x014CC"
+    },
+    {
+     "char": "N",
+     "code": 78,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "H",
+      "M"
+     ],
+     "hex": "0x084CC"
+    },
+    {
+     "char": "O",
+     "code": 79,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F"
+     ],
+     "hex": "0x000FF"
+    },
+    {
+     "char": "P",
+     "code": 80,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "E",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x003C7"
+    },
+    {
+     "char": "Q",
+     "code": 81,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "M"
+     ],
+     "hex": "0x080FF"
+    },
+    {
+     "char": "R",
+     "code": 82,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "M"
+     ],
+     "hex": "0x083C7"
+    },
+    {
+     "char": "S",
+     "code": 83,
+     "segments": [
+      "A1",
+      "A2",
+      "C",
+      "D1",
+      "D2",
+      "F",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x003BB"
+    },
+    {
+     "char": "T",
+     "code": 84,
+     "segments": [
+      "A1",
+      "A2",
+      "I",
+      "L"
+     ],
+     "hex": "0x04803"
+    },
+    {
+     "char": "U",
+     "code": 85,
+     "segments": [
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "F"
+     ],
+     "hex": "0x000FC"
+    },
+    {
+     "char": "V",
+     "code": 86,
+     "segments": [
+      "E",
+      "F",
+      "J",
+      "K"
+     ],
+     "hex": "0x030C0"
+    },
+    {
+     "char": "W",
+     "code": 87,
+     "segments": [
+      "B",
+      "C",
+      "E",
+      "F",
+      "K",
+      "M"
+     ],
+     "hex": "0x0A0CC"
+    },
+    {
+     "char": "X",
+     "code": 88,
+     "segments": [
+      "H",
+      "J",
+      "K",
+      "M"
+     ],
+     "hex": "0x0B400"
+    },
+    {
+     "char": "Y",
+     "code": 89,
+     "segments": [
+      "H",
+      "J",
+      "L"
+     ],
+     "hex": "0x05400"
+    },
+    {
+     "char": "Z",
+     "code": 90,
+     "segments": [
+      "A1",
+      "A2",
+      "D1",
+      "D2",
+      "J",
+      "K"
+     ],
+     "hex": "0x03033"
+    },
+    {
+     "char": "[",
+     "code": 91,
+     "segments": [
+      "A1",
+      "A2",
+      "D1",
+      "D2",
+      "E",
+      "F"
+     ],
+     "hex": "0x000F3"
+    },
+    {
+     "char": "\\",
+     "code": 92,
+     "segments": [
+      "H",
+      "M"
+     ],
+     "hex": "0x08400"
+    },
+    {
+     "char": "]",
+     "code": 93,
+     "segments": [
+      "A1",
+      "A2",
+      "B",
+      "C",
+      "D1",
+      "D2"
+     ],
+     "hex": "0x0003F"
+    },
+    {
+     "char": "^",
+     "code": 94,
+     "segments": [
+      "F",
+      "H"
+     ],
+     "hex": "0x00480"
+    },
+    {
+     "char": "_",
+     "code": 95,
+     "segments": [
+      "D1",
+      "D2"
+     ],
+     "hex": "0x00030"
+    },
+    {
+     "char": "`",
+     "code": 96,
+     "segments": [
+      "H"
+     ],
+     "hex": "0x00400"
+    },
+    {
+     "char": "a",
+     "code": 97,
+     "segments": [
+      "D1",
+      "D2",
+      "E",
+      "G1",
+      "G2",
+      "M"
+     ],
+     "hex": "0x08370"
+    },
+    {
+     "char": "b",
+     "code": 98,
+     "segments": [
+      "D1",
+      "D2",
+      "E",
+      "F",
+      "G1",
+      "M"
+     ],
+     "hex": "0x081F0"
+    },
+    {
+     "char": "c",
+     "code": 99,
+     "segments": [
+      "D1",
+      "D2",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00370"
+    },
+    {
+     "char": "d",
+     "code": 100,
+     "segments": [
+      "B",
+      "C",
+      "D1",
+      "D2",
+      "G2",
+      "K"
+     ],
+     "hex": "0x0223C"
+    },
+    {
+     "char": "e",
+     "code": 101,
+     "segments": [
+      "D1",
+      "D2",
+      "E",
+      "G1",
+      "K"
+     ],
+     "hex": "0x02170"
+    },
+    {
+     "char": "f",
+     "code": 102,
+     "segments": [
+      "G1",
+      "G2",
+      "J",
+      "K"
+     ],
+     "hex": "0x03300"
+    },
+    {
+     "char": "g",
+     "code": 103,
+     "segments": [
+      "C",
+      "D1",
+      "D2",
+      "G2",
+      "M"
+     ],
+     "hex": "0x08238"
+    },
+    {
+     "char": "h",
+     "code": 104,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "M"
+     ],
+     "hex": "0x081C0"
+    },
+    {
+     "char": "i",
+     "code": 105,
+     "segments": [
+      "A2",
+      "L"
+     ],
+     "hex": "0x04002"
+    },
+    {
+     "char": "j",
+     "code": 106,
+     "segments": [
+      "A2",
+      "D1",
+      "L"
+     ],
+     "hex": "0x04012"
+    },
+    {
+     "char": "k",
+     "code": 107,
+     "segments": [
+      "E",
+      "F",
+      "G1",
+      "G2",
+      "M"
+     ],
+     "hex": "0x083C0"
+    },
+    {
+     "char": "l",
+     "code": 108,
+     "segments": [
+      "D1",
+      "E",
+      "F"
+     ],
+     "hex": "0x000D0"
+    },
+    {
+     "char": "m",
+     "code": 109,
+     "segments": [
+      "C",
+      "E",
+      "G1",
+      "G2",
+      "L"
+     ],
+     "hex": "0x04348"
+    },
+    {
+     "char": "n",
+     "code": 110,
+     "segments": [
+      "C",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00348"
+    },
+    {
+     "char": "o",
+     "code": 111,
+     "segments": [
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "G1",
+      "G2"
+     ],
+     "hex": "0x00378"
+    },
+    {
+     "char": "p",
+     "code": 112,
+     "segments": [
+      "D1",
+      "E",
+      "G1",
+      "K"
+     ],
+     "hex": "0x02150"
+    },
+    {
+     "char": "q",
+     "code": 113,
+     "segments": [
+      "C",
+      "D2",
+      "G2",
+      "M"
+     ],
+     "hex": "0x08228"
+    },
+    {
+     "char": "r",
+     "code": 114,
+     "segments": [
+      "E",
+      "G2",
+      "K"
+     ],
+     "hex": "0x02240"
+    },
+    {
+     "char": "s",
+     "code": 115,
+     "segments": [
+      "D2",
+      "G2",
+      "M"
+     ],
+     "hex": "0x08220"
+    },
+    {
+     "char": "t",
+     "code": 116,
+     "segments": [
+      "D2",
+      "G1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x04B20"
+    },
+    {
+     "char": "u",
+     "code": 117,
+     "segments": [
+      "C",
+      "D1",
+      "D2",
+      "E"
+     ],
+     "hex": "0x00078"
+    },
+    {
+     "char": "v",
+     "code": 118,
+     "segments": [
+      "E",
+      "K"
+     ],
+     "hex": "0x02040"
+    },
+    {
+     "char": "w",
+     "code": 119,
+     "segments": [
+      "C",
+      "D1",
+      "D2",
+      "E",
+      "L"
+     ],
+     "hex": "0x04078"
+    },
+    {
+     "char": "x",
+     "code": 120,
+     "segments": [
+      "D1",
+      "D2",
+      "G1",
+      "G2",
+      "L"
+     ],
+     "hex": "0x04330"
+    },
+    {
+     "char": "y",
+     "code": 121,
+     "segments": [
+      "C",
+      "D2",
+      "M"
+     ],
+     "hex": "0x08028"
+    },
+    {
+     "char": "z",
+     "code": 122,
+     "segments": [
+      "D1",
+      "G1",
+      "K"
+     ],
+     "hex": "0x02110"
+    },
+    {
+     "char": "{",
+     "code": 123,
+     "segments": [
+      "A2",
+      "D2",
+      "G1",
+      "I",
+      "L"
+     ],
+     "hex": "0x04922"
+    },
+    {
+     "char": "|",
+     "code": 124,
+     "segments": [
+      "I",
+      "L"
+     ],
+     "hex": "0x04800"
+    },
+    {
+     "char": "}",
+     "code": 125,
+     "segments": [
+      "A1",
+      "D1",
+      "G2",
+      "I",
+      "L"
+     ],
+     "hex": "0x04A11"
+    },
+    {
+     "char": "~",
+     "code": 126,
+     "segments": [
+      "A1",
+      "A2"
+     ],
+     "hex": "0x00003"
+    }
+   ]
+  }
+ ]
+}
