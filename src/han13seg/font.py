@@ -18,8 +18,9 @@ fontTools와 brotli가 있어야 합니다: `pip install "han13seg[font]"`.
 (`han13seg.segments`에 있고 여기서도 쓸 수 있습니다), 폰트의 이름은 `FontNames`가 정합니다.
 
 `GhostLayer`를 주면 꺼진 세그먼트가 옅게 보이는 폰트가 됩니다(빈 칸에는 세그먼트 13개가 모두
-옅게 보입니다). 색 폰트 테이블(COLR 버전 0 · CPAL)로 넣으며, 색 폰트를 그리지 않는 환경에서는
-보통 폰트와 똑같이 보입니다.
+옅게 보입니다). 칸 글리프마다 그 앞에 "옅은 13개"를 그리는 폭 없는 글리프를 하나 놓는 방식입니다.
+옅은 층은 색 폰트 테이블(COLR 버전 0 · CPAL)로 넣고, 켜진 세그먼트는 보통의 글리프라서 어디서나
+글자색으로 그려집니다. 색 폰트를 그리지 않는 환경에서는 보통 폰트와 똑같이 보입니다.
 
     python -m han13seg font --ghost --out build/font
 """
@@ -48,7 +49,7 @@ __all__ = [
     "FontNames",
     "GhostLayer",
     "GHOST_GLYPH",
-    "lit_glyph_name",
+    "UNDER_GLYPH",
     "glyph_order",
     "cell_glyph_name",
     "glyph_names_for",
@@ -96,8 +97,8 @@ class FontNames:
 
 
 GHOST_FAMILY = "Han13Seg Ghost"  # 꺼진 세그먼트가 보이는 폰트의 잠정 이름
-GHOST_GLYPH = "ghost"  # 세그먼트 13개가 모두 든 글리프. 옅은 층으로 깔립니다
-_FOREGROUND = 0xFFFF  # COLR에서 "글자색"을 뜻하는 팔레트 번호
+GHOST_GLYPH = "ghost"  # 세그먼트 13개가 모두 든 글리프. 옅은 층의 도형입니다
+UNDER_GLYPH = "under"  # 칸 글리프 앞에 놓이는, 폭도 윤곽도 없는 글리프. 옅은 층만 가집니다
 
 
 @dataclass(frozen=True)
@@ -180,11 +181,6 @@ def cell_glyph_name(key: str) -> str:
     return f"cell{ord(key):04X}"
 
 
-def lit_glyph_name(key: str) -> str:
-    """꺼진 세그먼트가 보이는 폰트에서, 자모 키의 켜진 세그먼트만 든 층 글리프의 이름."""
-    return f"lit{ord(key):04X}"
-
-
 def _final_name(code: int) -> str:
     return f"final{code:04X}"
 
@@ -210,8 +206,8 @@ def glyph_order(*, ghost: bool = False) -> list[str]:
     `.notdef` · `space` · `unshaped`(풀리지 않음 표시) · 칸 글리프 40개(글리프 표의 순서) ·
     겹받침 종성 11개 · 겹자음 호환 자모 11개 · 완성형 음절 11,172개.
 
-    꺼진 세그먼트가 보이는 폰트(`ghost=True`)는 그 뒤에 층으로 쓰는 글리프가 붙습니다:
-    `ghost`(세그먼트 13개 전부) · 켜진 세그먼트만 든 글리프 40개. 앞쪽의 번호는 보통 폰트와 같습니다.
+    꺼진 세그먼트가 보이는 폰트(`ghost=True`)는 그 뒤에 글리프 둘이 붙습니다: `ghost`(세그먼트 13개
+    전부 — 옅은 층의 도형) · `under`(칸 글리프 앞에 놓이는 폭 없는 글리프). 앞쪽의 번호는 보통 폰트와 같습니다.
     """
     order = [
         ".notdef",
@@ -223,7 +219,7 @@ def glyph_order(*, ghost: bool = False) -> list[str]:
         *(_syllable_name(code) for code in _SYLLABLE_CODES),
     ]
     if ghost:
-        order += [GHOST_GLYPH, *(lit_glyph_name(key) for key in cells.GLYPH_MASKS)]
+        order += [GHOST_GLYPH, UNDER_GLYPH]
     return order
 
 
@@ -262,8 +258,12 @@ def _character_map() -> dict[int, str]:
     return cmap
 
 
-def _features() -> str:
-    """`ccmp`의 다중 치환 규칙. 음절은 초성별 룩업 19개로 나눕니다."""
+def _features(*, ghost: bool = False) -> str:
+    """`ccmp`의 다중 치환 규칙. 음절은 초성별 룩업 19개로 나눕니다.
+
+    꺼진 세그먼트가 보이는 폰트(`ghost`)에는 맨 끝에 룩업이 하나 더 붙습니다: 칸 글리프마다 그 앞에
+    `under`를 놓습니다. 음절이 칸으로 풀린 뒤에 적용되므로, 풀린 칸에도 낱자모의 칸에도 똑같이 놓입니다.
+    """
 
     def rule(source: str, keys: str) -> str:
         return f"sub {source} by {' '.join(cell_glyph_name(key) for key in keys)};"
@@ -276,6 +276,8 @@ def _features() -> str:
     for code in _SYLLABLE_CODES:
         name = f"syllable_{(code - 0xAC00) // 588:02d}"
         lookups.setdefault(name, []).append(rule(_syllable_name(code), jamo.decompose(chr(code))))
+    if ghost:
+        lookups["ghost_under"] = [f"sub {name} by {UNDER_GLYPH} {name};" for name in map(cell_glyph_name, cells.GLYPH_MASKS)]
 
     parts = ["languagesystem DFLT dflt;\nlanguagesystem hang dflt;\nlanguagesystem hang KOR;\n"]
     for name, rules in lookups.items():
@@ -333,12 +335,11 @@ def build_font(
     pen.addComponent("unshaped", (1, 0, 0, 1, 0, 0))
     placeholder = pen.glyph()
     if ghost:
-        # 층으로 쓰는 글리프. 옅은 층은 세그먼트 13개를 한 글리프에 담습니다 — 세그먼트끼리 겹치는
-        # 자리가 두 번 칠해져 진해지지 않도록, 층 하나로 한 번에 칠합니다.
+        # 옅은 층의 도형. 세그먼트 13개를 한 글리프에 담습니다 — 세그먼트끼리 겹치는 자리가 두 번
+        # 칠해져 진해지지 않도록, 층 하나로 한 번에 칠합니다.
         everything = (1 << len(SEGMENT_LINES)) - 1
         glyphs[GHOST_GLYPH] = _glyph(_cell_contours(everything, style), overlapping=bool(overlapping))
-        for key, mask in cells.GLYPH_MASKS.items():
-            glyphs[lit_glyph_name(key)] = _glyph(_cell_contours(mask, style), overlapping=_cell_overlaps(mask, overlapping))
+        glyphs[UNDER_GLYPH] = _glyph([])
     for name in order:
         glyphs.setdefault(name, placeholder)
 
@@ -348,8 +349,12 @@ def build_font(
     builder.setupGlyf(glyphs)
     glyf = builder.font["glyf"]
     # 모든 글리프의 폭이 같습니다(.notdef 포함). 고정폭 폰트로 표시하기 때문입니다.
+    # 하나의 예외: 꺼진 세그먼트가 보이는 폰트의 `under`는 폭이 없습니다(뒤따르는 칸 글리프와 같은 자리에 그려집니다).
     builder.setupHorizontalMetrics(
-        {name: (style.advance, glyf[name].xMin if glyf[name].numberOfContours else 0) for name in order}
+        {
+            name: (0 if name == UNDER_GLYPH else style.advance, glyf[name].xMin if glyf[name].numberOfContours else 0)
+            for name in order
+        }
     )
     builder.setupHorizontalHeader(ascent=style.ascent, descent=-style.descent, lineGap=0)
 
@@ -409,16 +414,13 @@ def build_font(
         underlinePosition=-(style.descent // 2) + thickness // 2,
     )
 
-    addOpenTypeFeaturesFromString(builder.font, _features())
+    addOpenTypeFeaturesFromString(builder.font, _features(ghost=ghost is not None))
 
     if ghost:
-        # 칸 글리프마다 층 둘: 아래에 옅은 13개, 위에 글자색의 켜진 세그먼트. 빈 칸은 옅은 층만.
-        # 칸 글리프 자신의 윤곽(켜진 세그먼트)은 색 폰트를 그리지 않는 환경에서 보이는 모양입니다.
-        layers = {
-            cell_glyph_name(key): [(GHOST_GLYPH, 0), (lit_glyph_name(key), _FOREGROUND)] for key in cells.GLYPH_MASKS
-        }
-        layers["space"] = [(GHOST_GLYPH, 0)]
-        builder.setupCOLR(layers, version=0)
+        # 색 층을 가진 글리프는 둘뿐입니다: 칸 앞에 놓이는 `under`와 빈 칸. 둘 다 옅은 13개만 그립니다.
+        # 켜진 세그먼트는 색 층에 넣지 않습니다 — 칸 글리프를 보통의 글리프로 두어야 어느 엔진에서나
+        # 글자색으로 그려집니다(색 층의 "글자색" 칠을 검정으로 그리는 엔진이 있습니다).
+        builder.setupCOLR({UNDER_GLYPH: [(GHOST_GLYPH, 0)], "space": [(GHOST_GLYPH, 0)]}, version=0)
         builder.setupCPAL([[(ghost.red, ghost.green, ghost.blue, ghost.alpha)]])
 
     font = builder.font

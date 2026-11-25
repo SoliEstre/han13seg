@@ -401,7 +401,7 @@ class OutputTest(unittest.TestCase):
 
 @unittest.skipUnless(font, "fontTools 또는 brotli가 없습니다")
 class GhostTest(unittest.TestCase):
-    """꺼진 세그먼트가 옅게 보이는 폰트 (COLR 버전 0 · CPAL)."""
+    """꺼진 세그먼트가 옅게 보이는 폰트. 칸 글리프 앞에 "옅은 13개"를 그리는 폭 없는 글리프(under)를 놓습니다."""
 
     def test_file_names_and_family(self):
         paths, ttf = built_ghost()
@@ -409,23 +409,21 @@ class GhostTest(unittest.TestCase):
         self.assertEqual(windows_names(ttf)[1], "Han13Seg Ghost")
         self.assertEqual(windows_names(ttf)[6], "Han13SegGhost-Regular")
 
-    def test_layer_glyphs_come_after_the_ordinary_ones(self):
-        # 앞쪽의 글리프 번호가 보통 폰트와 같아야 글자 대응과 치환이 그대로 맞습니다.
+    def test_extra_glyphs_come_after_the_ordinary_ones(self):
         plain, ghost = font.glyph_order(), font.glyph_order(ghost=True)
         self.assertEqual(ghost[: len(plain)], plain)
-        self.assertEqual(ghost[len(plain) :], [font.GHOST_GLYPH, *(font.lit_glyph_name(key) for key in cells.GLYPH_MASKS)])
-        self.assertEqual(len(set(ghost)), len(ghost))
+        self.assertEqual(ghost[len(plain) :], [font.GHOST_GLYPH, font.UNDER_GLYPH])
 
-    def test_every_cell_has_a_faint_layer_under_a_foreground_layer(self):
+    def test_only_the_underlay_and_the_blank_cell_are_colour_glyphs(self):
         _, ttf = built_ghost()
         colr = ttf["COLR"]
         self.assertEqual(colr.version, 0)
         layers = {name: [(layer.name, layer.colorID) for layer in records] for name, records in colr.ColorLayers.items()}
-        expected = {
-            font.cell_glyph_name(key): [(font.GHOST_GLYPH, 0), (font.lit_glyph_name(key), 0xFFFF)] for key in cells.GLYPH_MASKS
-        }
-        expected["space"] = [(font.GHOST_GLYPH, 0)]  # 빈 칸에는 옅은 층만
-        self.assertEqual(layers, expected)
+        self.assertEqual(layers, {font.UNDER_GLYPH: [(font.GHOST_GLYPH, 0)], "space": [(font.GHOST_GLYPH, 0)]})
+        # 칸 글리프는 색 글리프가 아닙니다. 보통의 글리프라야 어느 엔진에서나 글자색으로 그려집니다
+        # (색 층의 "글자색" 칠을 검정으로 그리는 엔진이 있습니다).
+        for key in cells.GLYPH_MASKS:
+            self.assertNotIn(font.cell_glyph_name(key), colr.ColorLayers)
 
     def test_palette_holds_the_faint_colour(self):
         _, ttf = built_ghost()
@@ -435,37 +433,33 @@ class GhostTest(unittest.TestCase):
         ((colour,),) = custom["CPAL"].palettes
         self.assertEqual((colour.red, colour.green, colour.blue, colour.alpha), (255, 128, 0, 26))
 
-    def test_layer_outlines(self):
+    def test_underlay_outlines_and_widths(self):
         _, ttf = built_ghost()
         style = font.SegmentStyle()
-        # 옅은 층은 세그먼트 13개를 한 글리프에 담습니다.
+        # 옅은 층의 도형은 세그먼트 13개를 한 글리프에 담습니다. under 자신은 윤곽도 폭도 없습니다.
         self.assertEqual(contours_of(ttf, font.GHOST_GLYPH), [style.outline(segment) for segment in font.SEGMENT_LINES])
-        for key in cells.GLYPH_MASKS:
-            self.assertEqual(contours_of(ttf, font.lit_glyph_name(key)), contours_of(ttf, font.cell_glyph_name(key)), key)
+        self.assertEqual(contours_of(ttf, font.UNDER_GLYPH), [])
+        metrics = ttf["hmtx"].metrics
+        self.assertEqual(metrics[font.UNDER_GLYPH], (0, 0))
+        self.assertEqual({advance for name, (advance, _) in metrics.items() if name != font.UNDER_GLYPH}, {style.advance})
+        self.assertEqual(len(metrics), len(font.glyph_order(ghost=True)))
 
     def test_without_colour_support_it_is_the_ordinary_font(self):
-        # 색 폰트를 그리지 않는 환경은 칸 글리프 자신의 윤곽을 그립니다. 윤곽 · 글자 대응 · 치환이 보통 폰트와 같아야 합니다.
+        # 색 폰트를 그리지 않는 환경에서는 under가 아무것도 그리지 않으므로, 나머지 글리프가 보통 폰트와 같으면 됩니다.
         plain_paths, plain = built()
         ghost_paths, ghost = built_ghost()
         for name in font.glyph_order()[:70]:
             self.assertEqual(contours_of(ghost, name), contours_of(plain, name), name)
         self.assertEqual(contours_of(ghost, "space"), [])
         self.assertEqual(ghost.getBestCmap(), plain.getBestCmap())
-        # 치환되기 전의 글리프는 여전히 "풀리지 않음" 표시를 가리킵니다(옅은 층 글리프가 아니라).
         for name in font.glyph_order()[43:]:
             glyph = ghost["glyf"][name]
             self.assertTrue(glyph.isComposite(), name)
             self.assertEqual([component.glyphName for component in glyph.components], ["unshaped"], name)
-        # 테이블은 파일 그대로의 바이트로 견줍니다. 함께 쓰는 TTFont는 다른 테스트가 테이블을 풀어 봤을 수 있고,
-        # 한번 풀린 테이블은 다시 싼 바이트를 내놓아서 테스트의 순서에 따라 결과가 달라집니다.
+        # 테이블은 파일 그대로의 바이트로 견줍니다(함께 쓰는 TTFont는 다른 테스트가 테이블을 풀어 봤을 수 있습니다).
         raw_plain, raw_ghost = TTFont(plain_paths["ttf"]), TTFont(ghost_paths["ttf"])
-        for tag in ("GSUB", "hhea", "OS/2", "post", "gasp"):
+        for tag in ("OS/2", "post", "gasp"):
             self.assertEqual(raw_ghost.getTableData(tag), raw_plain.getTableData(tag), tag)
-
-    def test_every_glyph_keeps_the_cell_width(self):
-        _, ttf = built_ghost()
-        self.assertEqual({advance for advance, _ in ttf["hmtx"].metrics.values()}, {font.SegmentStyle().advance})
-        self.assertEqual(len(ttf["hmtx"].metrics), len(font.glyph_order(ghost=True)))
 
     def test_ordinary_font_has_no_colour_tables(self):
         _, ttf = built()
@@ -485,7 +479,7 @@ class GhostTest(unittest.TestCase):
         web, raw = TTFont(paths["woff2"]), TTFont(paths["ttf"])  # 둘 다 새로 열어 파일 그대로의 바이트를 견줍니다
         self.assertEqual(web.getTableData("COLR"), raw.getTableData("COLR"))
         self.assertEqual(web.getTableData("CPAL"), raw.getTableData("CPAL"))
-        self.assertEqual(len(web["COLR"].ColorLayers), len(cells.GLYPH_MASKS) + 1)
+        self.assertEqual(sorted(web["COLR"].ColorLayers), sorted(["space", web.getGlyphOrder()[-1]]))
 
     def test_colours_out_of_range_are_refused(self):
         for values in ({"alpha": 0}, {"alpha": 1.5}, {"red": -0.1}, {"blue": "0.5"}, {"green": True}, {"alpha": 0.001}):
@@ -501,26 +495,21 @@ class GhostTest(unittest.TestCase):
             self.assertEqual((paths["ttf"].name, paths["woff2"].name), ("Lamp-Regular.ttf", "Lamp-Regular.woff2"))
             self.assertEqual(windows_names(TTFont(paths["ttf"]))[1], "Lamp")
 
-    def test_layers_follow_a_custom_style(self):
-        # 두께와 칸 폭을 바꿔 만들면 층 글리프도 그 값으로 그려져야 합니다. 기본 윤곽과 층이 어긋나면 안 됩니다.
+    def test_underlay_follows_a_custom_style(self):
+        # 두께와 칸 폭을 바꿔 만들면 옅은 층의 도형도 그 값으로 그려져야 합니다.
         style = font.SegmentStyle(stroke=10, advance=640)
         ttf = font.build_font(style, ghost=font.GhostLayer())
         self.assertEqual(contours_of(ttf, font.GHOST_GLYPH), [style.outline(segment) for segment in font.SEGMENT_LINES])
         self.assertNotEqual(contours_of(ttf, font.GHOST_GLYPH), contours_of(built_ghost()[1], font.GHOST_GLYPH))
-        for key in cells.GLYPH_MASKS:
-            self.assertEqual(contours_of(ttf, font.lit_glyph_name(key)), contours_of(ttf, font.cell_glyph_name(key)), key)
-        self.assertEqual({advance for advance, _ in ttf["hmtx"].metrics.values()}, {640})
+        self.assertEqual({advance for name, (advance, _) in ttf["hmtx"].metrics.items() if name != font.UNDER_GLYPH}, {640})
 
-    def test_layer_glyphs_carry_the_overlap_mark_like_the_cells(self):
-        def marked(ttf, name):
-            return bool(ttf["glyf"][name].getCoordinates(ttf["glyf"])[2][0] & 0x40)
+    def test_ghost_glyph_is_marked_when_its_segments_overlap(self):
+        def marked(ttf):
+            return bool(ttf["glyf"][font.GHOST_GLYPH].getCoordinates(ttf["glyf"])[2][0] & 0x40)
 
-        _, ttf = built_ghost()
-        self.assertTrue(marked(ttf, font.GHOST_GLYPH))  # 13개를 모두 켜면 서로 겹칩니다
-        for key in cells.GLYPH_MASKS:
-            self.assertEqual(marked(ttf, font.lit_glyph_name(key)), marked(ttf, font.cell_glyph_name(key)), key)
-        thin = font.build_font(font.SegmentStyle(stroke=8, advance=600), ghost=font.GhostLayer())
-        self.assertFalse(marked(thin, font.GHOST_GLYPH))  # 가는 세그먼트는 겹치지 않습니다
+        for style in (font.SegmentStyle(), font.SegmentStyle(stroke=8, advance=600)):
+            ttf = font.build_font(style, ghost=font.GhostLayer())
+            self.assertEqual(marked(ttf), bool(style.overlapping_pairs()), style)
 
     def test_command_line(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -534,6 +523,41 @@ class GhostTest(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()) as err:
                 self.assertEqual(main(["font", "--ghost-alpha", "7", "--out", directory]), 2)
             self.assertIn("alpha", err.getvalue())
+
+
+@unittest.skipUnless(font and hb, "폰트 도구 또는 uharfbuzz가 없습니다")
+class GhostShapingTest(unittest.TestCase):
+    """꺼진 세그먼트 폰트를 HarfBuzz로 셰이핑하면, 보통 폰트의 칸 열에서 칸마다 앞에 under가 하나씩 놓입니다."""
+
+    TEXTS = [" ".join(SYLLABLES[::5]), "".join(CONJOINING), "".join(COMPAT), "값이 있다" + NBSP + "ㅋㅋ 닭"]
+
+    @classmethod
+    def setUpClass(cls):
+        paths, _ = built_ghost()
+        cls.hb_font = hb.Font(hb.Face(paths["ttf"].read_bytes()))
+        cls.order = font.glyph_order(ghost=True)
+
+    def shape(self, text: str):
+        buffer = hb.Buffer()
+        buffer.add_str(text)
+        buffer.guess_segment_properties()
+        hb.shape(self.hb_font, buffer, {})
+        return buffer
+
+    def test_every_cell_is_preceded_by_the_underlay(self):
+        for text in self.TEXTS:
+            shaped = [self.order[info.codepoint] for info in self.shape(text).glyph_infos]
+            expected = []
+            for name in font.glyph_names_for(text):
+                expected += [name] if name == "space" else [font.UNDER_GLYPH, name]
+            self.assertEqual(shaped, expected, text[:12])
+
+    def test_total_advance_is_still_one_cell_per_cell(self):
+        advance = font.SegmentStyle().advance
+        for text in self.TEXTS:
+            positions = self.shape(text).glyph_positions
+            self.assertEqual(sum(position.x_advance for position in positions), len(font.glyph_names_for(text)) * advance, text[:12])
+            self.assertEqual({position.x_offset for position in positions} | {position.y_offset for position in positions}, {0})
 
 
 @unittest.skipUnless(font and hb, "폰트 도구 또는 uharfbuzz가 없습니다")
