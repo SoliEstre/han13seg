@@ -20,7 +20,7 @@ from pathlib import Path
 from han13seg import cells, jamo, segments
 from han13seg.segments import SEGMENT_LINES, SegmentStyle
 
-from . import ROOT
+from . import GLYPH_FILE, ROOT
 
 LAB = ROOT / "tools" / "segment-lab"
 PAGE, TEMPLATE, CORE, UI = LAB / "index.html", LAB / "template.html", LAB / "core.js", LAB / "ui.js"
@@ -47,7 +47,7 @@ def page_data() -> dict:
 class GeneratorTest(unittest.TestCase):
     def test_page_is_what_the_generator_makes(self):
         # 틀 · core.js · ui.js · 기본값 · 글리프 표 가운데 하나라도 바뀌면 여기서 걸립니다.
-        self.assertEqual(PAGE.read_text(encoding="utf-8"), load_generator().render())
+        self.assertEqual(PAGE.read_bytes(), load_generator().render().encode("utf-8"))  # 줄 끝까지 같아야 합니다
 
     def test_page_carries_both_scripts_whole(self):
         page = PAGE.read_text(encoding="utf-8")
@@ -72,6 +72,7 @@ class GeneratorTest(unittest.TestCase):
             self.assertEqual(generator.main(["--check"]), 0)
         self.assertEqual(PAGE.read_bytes(), before)
 
+    @unittest.skipUnless(GLYPH_FILE.exists(), "글리프 정의 파일이 없습니다")
     def test_generator_notices_a_stale_glyph_table(self):
         generator = load_generator()
         original = generator.cells.GLYPH_SOURCE_SHA256
@@ -182,7 +183,7 @@ class CoreScriptTest(unittest.TestCase):
 
     def test_every_check_passes(self):
         checks = self.result["checks"]
-        self.assertGreaterEqual(len(checks), 30)
+        self.assertGreaterEqual(len(checks), 41)
         self.assertEqual([f"{check['name']}: {check['detail']}" for check in checks if not check["ok"]], [])
 
     def test_the_script_read_the_same_page_data(self):

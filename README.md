@@ -207,7 +207,7 @@ python -m han13seg font --stroke 9 --advance 640 --out build/font
 
 세그먼트의 좌표는 글리프 에디터와 같은 칸(가로 4–96, 세로 4–168)을 씁니다. 막대의 뾰족한 끝은 중심선의 끝점보다 두께의 절반만큼 더 나갑니다. 자른 조각은 자른 자리에서 "끝 여백"만큼 물러나는데, 처음 값 10은 기존 세그먼트가 모서리에서 물러난 만큼과 같습니다.
 
-이 페이지는 생성물입니다. `tools/segment-lab/`의 `template.html`(틀) · `core.js`(계산) · `ui.js`(화면)를 고친 뒤 `python tools/gen_segment_lab_page.py`로 다시 만듭니다. 폰트는 아직 이 파일들을 읽지 않습니다.
+이 페이지는 생성물입니다. `tools/segment-lab/`의 `template.html`(틀) · `core.js`(계산) · `ui.js`(화면)를 고쳤거나, `SegmentStyle`의 기본값 · 글리프 JSON을 바꿨으면 `python tools/gen_segment_lab_page.py`로 다시 만듭니다(글리프 JSON을 바꿨을 때는 `python tools/gen_glyph_table.py`를 먼저). 폰트는 아직 이 파일들을 읽지 않습니다.
 
 ## 글리프 검증
 
@@ -238,7 +238,7 @@ python tools/gen_segment_style_page.py   # 조정 도구 페이지를 다시 만
 python tools/gen_segment_lab_page.py     # 세그먼트 작업대 페이지를 다시 만듭니다 (--check로 확인만)
 ```
 
-글리프 JSON을 바꾸고 표와 조정 도구 페이지를 다시 만들지 않으면 테스트가 실패합니다. Node.js가 있으면, 조정 도구의 JavaScript가 폰트 빌더와 같은 도형을 내는지도 테스트가 직접 돌려 봅니다.
+글리프 JSON을 바꾸고 표와 두 페이지(조정 도구 · 세그먼트 작업대)를 다시 만들지 않으면 테스트가 실패합니다. `SegmentStyle`의 기본값을 바꿨을 때도 두 페이지를 다시 만듭니다. Node.js가 있으면, 조정 도구의 JavaScript가 폰트 빌더와 같은 도형을 내는지도 테스트가 직접 돌려 봅니다.
 
 재조합 규칙은 글리프 에디터에서 먼저 검증됐습니다. `tests/data/editor_parity.json`은 에디터의 변환 코드가 낸 결과를 적어 둔 표이고, 테스트가 Python 코어의 결과를 이 표와 맞춰 봅니다.
 

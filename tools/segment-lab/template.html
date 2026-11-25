@@ -79,6 +79,8 @@ legend{color:var(--muted);font-size:12px;padding:0 4px}
 .rv .grp{display:inline-flex;gap:2px;align-items:center;margin-right:8px}
 .canvasWrap{min-height:0;display:flex;align-items:stretch;justify-content:center;padding:12px;overflow:hidden}
 #canvas{width:100%;height:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;touch-action:none;user-select:none}
+#canvas:focus{outline:none}
+#canvas:focus-visible{border-color:var(--accent)}
 #canvas .grid1{stroke:rgba(255,255,255,.05);stroke-width:.3;fill:none}
 #canvas .grid5{stroke:rgba(255,255,255,.13);stroke-width:.3;fill:none}
 #canvas .dseg{fill:rgba(255,138,61,.5);cursor:move}
@@ -146,13 +148,14 @@ legend{color:var(--muted);font-size:12px;padding:0 4px}
           <label><input type="checkbox" id="ghost"> 꺼진 세그먼트도 옅게 보기</label>
         </div>
         <div id="preview"></div>
+        <p class="warn" id="previewNote"></p>
         <p class="hint">한글은 확정된 13세그먼트 글리프로 그립니다(고칠 수 없습니다). 영문 · 숫자 · 기호는 지금 고른 단계의 글리프로 그립니다.</p>
       </div>
       <div class="card"><h2>점검 — 지금 고른 단계에서</h2><ul class="rv" id="review"></ul></div>
     </div>
   </section>
   <section id="tab-design" hidden>
-    <div class="canvasWrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <div class="canvasWrap"><svg id="canvas" tabindex="0" aria-label="세그먼트 배치" xmlns="http://www.w3.org/2000/svg"></svg></div>
     <aside class="side">
       <div class="card">
         <h2>도구</h2>

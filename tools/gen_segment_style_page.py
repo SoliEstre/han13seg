@@ -110,8 +110,9 @@ def main(argv: list[str]) -> int:
         print(error, file=sys.stderr)
         return 1
     if args.check:
-        current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
-        if current != content:
+        # 바이트로 비교합니다. 줄 끝이 바뀐(CRLF) 페이지도 "다르다"고 알립니다.
+        current = TARGET.read_bytes() if TARGET.exists() else b""
+        if current != content.encode("utf-8"):
             print("조정 페이지가 지금의 코드와 다릅니다. python tools/gen_segment_style_page.py 로 다시 만드세요.")
             return 1
         print("조정 페이지가 지금의 코드와 같습니다.")

@@ -19,7 +19,7 @@ from pathlib import Path
 from han13seg import cells, jamo, segments
 from han13seg.segments import SEGMENT_LINES, SegmentStyle, signed_area
 
-from . import ROOT
+from . import GLYPH_FILE, ROOT
 
 EDITOR = ROOT / "tools" / "glyph-editor" / "index.html"
 PAGE = ROOT / "tools" / "segment-style" / "index.html"
@@ -204,6 +204,7 @@ class GeneratorTest(unittest.TestCase):
             self.assertEqual(generator.main(["--check"]), 0)
         self.assertEqual(PAGE.read_bytes(), before)
 
+    @unittest.skipUnless(GLYPH_FILE.exists(), "글리프 정의 파일이 없습니다")
     def test_generator_notices_a_stale_glyph_table(self):
         generator = load_generator()
         self.assertTrue(generator.table_is_current())

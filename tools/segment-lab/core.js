@@ -282,6 +282,7 @@ function cut(doc, id, t, level) {
   return edit(doc, (next, system) => {
     const seg = leafBar(system, id);
     checkSplitLevel(system, seg, level);
+    if (!(t >= 0 && t <= 1)) fail('자르는 자리가 막대 밖입니다');
     const length = measure(seg.line).length, at = length * t, a = at - system.inset, b = at + system.inset;
     if (!(a >= LIMITS.minLength && length - b >= LIMITS.minLength)) fail('자르는 자리가 끝에 너무 가깝습니다. 가운데 쪽을 고르거나 끝 여백을 줄이세요');
     const [first, second] = newIds(system, id, 2);
@@ -296,6 +297,7 @@ function carve(doc, id, t, level, stroke) {
   return edit(doc, (next, system) => {
     const seg = leafBar(system, id);
     checkSplitLevel(system, seg, level);
+    if (!(t >= 0 && t <= 1)) fail('떼어 낼 자리가 막대 밖입니다');
     const length = measure(seg.line).length, at = length * t;
     const room = stroke * (seg.weight || 1) / 2 + system.inset; // 점의 반지름 + 끝 여백
     const pieces = [];
@@ -350,7 +352,7 @@ function unsplit(doc, id, rule) {
   });
 }
 // 따로 놓인 세그먼트를 다른 세그먼트의 조각으로 넣습니다("기존 세그먼트에서 할당").
-// 어미가 아직 나뉘지 않았으면 level 단계에서 나뉜 것으로 하고, 어미가 켜져 있던 글리프에서는 새 조각을 켭니다.
+// 어미가 아직 나뉘지 않았으면 level 단계에서 나뉜 것으로 합니다. 어미가 온전히 켜져 있던 글리프에서는 새 조각을 켭니다.
 function adopt(doc, id, parentId, level) {
   return edit(doc, (next, system) => {
     const seg = need(system, id), parent = need(system, parentId);
@@ -358,14 +360,13 @@ function adopt(doc, id, parentId, level) {
     if (parent.kind !== 'bar') fail('점 세그먼트는 조각을 가질 수 없습니다');
     const family = [seg, ...descendantsOf(system, id)];
     if (family.includes(parent)) fail('자기 자신이나 자기 조각 아래로는 넣을 수 없습니다');
-    if (parent.split === undefined) {
-      checkSplitLevel(system, parent, level);
-      const leaves = leavesOf(system, id);
-      for (const code of Object.keys(next.glyphs)) {
-        if (next.glyphs[code].includes(parentId)) next.glyphs[code] = next.glyphs[code].concat(leaves);
-      }
-      parent.split = level;
+    if (parent.split === undefined) checkSplitLevel(system, parent, level);
+    // 어미가 온전히 켜져 있던 글리프에서는 새 조각도 켭니다. 거친 단계에서 본 모양이 그대로 남습니다.
+    const leaves = leavesOf(system, id);
+    for (const code of Object.keys(next.glyphs)) {
+      if (stateOf(system, new Set(next.glyphs[code]), parentId) === 'on') next.glyphs[code] = next.glyphs[code].concat(leaves);
     }
+    if (parent.split === undefined) parent.split = level;
     delete seg.extra;
     delete seg.from;
     seg.parent = parentId;
@@ -380,7 +381,26 @@ function updateSegment(doc, id, patch) {
   return edit(doc, (next, system) => {
     const seg = need(system, id);
     const point = value => [r2(value[0]), r2(value[1])];
-    if (patch.line !== undefined) { if (seg.kind !== 'bar') fail('막대가 아닙니다'); seg.line = patch.line.map(point); }
+    if (patch.line !== undefined) {
+      if (seg.kind !== 'bar') fail('막대가 아닙니다');
+      const line = patch.line.map(point), pieces = descendantsOf(system, id);
+      if (pieces.length) {
+        // 나뉜 막대의 끝점을 옮기면 조각도 같은 비율로 따라옵니다: 옛 선 위에서의 자리(비율)와
+        // 선에서 벗어난 거리를 새 선에 그대로 옮깁니다. 거친 단계와 세밀한 단계가 같은 자리에 그려집니다.
+        const from = measure(seg.line), to = measure(line);
+        if (!(to.length >= LIMITS.minLength)) fail(`${seg.id}: 막대가 너무 짧습니다`);
+        const carry = p => {
+          const along = ((p[0] - from.x0) * from.ux + (p[1] - from.y0) * from.uy) / from.length * to.length;
+          const off = -(p[0] - from.x0) * from.uy + (p[1] - from.y0) * from.ux;
+          return point([to.x0 + to.ux * along - to.uy * off, to.y0 + to.uy * along + to.ux * off]);
+        };
+        for (const item of pieces) {
+          if (item.kind === 'bar') item.line = item.line.map(carry);
+          else item.at = carry(item.at);
+        }
+      }
+      seg.line = line;
+    }
     if (patch.at !== undefined) { if (seg.kind !== 'dot') fail('점이 아닙니다'); seg.at = point(patch.at); }
     if (patch.moveBy !== undefined) {
       const [dx, dy] = patch.moveBy;
@@ -461,6 +481,7 @@ function hangulKeys(char, jamo) {
 }
 // 미리보기 문장을 칸의 열로 풉니다.
 //   attach가 켜져 있으면, 켜진 자리가 모두 추가(+) 묶음인 글자(마침표 · 쉼표)는 새 칸을 차지하지 않고 앞 칸에 붙습니다.
+//   한 칸에는 하나만 붙고, 앞 칸이 같은 세그먼트를 이미 켜고 있으면 제 칸을 씁니다("..."은 점 셋으로 보입니다).
 function layout(doc, text, mode, attach, hangul) {
   const cells = [];
   const extraRoots = new Set(doc.system.segments.filter(seg => seg.parent == null && seg.extra).map(seg => seg.id));
@@ -472,7 +493,9 @@ function layout(doc, text, mode, attach, hangul) {
     if (code >= FIRST_CODE && code <= LAST_CODE) {
       const ids = shownIds(doc, code, mode);
       const prev = cells[cells.length - 1];
-      if (attach && ids.length && ids.every(isExtra) && prev && prev.type !== 'break' && !prev.marks.length) prev.marks = ids;
+      // 붙일 수 있는 경우: 앞 칸이 있고, 아직 붙은 것이 없고, 앞 칸이 같은 세그먼트를 이미 켜고 있지 않을 때.
+      const free = prev && prev.type !== 'break' && !prev.marks.length && !(prev.ids || []).some(id => ids.includes(id));
+      if (attach && ids.length && ids.every(isExtra) && free) prev.marks = ids;
       else cells.push({type: 'ascii', code, ids, marks: []});
       continue;
     }
@@ -486,14 +509,16 @@ function layout(doc, text, mode, attach, hangul) {
 // 지금 모드에서 글리프 표를 훑어 봅니다.
 //   groups: 모양이 같은 글자들 · emptyHere: 정의는 있는데 이 모드에서는 아무것도 안 켜지는 글자
 //   partial: 이 모드에서 일부만 켜진 세그먼트가 있는 글자 · twins: 한글 자모와 켜진 자리가 같은 글자
+//   comparable: 한글과 비교할 수 있었는지(한글의 세그먼트 이름을 가진 뿌리가 모두 있는지)
 function review(doc, mode, hangul) {
   const system = doc.system, bySignature = new Map();
-  const result = {defined: 0, missing: [], emptyHere: [], groups: [], partial: [], twins: []};
+  const result = {defined: 0, missing: [], emptyHere: [], groups: [], partial: [], twins: [], comparable: false};
   const visible = frontier(system, mode.level, mode.extra);
   const hangulBySet = new Map();
   const letters = hangul ? Array.from(hangul.bits) : [];
   const roots = letters.map(letter => system.segments.find(seg => seg.id === letter && seg.parent == null));
-  const comparable = hangul && roots.every(Boolean);
+  const comparable = Boolean(hangul) && roots.every(Boolean); // 한글의 13개 세그먼트가 뿌리로 남아 있어야 비교할 수 있습니다
+  result.comparable = comparable;
   if (comparable) {
     for (const key of Object.keys(hangul.glyphs)) {
       hangulBySet.set(letters.filter((_, bit) => Math.floor(hangul.glyphs[key] / 2 ** bit) % 2).join(''), key);
@@ -535,6 +560,7 @@ function exportSystem(doc, stamp) {
   });
 }
 function hexOf(bits) { // bits[0]이 bit 0
+  if (!bits.length) return '0x0';
   let out = '';
   for (let start = 0; start < bits.length; start += 4) {
     let nibble = 0;
