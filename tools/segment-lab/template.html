@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>세그먼트 작업대 — 글리프 에디터 · 세그먼트 디자이너</title>
+<style>
+:root{--bg:#0e1014;--panel:#161920;--panel2:#1d212a;--line:#2a2f3b;--text:#e7e9ee;--muted:#8b92a1;--on:#ff8a3d;--off:rgba(255,255,255,.07);--accent:#ff8a3d;--ok:#4cc38a;--warn:#e5b443;--bad:#ef5b5b;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:15px;margin:0 8px 0 0;font-weight:700}
+h2{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:600}
+.sp{flex:1}
+button,select,input,textarea{font:inherit;font-size:13px;color:var(--text)}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+button.cur{background:var(--accent);border-color:var(--accent);color:#1b1007;font-weight:600}
+button.danger:hover:not(:disabled){border-color:var(--bad);color:var(--bad)}
+.seggroup{display:flex;gap:0}
+.seggroup button{border-radius:0;margin-left:-1px}
+.seggroup button:first-child{border-radius:6px 0 0 6px;margin-left:0}
+.seggroup button:last-child{border-radius:0 6px 6px 0}
+.seggroup button:only-child{border-radius:6px}
+label{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+input[type=number],input[type=text],input:not([type]),select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+input[type=number]{width:74px}
+textarea{width:100%;min-height:64px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+main>section{flex:1;min-height:0;display:grid}
+#tab-glyph{grid-template-columns:372px 1fr}
+#tab-design{grid-template-columns:1fr 360px}
+#tab-data{display:block;overflow:auto;padding:18px 22px}
+#tab-data .card{max-width:980px;margin-bottom:16px}
+[hidden]{display:none!important}
+aside{border-right:1px solid var(--line);padding:12px 14px 20px;overflow:auto}
+aside.side{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.grid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;align-content:start}
+.tile{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 3px 1px;text-align:center}
+.tile.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.tile svg{width:100%;height:auto;display:block}
+.tile .lb{display:block;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.tile.undef .lb{color:var(--muted)}
+.tile.dup::after{content:"!";position:absolute;top:0;right:3px;font-size:11px;font-weight:700;color:var(--warn)}
+.tile.twin::before{content:"한";position:absolute;top:0;left:3px;font-size:9px;color:var(--bad)}
+svg .on{fill:var(--on)}
+svg .off{fill:var(--off)}
+svg .unk{fill:var(--muted)}
+.ed{overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:18px}
+.edrow{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.big{width:280px;flex:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.big svg{width:100%;height:auto;display:block}
+.big .seg{cursor:pointer}
+.big .seg.off:hover{fill:rgba(255,255,255,.18)}
+.big .part{stroke:var(--warn);stroke-width:1.6;stroke-dasharray:4 3}
+.big .hit{fill:transparent;cursor:pointer}
+.cellbox{fill:none;stroke:var(--muted);stroke-width:.5;stroke-dasharray:2 3;opacity:.6}
+.lbl{font:7px ui-monospace,Menlo,Consolas,monospace;fill:#fff;pointer-events:none;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#000;stroke-width:2px;stroke-opacity:.55}
+.info{flex:1;min-width:320px;display:flex;flex-direction:column;gap:12px}
+.cur-char{display:flex;align-items:baseline;gap:12px}
+.cur-char .ch{font:700 44px/1 ui-monospace,Menlo,Consolas,monospace}
+.cur-char .meta{color:var(--muted);font-size:13px}
+.chips,.btns{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.chip{font-family:ui-monospace,Menlo,Consolas,monospace;min-width:38px;padding:4px 6px;text-align:center}
+.chip.on{background:var(--on);border-color:var(--on);color:#1b1007;font-weight:700}
+.chip.part{border-color:var(--warn);border-style:dashed}
+.warn{color:var(--warn);font-size:13px;min-height:1.2em}
+.hint{color:var(--muted);font-size:12px;margin:6px 0 0}
+fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0;display:flex;flex-direction:column;gap:4px}
+legend{color:var(--muted);font-size:12px;padding:0 4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card .btns{margin-top:8px}
+#preview svg{display:block;height:74px;max-width:100%;margin-top:8px}
+.rv{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.rv b{font-weight:600}
+.rv .k{font-family:ui-monospace,Menlo,Consolas,monospace;padding:1px 6px;min-width:24px}
+.rv .grp{display:inline-flex;gap:2px;align-items:center;margin-right:8px}
+.canvasWrap{min-height:0;display:flex;align-items:stretch;justify-content:center;padding:12px;overflow:hidden}
+#canvas{width:100%;height:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;touch-action:none;user-select:none}
+#canvas .grid1{stroke:rgba(255,255,255,.05);stroke-width:.3;fill:none}
+#canvas .grid5{stroke:rgba(255,255,255,.13);stroke-width:.3;fill:none}
+#canvas .dseg{fill:rgba(255,138,61,.5);cursor:move}
+#canvas .dseg.extra{fill:rgba(76,195,138,.55)}
+#canvas .dseg.sel{fill:var(--on);stroke:#fff;stroke-width:.8}
+#canvas.tool-cut .dseg,#canvas.tool-carve .dseg{cursor:crosshair}
+#canvas.tool-bar,#canvas.tool-dot{cursor:crosshair}
+#canvas .axis{stroke:#fff;stroke-width:.4;opacity:.45;pointer-events:none}
+#canvas .handle{fill:#fff;stroke:#000;stroke-width:.5;cursor:grab}
+#canvas .rubber{stroke:var(--ok);stroke-width:1;stroke-dasharray:3 2;pointer-events:none}
+#canvas .tick{font:5px ui-monospace,Menlo,Consolas,monospace;fill:var(--muted);pointer-events:none}
+#props label,.side .card>label{display:flex;margin-top:6px}
+#props .row{display:flex;flex-wrap:wrap;gap:6px}
+#props .row input{width:64px}
+.levelrow{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.levelrow span{color:var(--muted);font-size:12px}
+#tree{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto}
+.node{text-align:left;padding:2px 8px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.node small{color:var(--muted);font-family:inherit;font-size:11px}
+.node.cur small{color:#1b1007}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#000;border:1px solid var(--line);border-radius:8px;padding:8px 14px;opacity:0;transition:opacity .15s;pointer-events:none;max-width:80vw}
+#toast.show{opacity:1}
+@media (max-width:900px){#tab-glyph,#tab-design{grid-template-columns:1fr}aside{border:0;max-height:40vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>세그먼트 작업대</h1>
+  <div class="seggroup" id="tabs">
+    <button data-tab="glyph">글리프 에디터</button><button data-tab="design">세그먼트 디자이너</button><button data-tab="data">내보내기 · 불러오기</button>
+  </div>
+  <span class="sp"></span>
+  <div class="seggroup" id="modeButtons" title="단계: 세그먼트를 얼마나 잘게 나눠 쓰는가"></div>
+  <label title="칸과 칸 사이에 놓이는 추가 세그먼트(마침표 · 쉼표)"><input type="checkbox" id="extra"> <span id="extraLabel"></span></label>
+  <button id="undo" title="Ctrl+Z">되돌리기</button><button id="redo" title="Ctrl+Shift+Z">다시 하기</button>
+</header>
+<main>
+  <section id="tab-glyph">
+    <aside><div class="grid" id="tiles"></div><p class="hint">글쇠를 누르면 그 글자로 갑니다. ← → 로 앞뒤 글자.<br>! 모양이 같은 글자가 있음 · 한: 한글 자모와 켜진 자리가 같음</p></aside>
+    <div class="ed">
+      <div class="edrow">
+        <div class="big" id="big"></div>
+        <div class="info">
+          <div class="cur-char"><span class="ch" id="curChar"></span><span class="meta" id="curMeta"></span></div>
+          <div class="chips" id="chips"></div>
+          <div class="btns">
+            <button id="prev" title="앞 글자">◀</button><button id="next" title="다음 글자">▶</button>
+            <button id="clear">지우기</button><button id="copyShape">모양 복사</button><button id="pasteShape">모양 붙여넣기</button>
+            <label><input type="checkbox" id="labels"> 세그먼트 이름 보기</label>
+          </div>
+          <div class="warn" id="curWarn"></div>
+          <fieldset>
+            <legend>낮은 단계에서 볼 때, 조각이 일부만 켜진 세그먼트는</legend>
+            <label><input type="radio" name="rule" value="any"> 켜진 것으로 봅니다 (조각이 하나라도 켜졌으면)</label>
+            <label><input type="radio" name="rule" value="all"> 꺼진 것으로 봅니다 (조각이 모두 켜져야 켜짐)</label>
+          </fieldset>
+          <p class="hint">글리프는 가장 잘게 나눈 조각으로 기억합니다. 단계를 바꿔 보기만 해서는 아무것도 잃지 않고, 낮은 단계에서 세그먼트를 누르면 그 조각들이 함께 바뀝니다. 점선은 조각이 일부만 켜진 세그먼트입니다.</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>미리보기</h2>
+        <textarea id="text" spellcheck="false" maxlength="400"></textarea>
+        <div class="btns">
+          <label><input type="checkbox" id="attach"> 추가 세그먼트만 켜진 글자(마침표 · 쉼표)는 앞 칸에 붙이기</label>
+          <label><input type="checkbox" id="ghost"> 꺼진 세그먼트도 옅게 보기</label>
+        </div>
+        <div id="preview"></div>
+        <p class="hint">한글은 확정된 13세그먼트 글리프로 그립니다(고칠 수 없습니다). 영문 · 숫자 · 기호는 지금 고른 단계의 글리프로 그립니다.</p>
+      </div>
+      <div class="card"><h2>점검 — 지금 고른 단계에서</h2><ul class="rv" id="review"></ul></div>
+    </div>
+  </section>
+  <section id="tab-design" hidden>
+    <div class="canvasWrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <aside class="side">
+      <div class="card">
+        <h2>도구</h2>
+        <div class="btns" id="tools">
+          <button data-tool="select">고르기 · 옮기기</button><button data-tool="cut">자르기</button><button data-tool="carve">점으로 떼기</button><button data-tool="bar">막대 놓기</button><button data-tool="dot">점 놓기</button>
+        </div>
+        <p class="hint" id="toolHint"></p>
+        <label>끝 여백 <input type="number" id="inset" min="0" max="40" step="0.5" title="자른 자리에서 조각의 끝까지의 거리"></label>
+        <label>격자 맞춤 <select id="snap"><option value="0.5">0.5</option><option value="1">1</option><option value="2">2</option><option value="5">5</option></select></label>
+        <label><input type="checkbox" id="newExtra"> 새로 놓는 세그먼트를 추가(+) 묶음에 넣기</label>
+      </div>
+      <div class="card">
+        <h2>단계</h2>
+        <div id="levelList"></div>
+        <div class="btns"><button id="addLevel">더 세밀한 단계 더하기</button><button id="delLevel" class="danger">지금 단계 지우기</button></div>
+        <p class="hint">자르기는 지금 보고 있는 단계부터 적용됩니다. 앞 단계에서는 자르기 전의 세그먼트가 그대로 보입니다.</p>
+      </div>
+      <div class="card"><h2>고른 세그먼트</h2><div id="props"></div></div>
+      <div class="card"><h2>세그먼트 목록</h2><div id="tree"></div></div>
+    </aside>
+  </section>
+  <section id="tab-data" hidden>
+    <div class="card">
+      <h2>글리프 (세그먼트 체계 포함)</h2>
+      <div class="btns"><button id="copyGlyphs">복사</button><button id="saveGlyphs">파일로 저장</button><span class="hint" id="glyphSummary"></span></div>
+      <textarea id="glyphOut" readonly rows="8"></textarea>
+    </div>
+    <div class="card">
+      <h2>세그먼트 체계만</h2>
+      <div class="btns"><button id="copySystem">복사</button><button id="saveSystem">파일로 저장</button><span class="hint" id="systemSummary"></span></div>
+      <textarea id="systemOut" readonly rows="6"></textarea>
+    </div>
+    <div class="card">
+      <h2>불러오기</h2>
+      <textarea id="importText" rows="5" spellcheck="false" placeholder="내보낸 JSON을 여기에 붙여 넣습니다"></textarea>
+      <div class="btns"><button id="importPaste">붙여 넣은 내용 불러오기</button><label>파일 열기 <input type="file" id="importFile" accept=".json,application/json"></label></div>
+      <p class="hint">글리프 파일을 불러오면 세그먼트 체계와 글리프가 함께 바뀝니다. 세그먼트 체계만 든 파일을 불러오면 지금의 글리프를 새 체계로 옮깁니다(새 체계에 없는 조각은 빠집니다). 불러온 직후에는 되돌리기로 돌아갈 수 있습니다.</p>
+    </div>
+    <div class="card">
+      <h2>처음으로</h2>
+      <div class="btns"><button id="resetGlyphs" class="danger">글리프 모두 지우기</button><button id="resetSystem" class="danger">세그먼트 체계를 처음 상태로</button></div>
+      <p class="hint">작업 내용은 이 브라우저에만 저장됩니다. 다른 기기로 옮기거나 남겨 두려면 파일로 저장하세요. 한글 글리프 표: <span id="source"></span></p>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+/*__DATA__*/
+/*__CORE__*/
+
+/*__UI__*/
+</script>
+</body>
+</html>

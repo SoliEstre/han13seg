@@ -7,4 +7,7 @@ include spec/glyphs/hangul-13seg-glyphs.json
 include tools/gen_glyph_table.py
 include tools/gen_segment_style_page.py
 include tools/segment-style/*.html
+include tools/gen_segment_lab_page.py
+include tools/segment-lab/*.html
+include tools/segment-lab/*.js
 include tools/glyph-editor/index.html

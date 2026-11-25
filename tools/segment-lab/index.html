@@ -1,0 +1,1407 @@
+<!doctype html>
+<!-- 생성물입니다. 손으로 고치지 않습니다. tools/segment-lab/ 의 template.html · core.js · ui.js 를 고친 뒤
+     python tools/gen_segment_lab_page.py 로 다시 만듭니다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>세그먼트 작업대 — 글리프 에디터 · 세그먼트 디자이너</title>
+<style>
+:root{--bg:#0e1014;--panel:#161920;--panel2:#1d212a;--line:#2a2f3b;--text:#e7e9ee;--muted:#8b92a1;--on:#ff8a3d;--off:rgba(255,255,255,.07);--accent:#ff8a3d;--ok:#4cc38a;--warn:#e5b443;--bad:#ef5b5b;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:15px;margin:0 8px 0 0;font-weight:700}
+h2{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:600}
+.sp{flex:1}
+button,select,input,textarea{font:inherit;font-size:13px;color:var(--text)}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+button.cur{background:var(--accent);border-color:var(--accent);color:#1b1007;font-weight:600}
+button.danger:hover:not(:disabled){border-color:var(--bad);color:var(--bad)}
+.seggroup{display:flex;gap:0}
+.seggroup button{border-radius:0;margin-left:-1px}
+.seggroup button:first-child{border-radius:6px 0 0 6px;margin-left:0}
+.seggroup button:last-child{border-radius:0 6px 6px 0}
+.seggroup button:only-child{border-radius:6px}
+label{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+input[type=number],input[type=text],input:not([type]),select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+input[type=number]{width:74px}
+textarea{width:100%;min-height:64px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+main>section{flex:1;min-height:0;display:grid}
+#tab-glyph{grid-template-columns:372px 1fr}
+#tab-design{grid-template-columns:1fr 360px}
+#tab-data{display:block;overflow:auto;padding:18px 22px}
+#tab-data .card{max-width:980px;margin-bottom:16px}
+[hidden]{display:none!important}
+aside{border-right:1px solid var(--line);padding:12px 14px 20px;overflow:auto}
+aside.side{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.grid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;align-content:start}
+.tile{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 3px 1px;text-align:center}
+.tile.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.tile svg{width:100%;height:auto;display:block}
+.tile .lb{display:block;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.tile.undef .lb{color:var(--muted)}
+.tile.dup::after{content:"!";position:absolute;top:0;right:3px;font-size:11px;font-weight:700;color:var(--warn)}
+.tile.twin::before{content:"한";position:absolute;top:0;left:3px;font-size:9px;color:var(--bad)}
+svg .on{fill:var(--on)}
+svg .off{fill:var(--off)}
+svg .unk{fill:var(--muted)}
+.ed{overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:18px}
+.edrow{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.big{width:280px;flex:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.big svg{width:100%;height:auto;display:block}
+.big .seg{cursor:pointer}
+.big .seg.off:hover{fill:rgba(255,255,255,.18)}
+.big .part{stroke:var(--warn);stroke-width:1.6;stroke-dasharray:4 3}
+.big .hit{fill:transparent;cursor:pointer}
+.cellbox{fill:none;stroke:var(--muted);stroke-width:.5;stroke-dasharray:2 3;opacity:.6}
+.lbl{font:7px ui-monospace,Menlo,Consolas,monospace;fill:#fff;pointer-events:none;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#000;stroke-width:2px;stroke-opacity:.55}
+.info{flex:1;min-width:320px;display:flex;flex-direction:column;gap:12px}
+.cur-char{display:flex;align-items:baseline;gap:12px}
+.cur-char .ch{font:700 44px/1 ui-monospace,Menlo,Consolas,monospace}
+.cur-char .meta{color:var(--muted);font-size:13px}
+.chips,.btns{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.chip{font-family:ui-monospace,Menlo,Consolas,monospace;min-width:38px;padding:4px 6px;text-align:center}
+.chip.on{background:var(--on);border-color:var(--on);color:#1b1007;font-weight:700}
+.chip.part{border-color:var(--warn);border-style:dashed}
+.warn{color:var(--warn);font-size:13px;min-height:1.2em}
+.hint{color:var(--muted);font-size:12px;margin:6px 0 0}
+fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0;display:flex;flex-direction:column;gap:4px}
+legend{color:var(--muted);font-size:12px;padding:0 4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card .btns{margin-top:8px}
+#preview svg{display:block;height:74px;max-width:100%;margin-top:8px}
+.rv{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.rv b{font-weight:600}
+.rv .k{font-family:ui-monospace,Menlo,Consolas,monospace;padding:1px 6px;min-width:24px}
+.rv .grp{display:inline-flex;gap:2px;align-items:center;margin-right:8px}
+.canvasWrap{min-height:0;display:flex;align-items:stretch;justify-content:center;padding:12px;overflow:hidden}
+#canvas{width:100%;height:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;touch-action:none;user-select:none}
+#canvas .grid1{stroke:rgba(255,255,255,.05);stroke-width:.3;fill:none}
+#canvas .grid5{stroke:rgba(255,255,255,.13);stroke-width:.3;fill:none}
+#canvas .dseg{fill:rgba(255,138,61,.5);cursor:move}
+#canvas .dseg.extra{fill:rgba(76,195,138,.55)}
+#canvas .dseg.sel{fill:var(--on);stroke:#fff;stroke-width:.8}
+#canvas.tool-cut .dseg,#canvas.tool-carve .dseg{cursor:crosshair}
+#canvas.tool-bar,#canvas.tool-dot{cursor:crosshair}
+#canvas .axis{stroke:#fff;stroke-width:.4;opacity:.45;pointer-events:none}
+#canvas .handle{fill:#fff;stroke:#000;stroke-width:.5;cursor:grab}
+#canvas .rubber{stroke:var(--ok);stroke-width:1;stroke-dasharray:3 2;pointer-events:none}
+#canvas .tick{font:5px ui-monospace,Menlo,Consolas,monospace;fill:var(--muted);pointer-events:none}
+#props label,.side .card>label{display:flex;margin-top:6px}
+#props .row{display:flex;flex-wrap:wrap;gap:6px}
+#props .row input{width:64px}
+.levelrow{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.levelrow span{color:var(--muted);font-size:12px}
+#tree{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto}
+.node{text-align:left;padding:2px 8px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.node small{color:var(--muted);font-family:inherit;font-size:11px}
+.node.cur small{color:#1b1007}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#000;border:1px solid var(--line);border-radius:8px;padding:8px 14px;opacity:0;transition:opacity .15s;pointer-events:none;max-width:80vw}
+#toast.show{opacity:1}
+@media (max-width:900px){#tab-glyph,#tab-design{grid-template-columns:1fr}aside{border:0;max-height:40vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>세그먼트 작업대</h1>
+  <div class="seggroup" id="tabs">
+    <button data-tab="glyph">글리프 에디터</button><button data-tab="design">세그먼트 디자이너</button><button data-tab="data">내보내기 · 불러오기</button>
+  </div>
+  <span class="sp"></span>
+  <div class="seggroup" id="modeButtons" title="단계: 세그먼트를 얼마나 잘게 나눠 쓰는가"></div>
+  <label title="칸과 칸 사이에 놓이는 추가 세그먼트(마침표 · 쉼표)"><input type="checkbox" id="extra"> <span id="extraLabel"></span></label>
+  <button id="undo" title="Ctrl+Z">되돌리기</button><button id="redo" title="Ctrl+Shift+Z">다시 하기</button>
+</header>
+<main>
+  <section id="tab-glyph">
+    <aside><div class="grid" id="tiles"></div><p class="hint">글쇠를 누르면 그 글자로 갑니다. ← → 로 앞뒤 글자.<br>! 모양이 같은 글자가 있음 · 한: 한글 자모와 켜진 자리가 같음</p></aside>
+    <div class="ed">
+      <div class="edrow">
+        <div class="big" id="big"></div>
+        <div class="info">
+          <div class="cur-char"><span class="ch" id="curChar"></span><span class="meta" id="curMeta"></span></div>
+          <div class="chips" id="chips"></div>
+          <div class="btns">
+            <button id="prev" title="앞 글자">◀</button><button id="next" title="다음 글자">▶</button>
+            <button id="clear">지우기</button><button id="copyShape">모양 복사</button><button id="pasteShape">모양 붙여넣기</button>
+            <label><input type="checkbox" id="labels"> 세그먼트 이름 보기</label>
+          </div>
+          <div class="warn" id="curWarn"></div>
+          <fieldset>
+            <legend>낮은 단계에서 볼 때, 조각이 일부만 켜진 세그먼트는</legend>
+            <label><input type="radio" name="rule" value="any"> 켜진 것으로 봅니다 (조각이 하나라도 켜졌으면)</label>
+            <label><input type="radio" name="rule" value="all"> 꺼진 것으로 봅니다 (조각이 모두 켜져야 켜짐)</label>
+          </fieldset>
+          <p class="hint">글리프는 가장 잘게 나눈 조각으로 기억합니다. 단계를 바꿔 보기만 해서는 아무것도 잃지 않고, 낮은 단계에서 세그먼트를 누르면 그 조각들이 함께 바뀝니다. 점선은 조각이 일부만 켜진 세그먼트입니다.</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>미리보기</h2>
+        <textarea id="text" spellcheck="false" maxlength="400"></textarea>
+        <div class="btns">
+          <label><input type="checkbox" id="attach"> 추가 세그먼트만 켜진 글자(마침표 · 쉼표)는 앞 칸에 붙이기</label>
+          <label><input type="checkbox" id="ghost"> 꺼진 세그먼트도 옅게 보기</label>
+        </div>
+        <div id="preview"></div>
+        <p class="hint">한글은 확정된 13세그먼트 글리프로 그립니다(고칠 수 없습니다). 영문 · 숫자 · 기호는 지금 고른 단계의 글리프로 그립니다.</p>
+      </div>
+      <div class="card"><h2>점검 — 지금 고른 단계에서</h2><ul class="rv" id="review"></ul></div>
+    </div>
+  </section>
+  <section id="tab-design" hidden>
+    <div class="canvasWrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <aside class="side">
+      <div class="card">
+        <h2>도구</h2>
+        <div class="btns" id="tools">
+          <button data-tool="select">고르기 · 옮기기</button><button data-tool="cut">자르기</button><button data-tool="carve">점으로 떼기</button><button data-tool="bar">막대 놓기</button><button data-tool="dot">점 놓기</button>
+        </div>
+        <p class="hint" id="toolHint"></p>
+        <label>끝 여백 <input type="number" id="inset" min="0" max="40" step="0.5" title="자른 자리에서 조각의 끝까지의 거리"></label>
+        <label>격자 맞춤 <select id="snap"><option value="0.5">0.5</option><option value="1">1</option><option value="2">2</option><option value="5">5</option></select></label>
+        <label><input type="checkbox" id="newExtra"> 새로 놓는 세그먼트를 추가(+) 묶음에 넣기</label>
+      </div>
+      <div class="card">
+        <h2>단계</h2>
+        <div id="levelList"></div>
+        <div class="btns"><button id="addLevel">더 세밀한 단계 더하기</button><button id="delLevel" class="danger">지금 단계 지우기</button></div>
+        <p class="hint">자르기는 지금 보고 있는 단계부터 적용됩니다. 앞 단계에서는 자르기 전의 세그먼트가 그대로 보입니다.</p>
+      </div>
+      <div class="card"><h2>고른 세그먼트</h2><div id="props"></div></div>
+      <div class="card"><h2>세그먼트 목록</h2><div id="tree"></div></div>
+    </aside>
+  </section>
+  <section id="tab-data" hidden>
+    <div class="card">
+      <h2>글리프 (세그먼트 체계 포함)</h2>
+      <div class="btns"><button id="copyGlyphs">복사</button><button id="saveGlyphs">파일로 저장</button><span class="hint" id="glyphSummary"></span></div>
+      <textarea id="glyphOut" readonly rows="8"></textarea>
+    </div>
+    <div class="card">
+      <h2>세그먼트 체계만</h2>
+      <div class="btns"><button id="copySystem">복사</button><button id="saveSystem">파일로 저장</button><span class="hint" id="systemSummary"></span></div>
+      <textarea id="systemOut" readonly rows="6"></textarea>
+    </div>
+    <div class="card">
+      <h2>불러오기</h2>
+      <textarea id="importText" rows="5" spellcheck="false" placeholder="내보낸 JSON을 여기에 붙여 넣습니다"></textarea>
+      <div class="btns"><button id="importPaste">붙여 넣은 내용 불러오기</button><label>파일 열기 <input type="file" id="importFile" accept=".json,application/json"></label></div>
+      <p class="hint">글리프 파일을 불러오면 세그먼트 체계와 글리프가 함께 바뀝니다. 세그먼트 체계만 든 파일을 불러오면 지금의 글리프를 새 체계로 옮깁니다(새 체계에 없는 조각은 빠집니다). 불러온 직후에는 되돌리기로 돌아갈 수 있습니다.</p>
+    </div>
+    <div class="card">
+      <h2>처음으로</h2>
+      <div class="btns"><button id="resetGlyphs" class="danger">글리프 모두 지우기</button><button id="resetSystem" class="danger">세그먼트 체계를 처음 상태로</button></div>
+      <p class="hint">작업 내용은 이 브라우저에만 저장됩니다. 다른 기기로 옮기거나 남겨 두려면 파일로 저장하세요. 한글 글리프 표: <span id="source"></span></p>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+const DATA = {"style":{"stroke":18.0,"advance":580,"scale":5.0,"ascent":880,"descent":120},"box":{"left":4,"right":96,"top":4,"bottom":168},"system":{"name":"13 · 14 · 16세그먼트 + 2","levels":3,"inset":10,"segments":[{"id":"A","kind":"bar","line":[[22,12],[78,12]],"split":2},{"id":"A1","kind":"bar","line":[[22,12],[40,12]],"parent":"A"},{"id":"A2","kind":"bar","line":[[60,12],[78,12]],"parent":"A"},{"id":"B","kind":"bar","line":[[88,22],[88,76]]},{"id":"C","kind":"bar","line":[[88,96],[88,150]]},{"id":"D","kind":"bar","line":[[22,160],[78,160]],"split":2},{"id":"D1","kind":"bar","line":[[22,160],[40,160]],"parent":"D"},{"id":"D2","kind":"bar","line":[[60,160],[78,160]],"parent":"D"},{"id":"E","kind":"bar","line":[[12,96],[12,150]]},{"id":"F","kind":"bar","line":[[12,22],[12,76]]},{"id":"G","kind":"bar","line":[[22,86],[78,86]],"split":1},{"id":"G1","kind":"bar","line":[[22,86],[40,86]],"parent":"G"},{"id":"G2","kind":"bar","line":[[60,86],[78,86]],"parent":"G"},{"id":"H","kind":"bar","line":[[24,26],[39,70]]},{"id":"I","kind":"bar","line":[[50,22],[50,75]]},{"id":"J","kind":"bar","line":[[76,26],[61,70]]},{"id":"K","kind":"bar","line":[[24,146],[39,102]]},{"id":"L","kind":"bar","line":[[50,97],[50,150]]},{"id":"M","kind":"bar","line":[[76,146],[61,102]]},{"id":"DP","kind":"dot","at":[108,160],"weight":0.6,"extra":true},{"id":"CM","kind":"bar","line":[[107,171],[104,178]],"weight":0.35,"extra":true}]},"hangul":{"bits":"ABCDEFGHIJKLM","glyphs":{"ㄱ":7,"ㄴ":56,"ㄷ":57,"ㄹ":1545,"ㅁ":63,"ㅂ":62,"ㅅ":55,"ㅇ":124,"ㅈ":15,"ㅊ":79,"ㅋ":71,"ㅌ":121,"ㅍ":126,"ㅎ":125,"ㄲ":2311,"ㄸ":2361,"ㅃ":2366,"ㅆ":2359,"ㅉ":2319,"ㅏ":49,"ㅑ":113,"ㅓ":14,"ㅕ":78,"ㅗ":4272,"ㅛ":4278,"ㅜ":1584,"ㅠ":1590,"ㅡ":8,"ㅣ":2304,"ㅐ":2353,"ㅒ":2417,"ㅔ":2318,"ㅖ":2382,"ㅘ":4273,"ㅙ":6577,"ㅚ":6576,"ㅝ":4238,"ㅞ":6542,"ㅟ":3888,"ㅢ":2312},"jamo":{"choseong":"ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ","jungseong":"ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ","jongseong":"ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ","compound":{"ㄳ":"ㄱㅅ","ㄵ":"ㄴㅈ","ㄶ":"ㄴㅎ","ㄺ":"ㄹㄱ","ㄻ":"ㄹㅁ","ㄼ":"ㄹㅂ","ㄽ":"ㄹㅅ","ㄾ":"ㄹㅌ","ㄿ":"ㄹㅍ","ㅀ":"ㄹㅎ","ㅄ":"ㅂㅅ"}}},"source":{"sha256":"be0a78d4","exportedAt":"2026-11-23T02:12:53.056Z"}};
+// --- core:start
+// 세그먼트 작업대의 계산 구간입니다. 화면(DOM)을 모르고, Node.js에서도 그대로 돕니다.
+// 고친 뒤에는 python tools/gen_segment_lab_page.py 로 페이지를 다시 만듭니다.
+//
+// 다루는 것은 둘입니다.
+//   세그먼트 체계(system): 세그먼트들이 나무를 이룹니다. 세그먼트를 자르면 그 아래에 조각이 달립니다.
+//     "단계"는 그 나무를 얼마나 깊이 펼쳐 보느냐입니다(예: 13 → 14 → 16세그먼트).
+//   글리프(glyphs): 글자마다, 켜진 맨 끝 조각(잎)의 목록입니다.
+// 거친 단계의 세그먼트가 켜졌는지는 그 아래 잎들에서 계산합니다. 그래서 단계를 오가도 글리프는 그대로입니다.
+
+const LIMITS = Object.freeze({
+  levels: 6, segments: 96, coordMin: -60, coordMax: 260, weightMin: 0.1, weightMax: 3, insetMax: 40, minLength: 2,
+});
+const ID_PATTERN = /^[A-Za-z][A-Za-z0-9]{0,5}$/;
+const FIRST_CODE = 0x21, LAST_CODE = 0x7e; // 인쇄되는 ASCII. 공백(0x20)은 언제나 빈 칸입니다
+const SYSTEM_FORMAT = 'han13seg-segment-system', GLYPH_FORMAT = 'han13seg-segment-glyphs', FORMAT_VERSION = 1;
+
+function fail(message) { throw new Error(message); }
+function r2(value) { return Math.round(value * 100) / 100; }
+function clone(value) { return JSON.parse(JSON.stringify(value)); }
+function isNum(value) { return typeof value === 'number' && Number.isFinite(value); }
+function isInt(value) { return Number.isInteger(value); }
+function allCodes() { const out = []; for (let code = FIRST_CODE; code <= LAST_CODE; code++) out.push(code); return out; }
+
+// ---------- 세그먼트 체계 읽기 ----------
+
+function segmentMap(system) { return new Map(system.segments.map(seg => [seg.id, seg])); }
+function childrenOf(system, id) { return system.segments.filter(seg => seg.parent === id); }
+function descendantsOf(system, id) { return childrenOf(system, id).flatMap(kid => [kid, ...descendantsOf(system, kid.id)]); }
+function leavesOf(system, id) {
+  const kids = childrenOf(system, id);
+  return kids.length ? kids.flatMap(kid => leavesOf(system, kid.id)) : [id];
+}
+function rootOf(system, id) {
+  const map = segmentMap(system);
+  let seg = map.get(id);
+  while (seg && seg.parent != null) seg = map.get(seg.parent);
+  return seg;
+}
+// 맨 끝 조각(잎)들. 글리프가 기억하는 단위입니다.
+function atomsOf(system) {
+  const parents = new Set(system.segments.map(seg => seg.parent).filter(parent => parent != null));
+  return system.segments.filter(seg => !parents.has(seg.id)).map(seg => seg.id);
+}
+// 어떤 단계에서 보이는 세그먼트들. extra가 false면 추가(+) 묶음을 뺍니다.
+function frontier(system, level, extra) {
+  const out = [];
+  const expand = seg => {
+    if (seg.split !== undefined && seg.split <= level) childrenOf(system, seg.id).forEach(expand);
+    else out.push(seg);
+  };
+  for (const seg of system.segments) {
+    if (seg.parent != null || (seg.extra && !extra) || (seg.from || 0) > level) continue;
+    expand(seg);
+  }
+  return out;
+}
+// 단계마다 세그먼트가 몇 개인지. 이름("13세그 +2")은 여기서 나옵니다.
+function modesOf(system) {
+  return Array.from({length: system.levels}, (_, level) => {
+    const count = frontier(system, level, false).length;
+    return {level, count, extra: frontier(system, level, true).length - count};
+  });
+}
+
+// ---------- 도형 ----------
+
+function measure(line) {
+  const [[x0, y0], [x1, y1]] = line;
+  const length = Math.hypot(x1 - x0, y1 - y0);
+  return {x0, y0, x1, y1, length, ux: (x1 - x0) / length, uy: (y1 - y0) / length};
+}
+function along(line, distance) {
+  const m = measure(line);
+  return [r2(m.x0 + m.ux * distance), r2(m.y0 + m.uy * distance)];
+}
+// 점에서 가장 가까운 선 위의 자리(t: 0–1)와 거리.
+function nearest(line, point) {
+  const m = measure(line);
+  const d = Math.max(0, Math.min(m.length, (point[0] - m.x0) * m.ux + (point[1] - m.y0) * m.uy));
+  return {t: d / m.length, distance: Math.hypot(point[0] - (m.x0 + m.ux * d), point[1] - (m.y0 + m.uy * d))};
+}
+// 막대의 윤곽: 중심선을 따라가는, 양 끝이 뾰족한 육각형. 폰트 빌더(SegmentStyle.outline)와 같은 모양입니다.
+// 뾰족한 끝은 중심선의 끝점보다 두께의 절반만큼 더 나갑니다.
+function barPolygon(line, thickness) {
+  const m = measure(line), half = thickness / 2, nx = -m.uy, ny = m.ux;
+  return [
+    [m.x0 - m.ux * half, m.y0 - m.uy * half], [m.x0 + nx * half, m.y0 + ny * half], [m.x1 + nx * half, m.y1 + ny * half],
+    [m.x1 + m.ux * half, m.y1 + m.uy * half], [m.x1 - nx * half, m.y1 - ny * half], [m.x0 - nx * half, m.y0 - ny * half],
+  ];
+}
+function centerOf(seg) {
+  return seg.kind === 'dot' ? seg.at.slice() : [(seg.line[0][0] + seg.line[1][0]) / 2, (seg.line[0][1] + seg.line[1][1]) / 2];
+}
+
+// ---------- 글리프 ----------
+
+function litOf(doc, code) { return new Set(doc.glyphs[code] || []); }
+// 세그먼트 하나의 상태: 그 아래 잎이 다 켜졌으면 on, 다 꺼졌으면 off, 섞였으면 partial.
+function stateOf(system, lit, id) {
+  const leaves = leavesOf(system, id);
+  const count = leaves.filter(leaf => lit.has(leaf)).length;
+  return count === 0 ? 'off' : count === leaves.length ? 'on' : 'partial';
+}
+// 거친 단계에서 볼 때, 일부만 켜진 세그먼트를 켜진 것으로 볼지.
+//   'any' — 조각이 하나라도 켜졌으면 켜진 것 (모양이 넘치는 쪽으로 잃습니다)
+//   'all' — 조각이 모두 켜져야 켜진 것 (모양이 모자란 쪽으로 잃습니다)
+// 낮은 단계로 내려갈 때 정보를 잃는 자리가 여기 하나입니다. 다른 규칙이 필요하면 여기를 고칩니다.
+function isShown(state, rule) { return state === 'on' || (state === 'partial' && rule === 'any'); }
+function shownIds(doc, code, mode) {
+  const lit = litOf(doc, code);
+  return frontier(doc.system, mode.level, mode.extra)
+    .filter(seg => isShown(stateOf(doc.system, lit, seg.id), mode.rule)).map(seg => seg.id);
+}
+// 글리프를 잎의 순서대로 정리하고, 없어진 잎을 뺍니다.
+function tidy(doc) {
+  const order = atomsOf(doc.system);
+  const glyphs = {};
+  for (const code of Object.keys(doc.glyphs)) {
+    const lit = new Set(doc.glyphs[code]);
+    const list = order.filter(id => lit.has(id));
+    if (list.length) glyphs[code] = list;
+  }
+  doc.glyphs = glyphs;
+  return doc;
+}
+function setGlyph(doc, code, atoms) {
+  const glyphs = Object.assign({}, doc.glyphs);
+  glyphs[code] = Array.from(atoms);
+  return tidy({system: doc.system, glyphs});
+}
+// 보이는 세그먼트 하나를 누릅니다. 그 아래 잎이 모두 함께 바뀝니다.
+function toggle(doc, code, id, rule) {
+  const lit = litOf(doc, code);
+  const on = isShown(stateOf(doc.system, lit, id), rule);
+  for (const leaf of leavesOf(doc.system, id)) { if (on) lit.delete(leaf); else lit.add(leaf); }
+  return setGlyph(doc, code, lit);
+}
+
+// ---------- 세그먼트 체계 검사 ----------
+
+function checkSystem(system) {
+  if (!isInt(system.levels) || system.levels < 1 || system.levels > LIMITS.levels) fail(`단계는 1개에서 ${LIMITS.levels}개까지입니다`);
+  if (!isNum(system.inset) || system.inset < 0 || system.inset > LIMITS.insetMax) fail(`끝 여백은 0에서 ${LIMITS.insetMax} 사이의 수입니다`);
+  if (!Array.isArray(system.segments) || !system.segments.length) fail('세그먼트가 하나도 없습니다');
+  if (system.segments.length > LIMITS.segments) fail(`세그먼트는 ${LIMITS.segments}개까지입니다`);
+  const inRange = value => isNum(value) && value >= LIMITS.coordMin && value <= LIMITS.coordMax;
+  const pointOk = point => Array.isArray(point) && point.length === 2 && inRange(point[0]) && inRange(point[1]);
+  const seen = new Map();
+  for (const seg of system.segments) {
+    if (!seg || typeof seg.id !== 'string' || !ID_PATTERN.test(seg.id)) fail('세그먼트 이름은 영문자로 시작하는 영문 · 숫자 6자까지입니다');
+    if (seen.has(seg.id)) fail(`세그먼트 이름이 겹칩니다: ${seg.id}`);
+    if (seg.kind === 'bar') {
+      if (!Array.isArray(seg.line) || seg.line.length !== 2 || !seg.line.every(pointOk)) fail(`${seg.id}: 막대의 좌표가 올바르지 않습니다`);
+      if (measure(seg.line).length < LIMITS.minLength) fail(`${seg.id}: 막대가 너무 짧습니다`);
+    } else if (seg.kind === 'dot') {
+      if (!pointOk(seg.at)) fail(`${seg.id}: 점의 좌표가 올바르지 않습니다`);
+    } else fail(`${seg.id}: 종류는 bar(막대)나 dot(점)입니다`);
+    if (seg.weight !== undefined && !(isNum(seg.weight) && seg.weight >= LIMITS.weightMin && seg.weight <= LIMITS.weightMax)) {
+      fail(`${seg.id}: 굵기 배율은 ${LIMITS.weightMin}에서 ${LIMITS.weightMax} 사이입니다`);
+    }
+    if (seg.parent != null) {
+      const parent = seen.get(seg.parent);
+      if (!parent) fail(`${seg.id}: 어미 세그먼트가 앞에 없습니다`);
+      if (parent.kind !== 'bar') fail(`${seg.id}: 점 세그먼트는 조각을 가질 수 없습니다`);
+      if (seg.extra !== undefined || seg.from !== undefined) fail(`${seg.id}: 조각에는 추가 묶음이나 시작 단계를 적지 않습니다`);
+    } else {
+      if (seg.extra !== undefined && seg.extra !== true) fail(`${seg.id}: extra는 true만 적습니다`);
+      if (seg.from !== undefined && !(isInt(seg.from) && seg.from > 0 && seg.from < system.levels)) fail(`${seg.id}: 시작 단계가 범위를 벗어납니다`);
+    }
+    seen.set(seg.id, seg);
+  }
+  const parents = new Set(system.segments.map(seg => seg.parent).filter(parent => parent != null));
+  for (const seg of system.segments) {
+    if (parents.has(seg.id) !== (seg.split !== undefined)) fail(`${seg.id}: 조각이 있는 세그먼트에만 절단 단계를 적습니다`);
+    if (seg.split === undefined) continue;
+    if (!isInt(seg.split) || seg.split < 0 || seg.split >= system.levels) fail(`${seg.id}: 절단 단계가 범위를 벗어납니다`);
+    const floor = seg.parent != null ? seen.get(seg.parent).split : (seg.from || 0);
+    if (seg.split < floor) fail(`${seg.id}: 절단 단계가 그 세그먼트가 나타나는 단계보다 앞설 수 없습니다`);
+  }
+  return system;
+}
+
+// 밖에서 온 값(파일 · 붙여넣기 · 저장해 둔 상태)을 받아들일 때: 아는 항목만 옮기고 검사합니다.
+function normalizeSystem(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('세그먼트 체계의 모양이 아닙니다');
+  if (!Array.isArray(raw.segments)) fail('segments 목록이 없습니다');
+  if (raw.segments.length > LIMITS.segments) fail(`세그먼트는 ${LIMITS.segments}개까지입니다`);
+  const point = value => (Array.isArray(value) && value.length === 2 && isNum(value[0]) && isNum(value[1]) ? [r2(value[0]), r2(value[1])] : null);
+  const segments = raw.segments.map(item => {
+    if (!item || typeof item !== 'object') fail('세그먼트 항목의 모양이 올바르지 않습니다');
+    const seg = {id: item.id, kind: item.kind};
+    if (item.kind === 'bar') seg.line = Array.isArray(item.line) ? item.line.map(point) : null;
+    if (item.kind === 'dot') seg.at = point(item.at);
+    if (item.weight !== undefined && item.weight !== 1) seg.weight = item.weight;
+    if (item.parent != null) seg.parent = item.parent;
+    else {
+      if (item.extra !== undefined && item.extra !== false) seg.extra = item.extra;
+      if (item.from !== undefined && item.from !== 0) seg.from = item.from;
+    }
+    if (item.split !== undefined && item.split !== null) seg.split = item.split;
+    return seg;
+  });
+  return checkSystem({
+    name: typeof raw.name === 'string' ? raw.name.slice(0, 60) : '',
+    levels: raw.levels,
+    inset: raw.inset === undefined ? 10 : raw.inset,
+    segments,
+  });
+}
+function normalizeDoc(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('작업 내용의 모양이 아닙니다');
+  const system = normalizeSystem(raw.system);
+  const atoms = new Set(atomsOf(system));
+  const glyphs = {};
+  const put = (code, list) => {
+    if (!isInt(code) || code < FIRST_CODE || code > LAST_CODE || !Array.isArray(list)) return;
+    const lit = list.filter(id => typeof id === 'string' && atoms.has(id));
+    if (lit.length) glyphs[code] = lit;
+  };
+  if (Array.isArray(raw.glyphs)) {
+    for (const item of raw.glyphs) {
+      if (!item || typeof item !== 'object') continue;
+      put(isInt(item.code) ? item.code : (typeof item.char === 'string' && item.char.length === 1 ? item.char.charCodeAt(0) : NaN), item.atoms);
+    }
+  } else if (raw.glyphs && typeof raw.glyphs === 'object') {
+    for (const key of Object.keys(raw.glyphs)) put(Number(key), raw.glyphs[key]);
+  }
+  return tidy({system, glyphs});
+}
+
+// ---------- 세그먼트 체계 고치기 ----------
+// 모두 새 작업 내용을 돌려주고, 받은 것은 건드리지 않습니다. 할 수 없는 일이면 Error를 던집니다.
+
+function edit(doc, change) {
+  const next = clone(doc);
+  change(next, next.system);
+  checkSystem(next.system);
+  return tidy(next);
+}
+function need(system, id) {
+  const seg = segmentMap(system).get(id);
+  if (!seg) fail('그런 세그먼트가 없습니다');
+  return seg;
+}
+// 이 세그먼트가 처음 보이는 단계. 이보다 앞선 단계에서는 자를 수 없습니다.
+function floorLevel(system, seg) { return seg.parent != null ? need(system, seg.parent).split : (seg.from || 0); }
+function newIds(system, base, count) {
+  const used = new Set(system.segments.map(seg => seg.id));
+  const stem = base.slice(0, 4), out = [];
+  for (let n = 1; out.length < count && n < 100; n++) {
+    if (!used.has(stem + n)) { used.add(stem + n); out.push(stem + n); }
+  }
+  if (out.length < count) fail('조각의 이름을 더 만들 수 없습니다');
+  return out;
+}
+function splitInto(next, seg, pieces, level) {
+  const system = next.system;
+  checkSplitLevel(system, seg, level);
+  for (const piece of pieces) {
+    piece.parent = seg.id;
+    if (seg.weight !== undefined) piece.weight = seg.weight;
+  }
+  seg.split = level;
+  system.segments.splice(system.segments.indexOf(seg) + 1, 0, ...pieces);
+  // 켜져 있던 세그먼트는 조각이 모두 켜진 것으로 옮깁니다. 모양이 그대로 남습니다.
+  for (const code of Object.keys(next.glyphs)) {
+    if (next.glyphs[code].includes(seg.id)) next.glyphs[code] = next.glyphs[code].concat(pieces.map(piece => piece.id));
+  }
+}
+function checkSplitLevel(system, seg, level) {
+  if (!isInt(level) || level < floorLevel(system, seg) || level >= system.levels) fail('이 단계에서는 자를 수 없습니다');
+}
+function leafBar(system, id) {
+  const seg = need(system, id);
+  if (seg.kind !== 'bar') fail('점 세그먼트에는 쓸 수 없습니다');
+  if (seg.split !== undefined) fail('이미 나뉜 세그먼트입니다. 조각을 고르세요');
+  return seg;
+}
+
+// 막대를 t(0–1) 자리에서 둘로 자릅니다. 두 조각은 자른 자리에서 끝 여백(inset)만큼씩 물러납니다.
+function cut(doc, id, t, level) {
+  return edit(doc, (next, system) => {
+    const seg = leafBar(system, id);
+    checkSplitLevel(system, seg, level);
+    const length = measure(seg.line).length, at = length * t, a = at - system.inset, b = at + system.inset;
+    if (!(a >= LIMITS.minLength && length - b >= LIMITS.minLength)) fail('자르는 자리가 끝에 너무 가깝습니다. 가운데 쪽을 고르거나 끝 여백을 줄이세요');
+    const [first, second] = newIds(system, id, 2);
+    splitInto(next, seg, [
+      {id: first, kind: 'bar', line: [seg.line[0].slice(), along(seg.line, a)]},
+      {id: second, kind: 'bar', line: [along(seg.line, b), seg.line[1].slice()]},
+    ], level);
+  });
+}
+// 막대의 t 자리를 점으로 떼어 냅니다. 남는 막대 조각이 너무 짧으면 그 조각은 만들지 않습니다.
+function carve(doc, id, t, level, stroke) {
+  return edit(doc, (next, system) => {
+    const seg = leafBar(system, id);
+    checkSplitLevel(system, seg, level);
+    const length = measure(seg.line).length, at = length * t;
+    const room = stroke * (seg.weight || 1) / 2 + system.inset; // 점의 반지름 + 끝 여백
+    const pieces = [];
+    if (at - room >= LIMITS.minLength) pieces.push({kind: 'bar', line: [seg.line[0].slice(), along(seg.line, at - room)]});
+    pieces.push({kind: 'dot', at: along(seg.line, at)});
+    if (length - (at + room) >= LIMITS.minLength) pieces.push({kind: 'bar', line: [along(seg.line, at + room), seg.line[1].slice()]});
+    if (pieces.length < 2) fail('세그먼트가 짧아 점만 남습니다. "점으로 바꾸기"를 쓰세요');
+    newIds(system, id, pieces.length).forEach((pieceId, index) => { pieces[index] = Object.assign({id: pieceId}, pieces[index]); });
+    splitInto(next, seg, pieces, level);
+  });
+}
+// 막대 전체를 그 가운데의 점 하나로 바꿉니다.
+function toDot(doc, id) {
+  return edit(doc, (next, system) => {
+    const seg = leafBar(system, id);
+    seg.at = along(seg.line, measure(seg.line).length / 2);
+    seg.kind = 'dot';
+    delete seg.line;
+  });
+}
+// 새 세그먼트를 놓습니다. spec: {kind, line | at, extra?, from?, weight?}
+function addSegment(doc, spec) {
+  return edit(doc, (next, system) => {
+    const seg = {id: newIds(system, spec.kind === 'dot' ? 'P' : 'S', 1)[0], kind: spec.kind};
+    if (spec.kind === 'bar') seg.line = spec.line.map(point => [r2(point[0]), r2(point[1])]);
+    else seg.at = [r2(spec.at[0]), r2(spec.at[1])];
+    if (spec.weight !== undefined && spec.weight !== 1) seg.weight = spec.weight;
+    if (spec.extra) seg.extra = true;
+    if (spec.from) seg.from = spec.from;
+    system.segments.push(seg);
+  });
+}
+// 세그먼트를 지웁니다. 조각만 따로 지울 수는 없습니다(절단을 되돌리세요).
+function removeSegment(doc, id) {
+  return edit(doc, (next, system) => {
+    const seg = need(system, id);
+    if (seg.parent != null) fail('조각은 따로 지울 수 없습니다. 어미 세그먼트의 절단을 되돌리세요');
+    const gone = new Set([id, ...descendantsOf(system, id).map(item => item.id)]);
+    system.segments = system.segments.filter(item => !gone.has(item.id));
+  });
+}
+// 절단을 되돌립니다. 조각이 일부만 켜져 있던 글리프는 rule에 따라 켜지거나 꺼집니다(여기서 잃습니다).
+function unsplit(doc, id, rule) {
+  const seg = need(doc.system, id);
+  if (seg.split === undefined) fail('나뉘지 않은 세그먼트입니다');
+  const keep = Object.keys(doc.glyphs).filter(code => isShown(stateOf(doc.system, litOf(doc, code), id), rule));
+  return edit(doc, (next, system) => {
+    const gone = new Set(descendantsOf(system, id).map(item => item.id));
+    system.segments = system.segments.filter(item => !gone.has(item.id));
+    delete need(system, id).split;
+    for (const code of keep) next.glyphs[code] = (next.glyphs[code] || []).concat(id);
+  });
+}
+// 따로 놓인 세그먼트를 다른 세그먼트의 조각으로 넣습니다("기존 세그먼트에서 할당").
+// 어미가 아직 나뉘지 않았으면 level 단계에서 나뉜 것으로 하고, 어미가 켜져 있던 글리프에서는 새 조각을 켭니다.
+function adopt(doc, id, parentId, level) {
+  return edit(doc, (next, system) => {
+    const seg = need(system, id), parent = need(system, parentId);
+    if (seg.parent != null) fail('이미 다른 세그먼트의 조각입니다');
+    if (parent.kind !== 'bar') fail('점 세그먼트는 조각을 가질 수 없습니다');
+    const family = [seg, ...descendantsOf(system, id)];
+    if (family.includes(parent)) fail('자기 자신이나 자기 조각 아래로는 넣을 수 없습니다');
+    if (parent.split === undefined) {
+      checkSplitLevel(system, parent, level);
+      const leaves = leavesOf(system, id);
+      for (const code of Object.keys(next.glyphs)) {
+        if (next.glyphs[code].includes(parentId)) next.glyphs[code] = next.glyphs[code].concat(leaves);
+      }
+      parent.split = level;
+    }
+    delete seg.extra;
+    delete seg.from;
+    seg.parent = parentId;
+    const rest = system.segments.filter(item => !family.includes(item));
+    const anchors = [parent, ...descendantsOf({segments: rest}, parentId)];
+    rest.splice(Math.max(...anchors.map(item => rest.indexOf(item))) + 1, 0, ...family);
+    system.segments = rest;
+  });
+}
+// 세그먼트의 값을 바꿉니다. patch: {line, at, moveBy:[dx,dy], weight, extra, from, split} 가운데 필요한 것.
+function updateSegment(doc, id, patch) {
+  return edit(doc, (next, system) => {
+    const seg = need(system, id);
+    const point = value => [r2(value[0]), r2(value[1])];
+    if (patch.line !== undefined) { if (seg.kind !== 'bar') fail('막대가 아닙니다'); seg.line = patch.line.map(point); }
+    if (patch.at !== undefined) { if (seg.kind !== 'dot') fail('점이 아닙니다'); seg.at = point(patch.at); }
+    if (patch.moveBy !== undefined) {
+      const [dx, dy] = patch.moveBy;
+      for (const item of [seg, ...descendantsOf(system, id)]) { // 조각도 함께 옮깁니다
+        if (item.kind === 'bar') item.line = item.line.map(p => point([p[0] + dx, p[1] + dy]));
+        else item.at = point([item.at[0] + dx, item.at[1] + dy]);
+      }
+    }
+    if (patch.weight !== undefined) { if (patch.weight === 1) delete seg.weight; else seg.weight = patch.weight; }
+    if (patch.extra !== undefined) { if (seg.parent != null) fail('조각에는 쓸 수 없습니다'); if (patch.extra) seg.extra = true; else delete seg.extra; }
+    if (patch.from !== undefined) { if (seg.parent != null) fail('조각에는 쓸 수 없습니다'); if (patch.from) seg.from = patch.from; else delete seg.from; }
+    if (patch.split !== undefined) { if (seg.split === undefined) fail('나뉘지 않은 세그먼트입니다'); seg.split = patch.split; }
+  });
+}
+function renameSegment(doc, id, name) {
+  if (typeof name !== 'string' || !ID_PATTERN.test(name)) fail('세그먼트 이름은 영문자로 시작하는 영문 · 숫자 6자까지입니다');
+  if (name === id) return doc;
+  return edit(doc, (next, system) => {
+    if (segmentMap(system).has(name)) fail(`이미 있는 이름입니다: ${name}`);
+    need(system, id).id = name;
+    for (const seg of system.segments) if (seg.parent === id) seg.parent = name;
+    for (const code of Object.keys(next.glyphs)) next.glyphs[code] = next.glyphs[code].map(atom => (atom === id ? name : atom));
+  });
+}
+function setInset(doc, value) { return edit(doc, (next, system) => { system.inset = value; }); }
+function setName(doc, value) { return edit(doc, (next, system) => { system.name = String(value).slice(0, 60); }); }
+// 더 세밀한 단계를 하나 더합니다. 처음에는 바로 앞 단계와 같습니다.
+function addLevel(doc) { return edit(doc, (next, system) => { system.levels += 1; }); }
+// 단계를 지웁니다.
+//   가운데 단계: 그 단계의 절단은 다음(더 세밀한) 단계로 넘어갑니다. 잃는 것이 없습니다.
+//   가장 세밀한 단계: 그 단계의 절단을 되돌리고, 그 단계에서 시작하는 세그먼트를 지웁니다. rule에 따라 잃습니다.
+function removeLevel(doc, level, rule) {
+  const last = doc.system.levels - 1;
+  if (last < 1) fail('단계가 하나뿐입니다');
+  if (!isInt(level) || level < 0 || level > last) fail('그런 단계가 없습니다');
+  if (level < last) {
+    return edit(doc, (next, system) => {
+      for (const seg of system.segments) {
+        if (seg.split !== undefined && seg.split > level) seg.split -= 1;
+        if (seg.from !== undefined && seg.from > level) seg.from -= 1;
+        if (seg.from === 0) delete seg.from;
+      }
+      system.levels -= 1;
+    });
+  }
+  let work = doc;
+  for (;;) {
+    const target = work.system.segments.find(seg => seg.split === last);
+    if (!target) break;
+    work = unsplit(work, target.id, rule);
+  }
+  return edit(work, (next, system) => {
+    const gone = new Set();
+    for (const seg of system.segments) {
+      if (seg.parent == null && seg.from === last) { gone.add(seg.id); descendantsOf(system, seg.id).forEach(item => gone.add(item.id)); }
+    }
+    system.segments = system.segments.filter(seg => !gone.has(seg.id));
+    system.levels = last;
+  });
+}
+
+// ---------- 점검 ----------
+
+// 한글 글자 하나를 자모 키로 풉니다. 한글이 아니면 null. jamo: {choseong, jungseong, jongseong, compound}
+function hangulKeys(char, jamo) {
+  const code = char.codePointAt(0);
+  const split = key => (jamo.compound[key] ? Array.from(jamo.compound[key]) : [key]);
+  if (code >= 0xAC00 && code <= 0xD7A3) {
+    const syllable = code - 0xAC00, final = syllable % 28;
+    const keys = [jamo.choseong[Math.floor(syllable / 588)], jamo.jungseong[Math.floor((syllable % 588) / 28)]];
+    return final ? keys.concat(split(jamo.jongseong[final - 1])) : keys;
+  }
+  if (code >= 0x1100 && code <= 0x1112) return [jamo.choseong[code - 0x1100]];
+  if (code >= 0x1161 && code <= 0x1175) return [jamo.jungseong[code - 0x1161]];
+  if (code >= 0x11A8 && code <= 0x11C2) return split(jamo.jongseong[code - 0x11A8]);
+  if (code >= 0x3131 && code <= 0x3163) return split(char);
+  return null;
+}
+// 미리보기 문장을 칸의 열로 풉니다.
+//   attach가 켜져 있으면, 켜진 자리가 모두 추가(+) 묶음인 글자(마침표 · 쉼표)는 새 칸을 차지하지 않고 앞 칸에 붙습니다.
+function layout(doc, text, mode, attach, hangul) {
+  const cells = [];
+  const extraRoots = new Set(doc.system.segments.filter(seg => seg.parent == null && seg.extra).map(seg => seg.id));
+  const isExtra = id => extraRoots.has(rootOf(doc.system, id).id);
+  for (const char of text) {
+    const code = char.codePointAt(0);
+    if (char === '\n') { cells.push({type: 'break', marks: []}); continue; }
+    if (code === 0x20 || code === 0xA0) { cells.push({type: 'blank', marks: []}); continue; }
+    if (code >= FIRST_CODE && code <= LAST_CODE) {
+      const ids = shownIds(doc, code, mode);
+      const prev = cells[cells.length - 1];
+      if (attach && ids.length && ids.every(isExtra) && prev && prev.type !== 'break' && !prev.marks.length) prev.marks = ids;
+      else cells.push({type: 'ascii', code, ids, marks: []});
+      continue;
+    }
+    const keys = hangul ? hangulKeys(char, hangul.jamo) : null;
+    if (keys && keys.every(key => hangul.glyphs[key] !== undefined)) {
+      for (const key of keys) cells.push({type: 'hangul', key, mask: hangul.glyphs[key], marks: []});
+    } else cells.push({type: 'unknown', char, marks: []});
+  }
+  return cells;
+}
+// 지금 모드에서 글리프 표를 훑어 봅니다.
+//   groups: 모양이 같은 글자들 · emptyHere: 정의는 있는데 이 모드에서는 아무것도 안 켜지는 글자
+//   partial: 이 모드에서 일부만 켜진 세그먼트가 있는 글자 · twins: 한글 자모와 켜진 자리가 같은 글자
+function review(doc, mode, hangul) {
+  const system = doc.system, bySignature = new Map();
+  const result = {defined: 0, missing: [], emptyHere: [], groups: [], partial: [], twins: []};
+  const visible = frontier(system, mode.level, mode.extra);
+  const hangulBySet = new Map();
+  const letters = hangul ? Array.from(hangul.bits) : [];
+  const roots = letters.map(letter => system.segments.find(seg => seg.id === letter && seg.parent == null));
+  const comparable = hangul && roots.every(Boolean);
+  if (comparable) {
+    for (const key of Object.keys(hangul.glyphs)) {
+      hangulBySet.set(letters.filter((_, bit) => Math.floor(hangul.glyphs[key] / 2 ** bit) % 2).join(''), key);
+    }
+  }
+  const rootLeaves = comparable ? new Set(letters.flatMap(letter => leavesOf(system, letter))) : new Set();
+  for (const code of allCodes()) {
+    const atoms = doc.glyphs[code];
+    if (!atoms) { result.missing.push(code); continue; }
+    result.defined += 1;
+    const lit = new Set(atoms);
+    const states = visible.map(seg => stateOf(system, lit, seg.id));
+    if (states.includes('partial')) result.partial.push(code);
+    const signature = visible.filter((_, index) => isShown(states[index], mode.rule)).map(seg => seg.id).join(' ');
+    if (!signature) result.emptyHere.push(code);
+    else bySignature.set(signature, (bySignature.get(signature) || []).concat(code));
+    if (comparable && atoms.every(atom => rootLeaves.has(atom))) {
+      const rootStates = letters.map(letter => stateOf(system, lit, letter));
+      const key = rootStates.includes('partial') ? undefined : hangulBySet.get(letters.filter((_, index) => rootStates[index] === 'on').join(''));
+      if (key !== undefined) result.twins.push({code, key});
+    }
+  }
+  result.groups = Array.from(bySignature.values()).filter(group => group.length > 1);
+  return result;
+}
+
+// ---------- 내보내기 · 불러오기 ----------
+
+function systemBody(system) {
+  return {name: system.name, levels: system.levels, inset: system.inset, segments: clone(system.segments)};
+}
+function exportSystem(doc, stamp) {
+  return Object.assign({format: SYSTEM_FORMAT, version: FORMAT_VERSION, exportedAt: stamp}, systemBody(doc.system), {
+    // 아래는 위에서 계산한 것입니다. 읽는 쪽은 segments를 기준으로 삼습니다.
+    modes: modesOf(doc.system).map(mode => Object.assign(mode, {
+      segments: frontier(doc.system, mode.level, false).map(seg => seg.id),
+      extraSegments: frontier(doc.system, mode.level, true).filter(seg => rootOf(doc.system, seg.id).extra).map(seg => seg.id),
+    })),
+  });
+}
+function hexOf(bits) { // bits[0]이 bit 0
+  let out = '';
+  for (let start = 0; start < bits.length; start += 4) {
+    let nibble = 0;
+    for (let bit = 0; bit < 4; bit++) if (bits[start + bit]) nibble += 2 ** bit;
+    out = nibble.toString(16).toUpperCase() + out;
+  }
+  return '0x' + out;
+}
+// 어떤 모드에서의 글리프 표. bit 번호는 segments 목록에서의 순서입니다.
+function tableFor(doc, mode) {
+  const segments = frontier(doc.system, mode.level, mode.extra).map(seg => seg.id);
+  const glyphs = allCodes().filter(code => doc.glyphs[code]).map(code => {
+    const lit = new Set(shownIds(doc, code, mode));
+    return {char: String.fromCharCode(code), code, segments: segments.filter(id => lit.has(id)), hex: hexOf(segments.map(id => lit.has(id)))};
+  });
+  return {level: mode.level, extra: mode.extra, rule: mode.rule, segments, glyphs};
+}
+function exportGlyphs(doc, rule, stamp) {
+  const tables = [];
+  for (const mode of modesOf(doc.system)) {
+    tables.push(tableFor(doc, {level: mode.level, extra: false, rule}));
+    if (mode.extra) tables.push(tableFor(doc, {level: mode.level, extra: true, rule}));
+  }
+  return {
+    format: GLYPH_FORMAT, version: FORMAT_VERSION, exportedAt: stamp,
+    system: systemBody(doc.system),
+    // 글리프의 정본은 atoms(켜진 맨 끝 조각)입니다.
+    glyphs: allCodes().filter(code => doc.glyphs[code]).map(code => ({char: String.fromCharCode(code), code, atoms: doc.glyphs[code].slice()})),
+    // tables는 atoms에서 계산한 것입니다: 단계마다, 추가 묶음을 넣었을 때와 뺐을 때.
+    rule, tables,
+  };
+}
+// 내보낸 글(JSON)을 받아들입니다. 체계만 든 파일이면 지금의 글리프를 새 체계로 옮기고(없어진 조각은 빠집니다),
+// 글리프 파일이면 체계와 글리프를 함께 바꿉니다. 돌려주는 것: {doc, kind, dropped}
+function importText(text, current) {
+  let data;
+  try { data = JSON.parse(text); } catch (error) { fail('JSON으로 읽을 수 없습니다'); }
+  if (!data || typeof data !== 'object') fail('작업대에서 내보낸 파일이 아닙니다');
+  if (data.format === GLYPH_FORMAT) return {doc: normalizeDoc({system: data.system, glyphs: data.glyphs}), kind: 'glyphs', dropped: 0};
+  if (data.format === SYSTEM_FORMAT) {
+    const doc = normalizeDoc({system: data, glyphs: current.glyphs});
+    const before = Object.values(current.glyphs).reduce((sum, list) => sum + list.length, 0);
+    const after = Object.values(doc.glyphs).reduce((sum, list) => sum + list.length, 0);
+    return {doc, kind: 'system', dropped: before - after};
+  }
+  return fail('작업대에서 내보낸 파일이 아닙니다 (format이 다릅니다)');
+}
+
+// ---------- 화면의 상태 ----------
+
+// 브라우저에 저장해 둔 화면 상태를 다시 읽을 때: 형이 맞고 지금의 체계에서 뜻이 있는 값만 받아들입니다.
+function cleanView(saved, system) {
+  const view = {
+    tab: 'glyph', level: system.levels - 1, extra: true, rule: 'any', code: 0x41, text: 'HELLO, WORLD. 한글 3.14',
+    attach: true, ghost: true, labels: false, tool: 'select', selected: null, snap: 1, newExtra: false,
+  };
+  if (!saved || typeof saved !== 'object') return view;
+  if (['glyph', 'design', 'data'].includes(saved.tab)) view.tab = saved.tab;
+  if (isInt(saved.level) && saved.level >= 0 && saved.level < system.levels) view.level = saved.level;
+  for (const key of ['extra', 'attach', 'ghost', 'labels', 'newExtra']) if (typeof saved[key] === 'boolean') view[key] = saved[key];
+  if (saved.rule === 'any' || saved.rule === 'all') view.rule = saved.rule;
+  if (isInt(saved.code) && saved.code >= FIRST_CODE && saved.code <= LAST_CODE) view.code = saved.code;
+  if (typeof saved.text === 'string') view.text = saved.text.slice(0, 400);
+  if (['select', 'cut', 'carve', 'bar', 'dot'].includes(saved.tool)) view.tool = saved.tool;
+  if (typeof saved.selected === 'string' && system.segments.some(seg => seg.id === saved.selected)) view.selected = saved.selected;
+  if ([0.5, 1, 2, 5].includes(saved.snap)) view.snap = saved.snap;
+  return view;
+}
+
+const CORE = {
+  cleanView,
+  LIMITS, ID_PATTERN, FIRST_CODE, LAST_CODE, SYSTEM_FORMAT, GLYPH_FORMAT, allCodes, r2, clone,
+  segmentMap, childrenOf, descendantsOf, leavesOf, rootOf, atomsOf, frontier, modesOf,
+  measure, along, nearest, barPolygon, centerOf,
+  litOf, stateOf, isShown, shownIds, tidy, setGlyph, toggle,
+  checkSystem, normalizeSystem, normalizeDoc, floorLevel,
+  cut, carve, toDot, addSegment, removeSegment, unsplit, adopt, updateSegment, renameSegment, setInset, setName, addLevel, removeLevel,
+  hangulKeys, layout, review, exportSystem, tableFor, exportGlyphs, importText,
+};
+if (typeof module !== 'undefined' && module.exports) module.exports = CORE; // Node.js에서 시험할 때. 브라우저에서는 아무 일도 하지 않습니다
+// --- core:end
+
+// 세그먼트 작업대의 화면 구간입니다. 계산은 core.js에 있고, 페이지의 같은 스크립트 안에 앞서 들어갑니다.
+// 고친 뒤에는 python tools/gen_segment_lab_page.py 로 페이지를 다시 만듭니다.
+
+const $ = id => document.getElementById(id);
+const STORE_KEY = 'han13seg.segment-lab.v1';
+const STYLE = DATA.style, BOX = DATA.box, HANGUL = DATA.hangul;
+const CELL_W = STYLE.advance / STYLE.scale; // 칸의 폭 (에디터 좌표)
+const CELL_L = BOX.left - (CELL_W - (BOX.right - BOX.left)) / 2; // 칸의 왼쪽 경계
+const VIEW_TOP = -8, VIEW_H = 200; // 칸 하나를 그릴 때의 세로 범위 (쉼표의 꼬리까지)
+const CANVAS = {x: -36, y: -20, w: 188, h: 232};
+const LINE_CELLS = 24; // 미리보기 한 줄의 칸 수
+const TOOL_HINT = {
+  select: '세그먼트를 눌러 고르고, 끌어서 옮깁니다. 흰 손잡이를 끌면 끝점이 움직입니다.',
+  cut: '막대를 누른 자리에서 둘로 자릅니다. 지금 보고 있는 단계부터 나뉩니다.',
+  carve: '막대를 누른 자리를 점 세그먼트로 떼어 냅니다.',
+  bar: '빈 곳에서 끌어 새 막대를 놓습니다.',
+  dot: '누른 자리에 새 점을 놓습니다.',
+};
+
+let doc = normalizeDoc({system: DATA.system, glyphs: {}});
+let view = cleanView(null, doc.system);
+const undoStack = [], redoStack = [];
+let clip = null; // 복사해 둔 모양 (켜진 조각의 목록)
+let drag = null; // 디자이너에서 끌고 있는 것
+
+// ---------- 상태 ----------
+
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({doc, view})); } catch (error) { /* 저장할 수 없는 환경: 그대로 씁니다 */ }
+}
+function restore() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (saved && typeof saved === 'object') {
+      doc = normalizeDoc(saved.doc);
+      view = cleanView(saved.view, doc.system);
+    }
+  } catch (error) { /* 저장된 값이 깨져 있으면 처음 상태로 엽니다 */ }
+}
+function currentMode() { return {level: view.level, extra: view.extra, rule: view.rule}; }
+function afterChange() {
+  view = cleanView(view, doc.system);
+  save();
+  render();
+}
+function commit(next) {
+  if (next === doc) return;
+  undoStack.push(JSON.stringify(doc));
+  if (undoStack.length > 200) undoStack.shift();
+  redoStack.length = 0;
+  doc = next;
+  afterChange();
+}
+// 고치는 일을 해 보고, 할 수 없는 일이면 그 까닭을 알립니다.
+function attempt(action) {
+  try {
+    commit(action());
+    return true;
+  } catch (error) {
+    toast(error.message);
+    return false;
+  }
+}
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(JSON.stringify(doc));
+  doc = JSON.parse(undoStack.pop());
+  afterChange();
+}
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(JSON.stringify(doc));
+  doc = JSON.parse(redoStack.pop());
+  afterChange();
+}
+function setView(patch) {
+  Object.assign(view, patch);
+  afterChange();
+}
+function toast(message) {
+  const box = $('toast');
+  box.textContent = message;
+  box.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => box.classList.remove('show'), 2600);
+}
+
+// ---------- 그리기의 재료 ----------
+// 화면은 마크업 문자열을 만들어 innerHTML로 넣습니다. 그 문자열에 들어가는 값은 세 가지뿐입니다:
+// 숫자, 검사(checkSystem)를 통과한 세그먼트 이름(영문 · 숫자만), 그리고 esc()를 거친 글자.
+// 작업 내용은 저장된 것이든 불러온 것이든 normalizeDoc을 거쳐야만 여기까지 옵니다.
+
+function esc(text) { return String(text).replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char])); }
+function num(value) { return String(r2(value)); }
+function thicknessOf(seg) { return STYLE.stroke * (seg.weight || 1); }
+function shape(seg, cls, attrs) {
+  const head = `class="${cls}"${attrs || ''}`;
+  if (seg.kind === 'dot') return `<circle ${head} cx="${num(seg.at[0])}" cy="${num(seg.at[1])}" r="${num(thicknessOf(seg) / 2)}"/>`;
+  return `<polygon ${head} points="${barPolygon(seg.line, thicknessOf(seg)).map(point => num(point[0]) + ',' + num(point[1])).join(' ')}"/>`;
+}
+function hangulRoots() {
+  return Array.from(HANGUL.bits).map(letter => doc.system.segments.find(seg => seg.id === letter && seg.parent == null));
+}
+function charLabel(code) { return esc(String.fromCharCode(code)); }
+// 미리보기의 칸 하나.
+function cellBody(cell, visible, roots) {
+  let body = '';
+  if (cell.type === 'hangul') {
+    roots.forEach((root, bit) => {
+      if (!root) return;
+      const on = Math.floor(cell.mask / 2 ** bit) % 2 === 1;
+      if (on || view.ghost) body += shape(root, on ? 'on' : 'off');
+    });
+  } else if (cell.type === 'unknown') {
+    const cx = (BOX.left + BOX.right) / 2, cy = (BOX.top + BOX.bottom) / 2, r = 14;
+    body += `<polygon class="unk" points="${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}"/>`;
+  } else {
+    const lit = new Set(cell.ids || []);
+    for (const seg of visible) {
+      if (lit.has(seg.id)) body += shape(seg, 'on');
+      else if (view.ghost) body += shape(seg, 'off');
+    }
+  }
+  if (cell.marks.length) {
+    const marks = new Set(cell.marks);
+    for (const seg of visible) if (marks.has(seg.id)) body += shape(seg, 'on');
+  }
+  return body;
+}
+
+// ---------- 머리 ----------
+
+function renderHeader() {
+  for (const button of $('tabs').children) button.classList.toggle('cur', button.dataset.tab === view.tab);
+  for (const name of ['glyph', 'design', 'data']) $('tab-' + name).hidden = view.tab !== name;
+  const modes = modesOf(doc.system);
+  $('modeButtons').innerHTML = modes.map(mode => {
+    const repeated = modes.filter(other => other.count === mode.count).length > 1;
+    return `<button data-level="${mode.level}" class="${mode.level === view.level ? 'cur' : ''}" title="${mode.level + 1}단계">${mode.count}세그${repeated ? ' · ' + (mode.level + 1) + '단계' : ''}</button>`;
+  }).join('');
+  const extra = modes[view.level].extra;
+  $('extra').checked = view.extra && extra > 0;
+  $('extra').disabled = extra === 0;
+  $('extraLabel').textContent = extra ? `+${extra}세그` : '추가 세그먼트 없음';
+  $('undo').disabled = !undoStack.length;
+  $('redo').disabled = !redoStack.length;
+}
+
+// ---------- 글리프 에디터 ----------
+
+function renderGlyphTab() {
+  const mode = currentMode();
+  const visible = frontier(doc.system, mode.level, mode.extra);
+  const result = review(doc, mode, HANGUL);
+  const inGroup = new Map();
+  for (const group of result.groups) for (const code of group) inGroup.set(code, group);
+  const twins = new Map(result.twins.map(item => [item.code, item.key]));
+
+  // 글자 목록
+  $('tiles').innerHTML = allCodes().map(code => {
+    const lit = new Set(shownIds(doc, code, mode));
+    const classes = ['tile', code === view.code ? 'sel' : '', doc.glyphs[code] ? '' : 'undef', inGroup.has(code) ? 'dup' : '', twins.has(code) ? 'twin' : ''];
+    const svg = `<svg viewBox="${CELL_L - 2} ${VIEW_TOP} ${CELL_W + 10} ${VIEW_H}">${visible.map(seg => shape(seg, lit.has(seg.id) ? 'on' : 'off')).join('')}</svg>`;
+    return `<button class="${classes.filter(Boolean).join(' ')}" data-code="${code}">${svg}<span class="lb">${charLabel(code)}</span></button>`;
+  }).join('');
+
+  // 큰 칸
+  const lit = litOf(doc, view.code);
+  let body = `<rect class="cellbox" x="${CELL_L}" y="${BOX.top}" width="${CELL_W}" height="${BOX.bottom - BOX.top}"/>`;
+  let labels = '', chips = '', partial = 0;
+  for (const seg of visible) {
+    const state = stateOf(doc.system, lit, seg.id), shown = isShown(state, mode.rule);
+    if (state === 'partial') partial += 1;
+    const cls = 'seg ' + (shown ? 'on' : 'off') + (state === 'partial' ? ' part' : '');
+    body += shape(seg, cls, ` data-seg="${seg.id}"`);
+    if (seg.kind === 'dot') body += `<circle class="hit" data-seg="${seg.id}" cx="${num(seg.at[0])}" cy="${num(seg.at[1])}" r="${num(thicknessOf(seg) / 2 + 4)}"/>`;
+    const center = centerOf(seg);
+    labels += `<text class="lbl" x="${num(center[0])}" y="${num(center[1])}">${seg.id}</text>`;
+    chips += `<button class="chip${shown ? ' on' : ''}${state === 'partial' ? ' part' : ''}" data-seg="${seg.id}">${seg.id}</button>`;
+  }
+  $('big').innerHTML = `<svg viewBox="${CELL_L - 4} ${VIEW_TOP} ${CELL_W + 16} ${VIEW_H}">${body}${view.labels ? labels : ''}</svg>`;
+  $('chips').innerHTML = chips;
+  $('curChar').textContent = String.fromCharCode(view.code);
+  const hidden = (doc.glyphs[view.code] || []).length - visible.reduce((sum, seg) => sum + leavesOf(doc.system, seg.id).filter(leaf => lit.has(leaf)).length, 0);
+  $('curMeta').textContent = `U+${view.code.toString(16).toUpperCase().padStart(4, '0')} · 켜진 조각 ${(doc.glyphs[view.code] || []).length}개`;
+  const notes = [];
+  if (partial) notes.push(`이 단계에서는 조각이 일부만 켜진 세그먼트가 ${partial}개 있습니다(점선).`);
+  if (hidden > 0) notes.push(`지금은 보이지 않는 세그먼트에 켜진 조각이 ${hidden}개 있습니다.`);
+  if (inGroup.has(view.code)) notes.push('모양이 같은 글자: ' + inGroup.get(view.code).filter(code => code !== view.code).map(code => String.fromCharCode(code)).join(' '));
+  if (twins.has(view.code)) notes.push(`한글 ${twins.get(view.code)}와 켜진 자리가 같습니다.`);
+  $('curWarn').textContent = notes.join(' ');
+  $('labels').checked = view.labels;
+  $('attach').checked = view.attach;
+  $('ghost').checked = view.ghost;
+  $('pasteShape').disabled = !clip;
+  for (const radio of document.querySelectorAll('input[name=rule]')) radio.checked = radio.value === view.rule;
+  if (document.activeElement !== $('text')) $('text').value = view.text;
+  renderPreview();
+  renderReview(result);
+}
+function renderPreview() {
+  const mode = currentMode();
+  const visible = frontier(doc.system, mode.level, mode.extra), roots = hangulRoots();
+  const lines = [[]];
+  for (const cell of layout(doc, view.text, mode, view.attach, HANGUL)) {
+    if (cell.type === 'break' || lines[lines.length - 1].length >= LINE_CELLS) lines.push([]);
+    if (cell.type !== 'break') lines[lines.length - 1].push(cell);
+  }
+  $('preview').innerHTML = lines.filter(line => line.length).map(line => {
+    const cells = line.map((cell, index) => `<g transform="translate(${num(index * CELL_W)},0)">${cellBody(cell, visible, roots)}</g>`).join('');
+    return `<svg viewBox="${CELL_L} ${VIEW_TOP} ${num(LINE_CELLS * CELL_W + 8)} ${VIEW_H}" preserveAspectRatio="xMinYMid meet">${cells}</svg>`;
+  }).join('');
+}
+function renderReview(result) {
+  const key = code => `<button class="k" data-code="${code}">${charLabel(code)}</button>`;
+  const rows = [`<li><b>정의한 글자</b> ${result.defined} / ${allCodes().length}</li>`];
+  if (result.groups.length) rows.push('<li><b>모양이 같은 글자</b> ' + result.groups.map(group => `<span class="grp">${group.map(key).join('=')}</span>`).join('') + '</li>');
+  if (result.emptyHere.length) rows.push('<li><b>이 단계에서 아무것도 켜지지 않는 글자</b> ' + result.emptyHere.map(key).join(' ') + '</li>');
+  if (result.partial.length) rows.push('<li><b>조각이 일부만 켜진 세그먼트가 있는 글자</b> (이 단계에서는 모양을 다 담지 못합니다) ' + result.partial.map(key).join(' ') + '</li>');
+  if (result.twins.length) rows.push('<li><b>한글 자모와 켜진 자리가 같은 글자</b> ' + result.twins.map(item => `<span class="grp">${key(item.code)}=${esc(item.key)}</span>`).join('') + '</li>');
+  if (result.missing.length) rows.push('<li><b>아직 정의하지 않은 글자</b> ' + result.missing.map(key).join(' ') + '</li>');
+  $('review').innerHTML = rows.join('');
+}
+function selectCode(code) { setView({code}); }
+function stepCode(delta) {
+  const span = LAST_CODE - FIRST_CODE + 1;
+  selectCode(FIRST_CODE + (view.code - FIRST_CODE + delta + span) % span);
+}
+
+// ---------- 세그먼트 디자이너 ----------
+
+function renderDesign() {
+  renderCanvas();
+  for (const button of $('tools').children) button.classList.toggle('cur', button.dataset.tool === view.tool);
+  $('canvas').setAttribute('class', 'tool-' + view.tool);
+  $('toolHint').textContent = TOOL_HINT[view.tool];
+  if (document.activeElement !== $('inset')) $('inset').value = doc.system.inset;
+  $('snap').value = String(view.snap);
+  $('newExtra').checked = view.newExtra;
+  $('levelList').innerHTML = modesOf(doc.system).map(mode =>
+    `<div class="levelrow"><button data-level="${mode.level}" class="${mode.level === view.level ? 'cur' : ''}">${mode.level + 1}단계</button><span>${mode.count}세그먼트${mode.extra ? ' + ' + mode.extra : ''}</span></div>`).join('');
+  $('addLevel').disabled = doc.system.levels >= LIMITS.levels;
+  $('delLevel').disabled = doc.system.levels < 2;
+  renderProps();
+  renderTree();
+}
+function renderCanvas() {
+  const visible = frontier(doc.system, view.level, view.extra);
+  let minor = '', major = '', ticks = '';
+  for (let x = Math.ceil(CANVAS.x / 10) * 10; x <= CANVAS.x + CANVAS.w; x += 10) {
+    const path = `M${x} ${CANVAS.y}V${CANVAS.y + CANVAS.h}`;
+    if (x % 50 === 0) { major += path; ticks += `<text class="tick" x="${x + 1}" y="${CANVAS.y + 6}">${x}</text>`; } else minor += path;
+  }
+  for (let y = Math.ceil(CANVAS.y / 10) * 10; y <= CANVAS.y + CANVAS.h; y += 10) {
+    const path = `M${CANVAS.x} ${y}H${CANVAS.x + CANVAS.w}`;
+    if (y % 50 === 0) { major += path; ticks += `<text class="tick" x="${CANVAS.x + 1}" y="${y - 1}">${y}</text>`; } else minor += path;
+  }
+  let body = `<path class="grid1" d="${minor}"/><path class="grid5" d="${major}"/>${ticks}`;
+  body += `<rect class="cellbox" x="${CELL_L}" y="${BOX.top}" width="${CELL_W}" height="${BOX.bottom - BOX.top}"/>`;
+  body += `<rect class="cellbox" x="${BOX.left}" y="${BOX.top}" width="${BOX.right - BOX.left}" height="${BOX.bottom - BOX.top}"/>`;
+  let axes = '', labels = '', handles = '';
+  for (const seg of visible) {
+    const extra = rootOf(doc.system, seg.id).extra, selected = seg.id === view.selected;
+    body += shape(seg, 'dseg' + (extra ? ' extra' : '') + (selected ? ' sel' : ''), ` data-seg="${seg.id}"`);
+    if (seg.kind === 'bar') axes += `<line class="axis" x1="${num(seg.line[0][0])}" y1="${num(seg.line[0][1])}" x2="${num(seg.line[1][0])}" y2="${num(seg.line[1][1])}"/>`;
+    const center = centerOf(seg);
+    labels += `<text class="lbl" x="${num(center[0])}" y="${num(center[1])}">${seg.id}</text>`;
+    if (selected && view.tool === 'select') {
+      const points = seg.kind === 'bar' ? seg.line : [seg.at];
+      handles += points.map((point, index) => `<circle class="handle" data-handle="${index}" cx="${num(point[0])}" cy="${num(point[1])}" r="3"/>`).join('');
+    }
+  }
+  if (drag && drag.kind === 'bar') body += `<line class="rubber" x1="${drag.start[0]}" y1="${drag.start[1]}" x2="${drag.end[0]}" y2="${drag.end[1]}"/>`;
+  const canvas = $('canvas');
+  canvas.setAttribute('viewBox', `${CANVAS.x} ${CANVAS.y} ${CANVAS.w} ${CANVAS.h}`);
+  canvas.innerHTML = body + axes + labels + handles;
+}
+function renderProps() {
+  const seg = view.selected ? segmentMap(doc.system).get(view.selected) : null;
+  if (!seg) {
+    $('props').innerHTML = '<p class="hint">세그먼트를 누르면 여기에서 값을 고칩니다.</p>';
+    return;
+  }
+  const levels = (from, chosen) => {
+    let out = '';
+    for (let level = from; level < doc.system.levels; level++) out += `<option value="${level}"${level === chosen ? ' selected' : ''}>${level + 1}단계</option>`;
+    return out;
+  };
+  const field = (label, prop, value, attrs) => `<label>${label} <input data-prop="${prop}" value="${esc(value)}" ${attrs || ''}></label>`;
+  const number = `type="number" step="${view.snap}"`;
+  let html = field('이름', 'name', seg.id, 'maxlength="6" size="7" spellcheck="false"');
+  html += `<p class="hint">${seg.kind === 'dot' ? '점' : '막대'}${seg.parent != null ? ' · ' + seg.parent + '의 조각' : ''}</p><div class="row">`;
+  if (seg.kind === 'bar') html += field('x1', 'x1', seg.line[0][0], number) + field('y1', 'y1', seg.line[0][1], number) + field('x2', 'x2', seg.line[1][0], number) + field('y2', 'y2', seg.line[1][1], number);
+  else html += field('x', 'x', seg.at[0], number) + field('y', 'y', seg.at[1], number);
+  html += '</div>' + field('굵기 배율', 'weight', seg.weight || 1, 'type="number" min="0.1" max="3" step="0.05"');
+  if (seg.parent == null) {
+    html += `<label><input type="checkbox" data-prop="extra"${seg.extra ? ' checked' : ''}> 추가(+) 묶음</label>`;
+    html += `<label>나타나는 단계 <select data-prop="from">${levels(0, seg.from || 0)}</select></label>`;
+  }
+  if (seg.split !== undefined) {
+    html += `<label>나뉘는 단계 <select data-prop="split">${levels(floorLevel(doc.system, seg), seg.split)}</select></label>`;
+    html += '<div class="btns"><button data-act="unsplit">절단 되돌리기</button></div>';
+  } else if (seg.kind === 'bar') {
+    html += '<div class="btns"><button data-act="cutmid">가운데에서 자르기</button><button data-act="carvemid">가운데를 점으로 떼기</button><button data-act="todot">점으로 바꾸기</button></div>';
+  }
+  if (seg.parent == null) {
+    const family = new Set([seg.id, ...descendantsOf(doc.system, seg.id).map(item => item.id)]);
+    const hosts = doc.system.segments.filter(item => item.kind === 'bar' && !family.has(item.id));
+    html += `<label>다른 세그먼트의 조각으로 <select id="host">${hosts.map(item => `<option>${item.id}</option>`).join('')}</select></label>`;
+    html += '<div class="btns"><button data-act="adopt">조각으로 넣기</button><button data-act="remove" class="danger">세그먼트 지우기</button></div>';
+  }
+  $('props').innerHTML = html;
+}
+function renderTree() {
+  const map = segmentMap(doc.system);
+  const depth = seg => { let count = 0; for (let item = seg; item.parent != null; item = map.get(item.parent)) count += 1; return count; };
+  $('tree').innerHTML = doc.system.segments.map(seg => {
+    const notes = [seg.kind === 'dot' ? '점' : '', seg.extra ? '추가(+)' : '', seg.from ? `${seg.from + 1}단계부터` : '', seg.split !== undefined ? `${seg.split + 1}단계에서 나뉨` : ''].filter(Boolean).join(' · ');
+    return `<button class="node${seg.id === view.selected ? ' cur' : ''}" data-node="${seg.id}" style="margin-left:${depth(seg) * 14}px">${seg.id} <small>${notes}</small></button>`;
+  }).join('');
+}
+// 목록에서 고른 세그먼트가 지금 단계에서 보이지 않으면, 보이는 단계로 옮깁니다.
+function selectSegment(id) {
+  const patch = {selected: id, tool: 'select'};
+  const seen = (level, extra) => frontier(doc.system, level, extra).some(seg => seg.id === id);
+  if (!seen(view.level, view.extra)) {
+    if (rootOf(doc.system, id).extra) patch.extra = true;
+    for (let level = 0; level < doc.system.levels; level++) if (seen(level, true)) { patch.level = level; break; }
+  }
+  setView(patch);
+}
+function canvasPoint(event) {
+  const canvas = $('canvas'), point = canvas.createSVGPoint();
+  point.x = event.clientX;
+  point.y = event.clientY;
+  const at = point.matrixTransform(canvas.getScreenCTM().inverse());
+  return [Math.round(at.x / view.snap) * view.snap, Math.round(at.y / view.snap) * view.snap];
+}
+function lastSegmentId(value) { return value.system.segments[value.system.segments.length - 1].id; }
+function addAndSelect(spec) {
+  attempt(() => {
+    const next = addSegment(doc, Object.assign({extra: view.newExtra, from: view.level}, spec));
+    view.selected = lastSegmentId(next);
+    if (view.newExtra) view.extra = true;
+    return next;
+  });
+}
+
+// ---------- 내보내기 · 불러오기 ----------
+
+function stamp() { return new Date().toISOString(); }
+function fileStamp() {
+  const now = new Date(), two = value => String(value).padStart(2, '0');
+  return `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}`;
+}
+function renderData() {
+  const when = stamp();
+  $('glyphOut').value = JSON.stringify(exportGlyphs(doc, view.rule, when), null, 1);
+  $('systemOut').value = JSON.stringify(exportSystem(doc, when), null, 1);
+  const modes = modesOf(doc.system);
+  $('glyphSummary').textContent = `글자 ${Object.keys(doc.glyphs).length}개 · 낮은 단계의 표는 "${view.rule === 'any' ? '하나라도 켜졌으면 켜짐' : '모두 켜져야 켜짐'}" 규칙으로 계산`;
+  $('systemSummary').textContent = modes.map(mode => `${mode.count}${mode.extra ? '+' + mode.extra : ''}`).join(' → ') + '세그먼트';
+  $('source').textContent = `${DATA.source.sha256} (${DATA.source.exportedAt})`;
+}
+async function copyText(text, done) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(done);
+  } catch (error) {
+    toast('복사하지 못했습니다. 아래 글상자에서 직접 복사하세요');
+  }
+}
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], {type: 'application/json'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function importFrom(text) {
+  attempt(() => {
+    const result = importText(text, doc);
+    toast(result.kind === 'glyphs' ? '글리프와 세그먼트 체계를 불러왔습니다' : `세그먼트 체계를 불러왔습니다${result.dropped ? ` (새 체계에 없는 조각 ${result.dropped}개가 글리프에서 빠졌습니다)` : ''}`);
+    return result.doc;
+  });
+}
+// 되돌릴 수 없게 될 수 있는 일(처음으로)은 두 번 눌러야 합니다.
+function twice(button, action) {
+  if (button.dataset.armed) {
+    delete button.dataset.armed;
+    button.textContent = button.dataset.label;
+    action();
+    return;
+  }
+  button.dataset.label = button.textContent;
+  button.dataset.armed = '1';
+  button.textContent = '한 번 더 누르면 실행합니다';
+  setTimeout(() => {
+    if (!button.dataset.armed) return;
+    delete button.dataset.armed;
+    button.textContent = button.dataset.label;
+  }, 3000);
+}
+
+// ---------- 전체 ----------
+
+function render() {
+  renderHeader();
+  if (view.tab === 'glyph') renderGlyphTab();
+  else if (view.tab === 'design') renderDesign();
+  else renderData();
+}
+
+// ---------- 이벤트 ----------
+
+$('tabs').addEventListener('click', event => { const button = event.target.closest('[data-tab]'); if (button) setView({tab: button.dataset.tab}); });
+function onLevelClick(event) { const button = event.target.closest('[data-level]'); if (button) setView({level: Number(button.dataset.level)}); }
+$('modeButtons').addEventListener('click', onLevelClick);
+$('levelList').addEventListener('click', onLevelClick);
+$('extra').addEventListener('change', event => setView({extra: event.target.checked}));
+$('undo').addEventListener('click', undo);
+$('redo').addEventListener('click', redo);
+
+$('tiles').addEventListener('click', event => { const tile = event.target.closest('[data-code]'); if (tile) selectCode(Number(tile.dataset.code)); });
+$('review').addEventListener('click', event => { const key = event.target.closest('[data-code]'); if (key) selectCode(Number(key.dataset.code)); });
+function onSegmentClick(event) {
+  const target = event.target.closest('[data-seg]');
+  if (target) attempt(() => toggle(doc, view.code, target.dataset.seg, view.rule));
+}
+$('big').addEventListener('click', onSegmentClick);
+$('chips').addEventListener('click', onSegmentClick);
+$('prev').addEventListener('click', () => stepCode(-1));
+$('next').addEventListener('click', () => stepCode(1));
+$('clear').addEventListener('click', () => attempt(() => setGlyph(doc, view.code, [])));
+$('copyShape').addEventListener('click', () => { clip = (doc.glyphs[view.code] || []).slice(); toast(`${String.fromCharCode(view.code)}의 모양을 복사했습니다`); render(); });
+$('pasteShape').addEventListener('click', () => { if (clip) attempt(() => setGlyph(doc, view.code, clip)); });
+$('labels').addEventListener('change', event => setView({labels: event.target.checked}));
+$('attach').addEventListener('change', event => setView({attach: event.target.checked}));
+$('ghost').addEventListener('change', event => setView({ghost: event.target.checked}));
+for (const radio of document.querySelectorAll('input[name=rule]')) radio.addEventListener('change', event => setView({rule: event.target.value}));
+$('text').addEventListener('input', event => { view.text = event.target.value.slice(0, 400); save(); renderPreview(); });
+
+$('tools').addEventListener('click', event => { const button = event.target.closest('[data-tool]'); if (button) setView({tool: button.dataset.tool}); });
+$('inset').addEventListener('change', event => { if (!attempt(() => setInset(doc, Number(event.target.value)))) render(); });
+$('snap').addEventListener('change', event => setView({snap: Number(event.target.value)}));
+$('newExtra').addEventListener('change', event => setView({newExtra: event.target.checked}));
+$('addLevel').addEventListener('click', () => attempt(() => { const next = addLevel(doc); view.level = next.system.levels - 1; return next; }));
+$('delLevel').addEventListener('click', () => attempt(() => removeLevel(doc, view.level, view.rule)));
+$('tree').addEventListener('click', event => { const node = event.target.closest('[data-node]'); if (node) selectSegment(node.dataset.node); });
+
+$('props').addEventListener('change', event => {
+  const id = view.selected, target = event.target, prop = target.dataset.prop;
+  const seg = id ? segmentMap(doc.system).get(id) : null;
+  if (!seg || !prop) return;
+  const value = Number(target.value);
+  const action = {
+    name: () => { const name = target.value.trim(); const next = renameSegment(doc, id, name); view.selected = name; return next; },
+    x1: () => updateSegment(doc, id, {line: [[value, seg.line[0][1]], seg.line[1]]}),
+    y1: () => updateSegment(doc, id, {line: [[seg.line[0][0], value], seg.line[1]]}),
+    x2: () => updateSegment(doc, id, {line: [seg.line[0], [value, seg.line[1][1]]]}),
+    y2: () => updateSegment(doc, id, {line: [seg.line[0], [seg.line[1][0], value]]}),
+    x: () => updateSegment(doc, id, {at: [value, seg.at[1]]}),
+    y: () => updateSegment(doc, id, {at: [seg.at[0], value]}),
+    weight: () => updateSegment(doc, id, {weight: value}),
+    extra: () => { if (target.checked) view.extra = true; return updateSegment(doc, id, {extra: target.checked}); },
+    from: () => updateSegment(doc, id, {from: value}),
+    split: () => updateSegment(doc, id, {split: value}),
+  }[prop];
+  if (!action || !attempt(action)) render(); // 받아들이지 못한 값은 원래 값으로 되돌려 보여 줍니다
+});
+$('props').addEventListener('click', event => {
+  const button = event.target.closest('[data-act]'), id = view.selected;
+  if (!button || !id) return;
+  const actions = {
+    unsplit: () => unsplit(doc, id, view.rule),
+    cutmid: () => cut(doc, id, 0.5, view.level),
+    carvemid: () => carve(doc, id, 0.5, view.level, STYLE.stroke),
+    todot: () => toDot(doc, id),
+    remove: () => removeSegment(doc, id),
+    adopt: () => adopt(doc, id, $('host').value, view.level),
+  };
+  attempt(actions[button.dataset.act]);
+});
+
+const canvas = $('canvas');
+canvas.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  const point = canvasPoint(event);
+  const handle = event.target.closest('[data-handle]'), hit = event.target.closest('[data-seg]');
+  if (view.tool === 'select') {
+    if (handle && view.selected) drag = {kind: 'handle', index: Number(handle.dataset.handle), id: view.selected, base: doc, start: point};
+    else if (hit) { view.selected = hit.dataset.seg; drag = {kind: 'move', id: view.selected, base: doc, start: point}; }
+    else view.selected = null;
+    save();
+    renderDesign();
+  } else if (view.tool === 'cut' || view.tool === 'carve') {
+    if (!hit) { toast('자를 막대를 누르세요'); return; }
+    const seg = segmentMap(doc.system).get(hit.dataset.seg);
+    const t = seg.kind === 'bar' ? nearest(seg.line, point).t : 0.5;
+    attempt(() => (view.tool === 'cut' ? cut(doc, seg.id, t, view.level) : carve(doc, seg.id, t, view.level, STYLE.stroke)));
+  } else if (view.tool === 'dot') addAndSelect({kind: 'dot', at: point});
+  else if (view.tool === 'bar') drag = {kind: 'bar', start: point, end: point};
+  if (drag) canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove', event => {
+  if (!drag) return;
+  const point = canvasPoint(event);
+  if (drag.kind === 'bar') { drag.end = point; renderCanvas(); return; }
+  try {
+    const seg = segmentMap(drag.base.system).get(drag.id);
+    if (drag.kind === 'move') {
+      const dx = point[0] - drag.start[0], dy = point[1] - drag.start[1];
+      doc = dx || dy ? updateSegment(drag.base, drag.id, {moveBy: [dx, dy]}) : drag.base;
+    } else if (seg.kind === 'dot') doc = updateSegment(drag.base, drag.id, {at: point});
+    else {
+      const line = clone(seg.line);
+      line[drag.index] = point;
+      doc = updateSegment(drag.base, drag.id, {line});
+    }
+  } catch (error) { /* 받아들일 수 없는 자리: 마지막으로 받아들인 자리에 둡니다 */ }
+  renderCanvas();
+  renderProps();
+});
+function endDrag(cancelled) {
+  if (!drag) return;
+  const ended = drag;
+  drag = null;
+  if (ended.kind === 'bar') {
+    const long = Math.hypot(ended.end[0] - ended.start[0], ended.end[1] - ended.start[1]) >= LIMITS.minLength;
+    if (!cancelled && long) addAndSelect({kind: 'bar', line: [ended.start, ended.end]});
+    else renderCanvas();
+    return;
+  }
+  const moved = doc;
+  doc = ended.base;
+  if (!cancelled && JSON.stringify(moved) !== JSON.stringify(ended.base)) commit(moved);
+  else render();
+}
+canvas.addEventListener('pointerup', () => endDrag(false));
+canvas.addEventListener('pointercancel', () => endDrag(true));
+
+$('copyGlyphs').addEventListener('click', () => copyText($('glyphOut').value, '글리프 JSON을 복사했습니다'));
+$('copySystem').addEventListener('click', () => copyText($('systemOut').value, '세그먼트 체계 JSON을 복사했습니다'));
+$('saveGlyphs').addEventListener('click', () => download(`han13seg-segment-glyphs-${fileStamp()}.json`, $('glyphOut').value));
+$('saveSystem').addEventListener('click', () => download(`han13seg-segment-system-${fileStamp()}.json`, $('systemOut').value));
+$('importPaste').addEventListener('click', () => importFrom($('importText').value));
+$('importFile').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (file.size > 2e6) { toast('파일이 너무 큽니다'); return; }
+  importFrom(await file.text());
+});
+$('resetGlyphs').addEventListener('click', event => twice(event.currentTarget, () => attempt(() => ({system: doc.system, glyphs: {}}))));
+$('resetSystem').addEventListener('click', event => twice(event.currentTarget, () => attempt(() => normalizeDoc({system: DATA.system, glyphs: doc.glyphs}))));
+
+document.addEventListener('keydown', event => {
+  const target = event.target;
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && target.type !== 'checkbox' && target.type !== 'radio';
+  const mod = event.ctrlKey || event.metaKey;
+  if (typing) return;
+  if (mod && !event.altKey && event.key.toLowerCase() === 'z') { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return; }
+  if (mod && !event.altKey && event.key.toLowerCase() === 'y') { event.preventDefault(); redo(); return; }
+  if (mod || event.altKey) return;
+  if (view.tab === 'glyph') {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); stepCode(event.key === 'ArrowLeft' ? -1 : 1); }
+    else if (event.key.length === 1 && event.key.charCodeAt(0) >= FIRST_CODE && event.key.charCodeAt(0) <= LAST_CODE) { event.preventDefault(); selectCode(event.key.charCodeAt(0)); }
+  } else if (view.tab === 'design') {
+    if (event.key === 'Escape') setView({tool: 'select'});
+    else if ((event.key === 'Delete' || event.key === 'Backspace') && view.selected) { event.preventDefault(); attempt(() => removeSegment(doc, view.selected)); }
+  }
+});
+
+restore();
+render();
+</script>
+</body>
+</html>

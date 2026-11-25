@@ -1,0 +1,209 @@
+"""세그먼트 작업대(tools/segment-lab) 테스트.
+
+외부 패키지가 필요 없습니다. 작업대의 계산 구간(JavaScript)을 직접 돌려 보는 테스트는
+Node.js가 있을 때만 돕니다.
+
+작업대에는 ASCII 글리프가 들어 있지 않습니다. 여기서 쓰는 글리프는 시험용으로 지어낸 조합이고
+(`tests/data/segment_lab_check.mjs`), 한글 글리프의 값은 글리프 표에서 가져옵니다.
+"""
+
+import contextlib
+import importlib.util
+import io
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from han13seg import cells, jamo, segments
+from han13seg.segments import SEGMENT_LINES, SegmentStyle
+
+from . import ROOT
+
+LAB = ROOT / "tools" / "segment-lab"
+PAGE, TEMPLATE, CORE, UI = LAB / "index.html", LAB / "template.html", LAB / "core.js", LAB / "ui.js"
+CHECK_SCRIPT = ROOT / "tests" / "data" / "segment_lab_check.mjs"
+NODE = shutil.which("node")
+
+
+def load_generator():
+    path = ROOT / "tools" / "gen_segment_lab_page.py"
+    spec = importlib.util.spec_from_file_location("gen_segment_lab_page", path)
+    generator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(generator)
+    return generator
+
+
+def page_data() -> dict:
+    """작업대 페이지에 들어 있는 값."""
+    for line in PAGE.read_text(encoding="utf-8").split("\n"):
+        if line.startswith("const DATA = ") and line.endswith(";"):
+            return json.loads(line[len("const DATA = ") : -1])
+    raise AssertionError("페이지에서 DATA를 찾을 수 없습니다")
+
+
+class GeneratorTest(unittest.TestCase):
+    def test_page_is_what_the_generator_makes(self):
+        # 틀 · core.js · ui.js · 기본값 · 글리프 표 가운데 하나라도 바뀌면 여기서 걸립니다.
+        self.assertEqual(PAGE.read_text(encoding="utf-8"), load_generator().render())
+
+    def test_page_carries_both_scripts_whole(self):
+        page = PAGE.read_text(encoding="utf-8")
+        core, ui = CORE.read_text(encoding="utf-8").rstrip("\n"), UI.read_text(encoding="utf-8").rstrip("\n")
+        self.assertIn("// --- core:start\n" + core + "\n// --- core:end", page)
+        self.assertIn(ui, page)
+        self.assertEqual(page.count("<script>"), 1)
+        self.assertEqual(page.lower().count("</script>"), 1)
+        for marker in ("/*__DATA__*/", "/*__CORE__*/", "/*__UI__*/"):
+            self.assertNotIn(marker, page)
+            self.assertEqual(TEMPLATE.read_text(encoding="utf-8").count(marker), 1)
+
+    def test_unknown_arguments_are_refused(self):
+        generator = load_generator()
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            generator.main(["--chek"])
+
+    def test_check_reports_without_writing(self):
+        generator = load_generator()
+        before = PAGE.read_bytes()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(generator.main(["--check"]), 0)
+        self.assertEqual(PAGE.read_bytes(), before)
+
+    def test_generator_notices_a_stale_glyph_table(self):
+        generator = load_generator()
+        original = generator.cells.GLYPH_SOURCE_SHA256
+        generator.cells.GLYPH_SOURCE_SHA256 = "0" * 64
+        try:
+            with self.assertRaises(ValueError):
+                generator.render()
+        finally:
+            generator.cells.GLYPH_SOURCE_SHA256 = original
+
+    def test_a_script_that_would_break_out_of_the_script_element_is_refused(self):
+        generator = load_generator()
+        original = generator.CORE
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                generator.CORE = Path(directory) / "core.js"
+                generator.CORE.write_text("const fine = 1;", encoding="utf-8")
+                self.assertIn("const fine = 1;", generator.render())  # 평범한 스크립트는 받아들입니다
+                for text in ("</script>", "</SCRIPT >", "<script>", "<!--", "/*__UI__*/"):
+                    generator.CORE.write_text(f"const text = '{text}';", encoding="utf-8")
+                    with self.assertRaises(ValueError, msg=text):
+                        generator.render()
+        finally:
+            generator.CORE = original
+
+
+class PageDataTest(unittest.TestCase):
+    """페이지에 든 값이 코드 · 글리프 표에서 온 것인지."""
+
+    def test_style_and_box_are_the_defaults(self):
+        data, style = page_data(), SegmentStyle()
+        self.assertEqual(
+            data["style"],
+            {"stroke": style.stroke, "advance": style.advance, "scale": style.scale, "ascent": style.ascent, "descent": style.descent},
+        )
+        self.assertEqual(
+            data["box"],
+            {"left": segments.BOX_LEFT, "right": segments.BOX_RIGHT, "top": segments.BOX_TOP, "bottom": segments.BOX_BOTTOM},
+        )
+
+    def test_hangul_table_is_the_glyph_table(self):
+        hangul = page_data()["hangul"]
+        self.assertEqual(hangul["glyphs"], dict(cells.GLYPH_MASKS))
+        self.assertEqual(list(hangul["glyphs"]), list(cells.GLYPH_MASKS))
+        self.assertEqual(hangul["bits"], "".join(SEGMENT_LINES))
+        self.assertEqual(
+            hangul["jamo"],
+            {"choseong": jamo.CHOSEONG, "jungseong": jamo.JUNGSEONG, "jongseong": jamo.JONGSEONG, "compound": dict(jamo.COMPOUND_FINALS)},
+        )
+        self.assertEqual(page_data()["source"]["sha256"], cells.GLYPH_SOURCE_SHA256[:8])
+
+    def test_the_first_system_starts_from_the_thirteen_segments(self):
+        system = page_data()["system"]
+        roots = {item["id"]: item for item in system["segments"] if "parent" not in item and not item.get("extra")}
+        self.assertEqual(list(roots), list(SEGMENT_LINES))
+        for name, (start, end) in SEGMENT_LINES.items():
+            self.assertEqual(roots[name]["line"], [list(start), list(end)], name)
+            self.assertEqual(roots[name]["kind"], "bar")
+        self.assertEqual({name: item.get("split") for name, item in roots.items() if "split" in item}, {"G": 1, "A": 2, "D": 2})
+        self.assertEqual(system["levels"], 3)
+
+    def test_cut_pieces_stay_on_the_line_and_step_back_from_the_cut(self):
+        system = page_data()["system"]
+        for parent in ("A", "D", "G"):
+            (x0, y0), (x1, y1) = SEGMENT_LINES[parent]
+            first, second = [item for item in system["segments"] if item.get("parent") == parent]
+            self.assertEqual([first["id"], second["id"]], [parent + "1", parent + "2"])
+            middle = (x0 + x1) / 2
+            self.assertEqual(first["line"], [[x0, y0], [middle - system["inset"], y0]])
+            self.assertEqual(second["line"], [[middle + system["inset"], y1], [x1, y1]])
+
+    def test_extra_segments_sit_between_cells(self):
+        system, style = page_data()["system"], SegmentStyle()
+        extra = [item for item in system["segments"] if item.get("extra")]
+        self.assertEqual([(item["id"], item["kind"]) for item in extra], [("DP", "dot"), ("CM", "bar")])
+        # 칸의 오른쪽 경계: 이 칸의 오른쪽 세로 세그먼트와 다음 칸의 왼쪽 세로 세그먼트의 한가운데입니다.
+        cell = style.advance / style.scale
+        this_right, next_left = SEGMENT_LINES["C"][0][0], SEGMENT_LINES["E"][0][0] + cell
+        self.assertEqual(extra[0]["at"][0], (this_right + next_left) / 2)
+        # 점은 양옆 세그먼트에 닿지 않습니다.
+        radius = style.stroke * extra[0]["weight"] / 2
+        self.assertLess(this_right + style.stroke / 2, extra[0]["at"][0] - radius)
+        self.assertLess(extra[0]["at"][0] + radius, next_left - style.stroke / 2)
+        # 쉼표의 꼬리까지 폰트의 세로 치수 안에 들어갑니다.
+        lowest = max(point[1] for point in extra[1]["line"]) + style.stroke * extra[1]["weight"] / 2
+        self.assertLessEqual((lowest - segments.BOX_BOTTOM) * style.scale, style.descent)
+
+    def test_no_ascii_glyph_ships_with_the_page(self):
+        # 어느 세그먼트를 켜는지는 작업대에서 정해 내보내는 것이고, 페이지에 미리 넣어 두지 않습니다.
+        data = page_data()
+        self.assertEqual(sorted(data), ["box", "hangul", "source", "style", "system"])
+        self.assertNotIn("glyphs", data["system"])
+        self.assertIn("normalizeDoc({system: DATA.system, glyphs: {}})", UI.read_text(encoding="utf-8"))
+
+
+@unittest.skipUnless(NODE, "Node.js가 없습니다")
+class CoreScriptTest(unittest.TestCase):
+    """작업대의 계산 구간을 Node.js로 직접 돌립니다."""
+
+    @classmethod
+    def setUpClass(cls):
+        run = subprocess.run(
+            [NODE, str(CHECK_SCRIPT), str(PAGE), str(CORE)], capture_output=True, encoding="utf-8", timeout=120
+        )
+        if run.returncode != 0:
+            raise AssertionError(f"Node.js 실행 실패: {run.stderr[-800:]}")
+        cls.result = json.loads(run.stdout)
+
+    def test_every_check_passes(self):
+        checks = self.result["checks"]
+        self.assertGreaterEqual(len(checks), 30)
+        self.assertEqual([f"{check['name']}: {check['detail']}" for check in checks if not check["ok"]], [])
+
+    def test_the_script_read_the_same_page_data(self):
+        self.assertEqual(self.result["facts"]["data"], page_data())
+        self.assertEqual(self.result["facts"]["codes"], 0x7E - 0x21 + 1)
+        self.assertEqual(self.result["facts"]["formats"], ["han13seg-segment-system", "han13seg-segment-glyphs"])
+
+    def test_bars_are_drawn_like_the_font_draws_them(self):
+        # 작업대의 막대 도형을 폰트 좌표로 옮기면 폰트 빌더의 윤곽과 같은 점들입니다.
+        style = SegmentStyle()
+        for name in SEGMENT_LINES:
+            drawn = {style.to_font(x, y) for x, y in self.result["facts"]["polygons"][name]}
+            self.assertEqual(drawn, set(style.outline(name)), name)
+
+    def test_hangul_is_decomposed_like_the_conversion_core(self):
+        facts = self.result["facts"]
+        syllables = facts["syllables"].split("|")
+        self.assertEqual(len(syllables), 0xD7A4 - 0xAC00)
+        for offset, keys in enumerate(syllables):
+            char = chr(0xAC00 + offset)
+            self.assertEqual([cells.GLYPH_MASKS[key] for key in keys], cells.encode(char), char)
+        for offset, keys in enumerate(facts["loose"].split("|")):
+            char = chr(0x3131 + offset)
+            self.assertEqual([cells.GLYPH_MASKS[key] for key in keys], cells.encode(char), char)

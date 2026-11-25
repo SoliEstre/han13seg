@@ -1,0 +1,414 @@
+// 세그먼트 작업대의 계산 구간(tools/segment-lab/core.js)을 Node.js에서 돌립니다.
+// 사용: node segment_lab_check.mjs <index.html> <core.js>   → 표준 출력에 JSON {checks: [{name, ok, detail}], facts: {...}}
+//   checks: 여기서 직접 확인한 것들.  facts: 테스트(Python)가 자기 쪽 값과 맞춰 볼 것들.
+//   페이지에서는 값(DATA)만 JSON으로 읽고, 계산 구간은 파일을 모듈로 불러옵니다. 페이지에 든 계산 구간이
+//   그 파일과 같은지는 테스트(Python)가 따로 봅니다.
+// 여기에 적은 글리프는 모두 시험용으로 지어낸 조합입니다. 실제 글자의 모양이 아닙니다.
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+
+const page = readFileSync(process.argv[2], 'utf8');
+const line = page.split('\n').find(text => text.startsWith('const DATA = ') && text.endsWith(';'));
+if (!line) throw new Error('페이지에서 DATA를 찾을 수 없습니다');
+const DATA = JSON.parse(line.slice('const DATA = '.length, -1));
+const C = createRequire(import.meta.url)(resolve(process.argv[3]));
+
+const checks = [];
+const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+function sorted(value) { // 키 순서와 무관하게 비교합니다
+  if (Array.isArray(value)) return value.map(sorted);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])]));
+  return value;
+}
+function check(name, run) {
+  try {
+    const detail = run();
+    checks.push({name, ok: detail === true, detail: detail === true ? '' : String(detail)});
+  } catch (error) {
+    checks.push({name, ok: false, detail: 'threw: ' + error.message});
+  }
+}
+function eq(actual, expected) { return same(actual, expected) ? true : `기대 ${JSON.stringify(expected)} 실제 ${JSON.stringify(actual)}`; }
+function all(...results) { return results.find(result => result !== true) ?? true; }
+function throws(run, part) {
+  try { run(); } catch (error) { return error instanceof Error && (!part || error.message.includes(part)) ? true : `다른 오류: ${error && error.message}`; }
+  return '오류가 나지 않았습니다';
+}
+
+const fresh = () => C.normalizeDoc({system: DATA.system, glyphs: {}});
+const ids = list => list.map(seg => seg.id).join(' ');
+const mode = (level, extra = false, rule = 'any') => ({level, extra, rule});
+const A = 0x41, B = 0x42, DOT = 0x2e;
+// 13개의 뿌리만 남긴 체계 (자르기 전)
+function rootsOnly() {
+  const segments = DATA.system.segments.filter(seg => seg.parent == null && !seg.extra).map(seg => ({id: seg.id, kind: seg.kind, line: seg.line}));
+  return C.normalizeDoc({system: {name: '', levels: 3, inset: DATA.system.inset, segments}, glyphs: {}});
+}
+
+check('처음 체계는 13 · 14 · 16세그먼트에 추가 둘', () => eq(C.modesOf(fresh().system), [
+  {level: 0, count: 13, extra: 2}, {level: 1, count: 14, extra: 2}, {level: 2, count: 16, extra: 2},
+]));
+check('단계마다 보이는 세그먼트', () => all(
+  eq(ids(C.frontier(fresh().system, 0, false)), 'A B C D E F G H I J K L M'),
+  eq(ids(C.frontier(fresh().system, 1, false)), 'A B C D E F G1 G2 H I J K L M'),
+  eq(ids(C.frontier(fresh().system, 2, false)), 'A1 A2 B C D1 D2 E F G1 G2 H I J K L M'),
+  eq(ids(C.frontier(fresh().system, 2, true)), 'A1 A2 B C D1 D2 E F G1 G2 H I J K L M DP CM'),
+  eq(C.atomsOf(fresh().system).join(' '), 'A1 A2 B C D1 D2 E F G1 G2 H I J K L M DP CM'),
+));
+check('뿌리 13개를 가운데에서 자르면 처음 체계와 같은 조각이 나옵니다', () => {
+  let doc = rootsOnly();
+  doc = C.cut(doc, 'A', 0.5, 2);
+  doc = C.cut(doc, 'D', 0.5, 2);
+  doc = C.cut(doc, 'G', 0.5, 1);
+  return eq(doc.system.segments, DATA.system.segments.filter(seg => !seg.extra));
+});
+check('거친 단계에서 켜면 조각이 모두 켜집니다 (올라가도 모양 유지)', () => {
+  let doc = fresh();
+  doc = C.toggle(doc, A, 'G', 'any');
+  doc = C.toggle(doc, A, 'A', 'any');
+  doc = C.toggle(doc, A, 'B', 'any');
+  return all(
+    eq(doc.glyphs[A], ['A1', 'A2', 'B', 'G1', 'G2']),
+    eq(C.shownIds(doc, A, mode(0)), ['A', 'B', 'G']),
+    eq(C.shownIds(doc, A, mode(1)), ['A', 'B', 'G1', 'G2']),
+    eq(C.shownIds(doc, A, mode(2)), ['A1', 'A2', 'B', 'G1', 'G2']),
+  );
+});
+check('세밀한 단계에서 조각 하나만 끄면 거친 단계에서는 규칙대로 보입니다 (내려갈 때의 손실)', () => {
+  let doc = fresh();
+  doc = C.toggle(doc, A, 'G', 'any');
+  doc = C.toggle(doc, A, 'G2', 'any');
+  return all(
+    eq(doc.glyphs[A], ['G1']),
+    eq(C.stateOf(doc.system, C.litOf(doc, A), 'G'), 'partial'),
+    eq(C.shownIds(doc, A, mode(0, false, 'any')), ['G']),
+    eq(C.shownIds(doc, A, mode(0, false, 'all')), []),
+    eq(C.shownIds(doc, A, mode(2, false, 'all')), ['G1']), // 세밀한 단계로 돌아오면 그대로입니다
+  );
+});
+check('일부만 켜진 세그먼트를 누르면 보이던 상태의 반대로 모두 바뀝니다', () => {
+  let doc = C.toggle(C.toggle(fresh(), A, 'G', 'any'), A, 'G2', 'any'); // G1만
+  return all(
+    eq(C.toggle(doc, A, 'G', 'any').glyphs[A], undefined), // 켜진 것으로 보였으니 끕니다
+    eq(C.toggle(doc, A, 'G', 'all').glyphs[A], ['G1', 'G2']), // 꺼진 것으로 보였으니 켭니다
+  );
+});
+check('추가 묶음을 끄면 그 세그먼트는 보이지 않지만 지워지지 않습니다', () => {
+  const doc = C.toggle(C.toggle(fresh(), DOT, 'DP', 'any'), DOT, 'B', 'any');
+  return all(eq(C.shownIds(doc, DOT, mode(2, true)), ['B', 'DP']), eq(C.shownIds(doc, DOT, mode(2, false)), ['B']), eq(doc.glyphs[DOT], ['B', 'DP']));
+});
+check('자르면 켜져 있던 글리프는 두 조각이 켜진 것으로 옮겨집니다', () => {
+  let doc = C.toggle(C.toggle(fresh(), A, 'B', 'any'), B, 'C', 'any');
+  doc = C.cut(doc, 'B', 0.5, 2);
+  return all(
+    eq(doc.glyphs[A], ['B1', 'B2']), eq(doc.glyphs[B], ['C']),
+    eq(C.shownIds(doc, A, mode(0)), ['B']),
+    eq(C.modesOf(doc.system).map(item => item.count), [13, 14, 17]),
+    eq(C.segmentMap(doc.system).get('B').split, 2),
+  );
+});
+check('자른 조각은 자른 자리에서 끝 여백만큼 물러납니다', () => {
+  const doc = C.cut(fresh(), 'I', 0.5, 2); // I: (50,22)–(50,75)
+  const map = C.segmentMap(doc.system);
+  return all(eq(map.get('I1').line, [[50, 22], [50, 38.5]]), eq(map.get('I2').line, [[50, 58.5], [50, 75]]), eq(map.get('I1').parent, 'I'));
+});
+check('자를 수 없는 경우는 오류로 알립니다', () => all(
+  throws(() => C.cut(fresh(), 'A', 0.5, 2), '이미 나뉜'),
+  throws(() => C.cut(fresh(), 'DP', 0.5, 2), '점 세그먼트'),
+  throws(() => C.cut(fresh(), 'B', 0.02, 2), '너무 가깝습니다'),
+  throws(() => C.cut(fresh(), 'A1', 0.5, 2), '너무 가깝습니다'), // 조각은 짧아서 기본 여백으로는 더 못 자릅니다
+  throws(() => C.cut(fresh(), 'G1', 0.5, 0), '이 단계에서는'), // G1은 2단계부터 보입니다
+  throws(() => C.cut(fresh(), 'B', 0.5, 3), '이 단계에서는'),
+  throws(() => C.cut(fresh(), 'ZZ', 0.5, 2), '그런 세그먼트'),
+));
+check('점으로 떼어 내기', () => {
+  let doc = C.toggle(fresh(), A, 'I', 'any');
+  doc = C.carve(doc, 'I', 0.5, 2, 18); // 길이 53, 가운데 26.5, 점의 반지름 9 + 여백 10
+  const map = C.segmentMap(doc.system);
+  return all(
+    eq(C.childrenOf(doc.system, 'I').map(seg => seg.id + ':' + seg.kind), ['I1:bar', 'I2:dot', 'I3:bar']),
+    eq(map.get('I2').at, [50, 48.5]), eq(map.get('I1').line, [[50, 22], [50, 29.5]]), eq(map.get('I3').line, [[50, 67.5], [50, 75]]),
+    eq(doc.glyphs[A], ['I1', 'I2', 'I3']),
+    throws(() => C.carve(fresh(), 'CM', 0.5, 2, 18), '점만 남습니다'),
+  );
+});
+check('점으로 바꾸기', () => {
+  const doc = C.toDot(C.toggle(fresh(), A, 'L', 'any'), 'L'); // L: (50,97)–(50,150)
+  const seg = C.segmentMap(doc.system).get('L');
+  return all(eq(seg.kind, 'dot'), eq(seg.at, [50, 123.5]), eq(seg.line, undefined), eq(doc.glyphs[A], ['L']), throws(() => C.toDot(doc, 'L'), '점 세그먼트'));
+});
+check('절단을 되돌리면 일부만 켜진 글리프는 규칙에 따라 정해집니다', () => {
+  let doc = C.toggle(fresh(), A, 'G1', 'any'); // G1만
+  doc = C.toggle(doc, B, 'G', 'any'); // G1 · G2
+  const any = C.unsplit(doc, 'G', 'any'), every = C.unsplit(doc, 'G', 'all');
+  return all(
+    eq(any.glyphs[A], ['G']), eq(any.glyphs[B], ['G']), eq(every.glyphs[A], undefined), eq(every.glyphs[B], ['G']),
+    eq(C.modesOf(any.system).map(item => item.count), [13, 13, 15]),
+    eq(C.segmentMap(any.system).get('G').split, undefined),
+    throws(() => C.unsplit(doc, 'B', 'any'), '나뉘지 않은'),
+  );
+});
+check('세그먼트를 더하고 지웁니다', () => {
+  let doc = C.addSegment(fresh(), {kind: 'dot', at: [50.004, 86], from: 2});
+  doc = C.addSegment(doc, {kind: 'bar', line: [[0, 0], [10, 0]], extra: true, weight: 0.5});
+  const map = C.segmentMap(doc.system);
+  const result = all(
+    eq(map.get('P1'), {id: 'P1', kind: 'dot', at: [50, 86], from: 2}),
+    eq(map.get('S1'), {id: 'S1', kind: 'bar', line: [[0, 0], [10, 0]], extra: true, weight: 0.5}),
+    eq(C.modesOf(doc.system), [{level: 0, count: 13, extra: 3}, {level: 1, count: 14, extra: 3}, {level: 2, count: 17, extra: 3}]),
+    throws(() => C.removeSegment(doc, 'A1'), '조각은 따로'),
+    throws(() => C.addSegment(doc, {kind: 'bar', line: [[0, 0], [1, 0]]}), '너무 짧습니다'),
+    throws(() => C.addSegment(doc, {kind: 'dot', at: [9999, 0]}), '좌표'),
+  );
+  const lit = C.toggle(C.toggle(doc, A, 'A', 'any'), A, 'B', 'any');
+  const removed = C.removeSegment(lit, 'A');
+  return all(result, eq(removed.glyphs[A], ['B']), eq(ids(C.frontier(removed.system, 2, false)), 'B C D1 D2 E F G1 G2 H I J K L M P1'));
+});
+check('따로 놓은 세그먼트를 다른 세그먼트의 조각으로 넣습니다', () => {
+  let doc = C.addSegment(fresh(), {kind: 'dot', at: [88, 40]});
+  doc = C.addSegment(doc, {kind: 'dot', at: [88, 60]});
+  doc = C.toggle(doc, A, 'B', 'any'); // B가 켜진 글리프
+  doc = C.toggle(doc, B, 'P1', 'any'); // 점만 켜진 글리프
+  doc = C.adopt(doc, 'P1', 'B', 2);
+  doc = C.adopt(doc, 'P2', 'B', 0); // 이미 나뉜 어미: 단계는 그대로
+  const map = C.segmentMap(doc.system);
+  return all(
+    eq(doc.system.segments.map(seg => seg.id).slice(3, 7), ['B', 'P1', 'P2', 'C']),
+    eq([map.get('B').split, map.get('P1').parent, map.get('P2').parent], [2, 'B', 'B']),
+    eq(doc.glyphs[A], ['P1']), // 어미가 켜져 있었으니 처음 들어온 조각이 켜집니다
+    eq(C.shownIds(doc, A, mode(0, false, 'all')), []), eq(C.shownIds(doc, A, mode(0, false, 'any')), ['B']),
+    eq(doc.glyphs[B], ['P1']),
+    throws(() => C.adopt(doc, 'P1', 'C', 2), '이미 다른'),
+    throws(() => C.adopt(doc, 'C', 'DP', 2), '점 세그먼트는'),
+    throws(() => C.adopt(doc, 'B', 'B', 2), '자기 자신'),
+    throws(() => C.adopt(doc, 'G', 'C', 2), '절단 단계'), // G는 2단계에서 나뉘는데, C의 조각이 되면 3단계에야 나타납니다
+    eq(C.segmentMap(C.adopt(doc, 'A', 'C', 0).system).get('A').parent, 'C'), // 나뉜 세그먼트도 통째로 들어갑니다
+  );
+});
+check('값을 바꿉니다', () => {
+  let doc = C.updateSegment(fresh(), 'A', {moveBy: [2, -1]});
+  const map = C.segmentMap(doc.system);
+  const moved = all(eq(map.get('A').line, [[24, 11], [80, 11]]), eq(map.get('A1').line, [[24, 11], [42, 11]]), eq(map.get('A2').line, [[62, 11], [80, 11]]));
+  doc = C.updateSegment(doc, 'DP', {at: [100, 150], weight: 1, extra: false, from: 1});
+  doc = C.updateSegment(doc, 'G', {split: 2});
+  return all(
+    moved,
+    eq(C.segmentMap(doc.system).get('DP'), {id: 'DP', kind: 'dot', at: [100, 150], from: 1}),
+    eq(C.modesOf(doc.system), [{level: 0, count: 13, extra: 1}, {level: 1, count: 14, extra: 1}, {level: 2, count: 17, extra: 1}]),
+    throws(() => C.updateSegment(doc, 'G', {split: 3}), '절단 단계'),
+    throws(() => C.updateSegment(doc, 'G1', {extra: true}), '조각에는'),
+    throws(() => C.updateSegment(doc, 'B', {split: 1}), '나뉘지 않은'),
+    throws(() => C.updateSegment(doc, 'B', {line: [[0, 0], [0, 1]]}), '너무 짧습니다'),
+    throws(() => C.updateSegment(doc, 'B', {weight: 9}), '굵기 배율'),
+    throws(() => C.updateSegment(doc, 'A', {from: 2, split: 1}), '절단 단계'),
+  );
+});
+check('이름을 바꾸면 조각과 글리프가 따라옵니다', () => {
+  let doc = C.toggle(fresh(), A, 'G1', 'any');
+  doc = C.renameSegment(C.renameSegment(doc, 'G', 'Mid'), 'G1', 'MidL');
+  return all(
+    eq(C.childrenOf(doc.system, 'Mid').map(seg => seg.id), ['MidL', 'G2']), eq(doc.glyphs[A], ['MidL']),
+    throws(() => C.renameSegment(doc, 'B', 'C'), '이미 있는'),
+    throws(() => C.renameSegment(doc, 'B', '1B'), '세그먼트 이름'),
+    throws(() => C.renameSegment(doc, 'B', '__proto__'), '세그먼트 이름'),
+    eq(C.renameSegment(doc, 'B', 'B'), doc),
+  );
+});
+check('단계를 더하고 지웁니다', () => {
+  let doc = C.toggle(fresh(), A, 'A1', 'any');
+  doc = C.toggle(doc, A, 'G1', 'any');
+  const counts = value => C.modesOf(value.system).map(item => item.count);
+  const noMiddle = C.removeLevel(doc, 1, 'any'), noFirst = C.removeLevel(doc, 0, 'any');
+  const noLastAny = C.removeLevel(doc, 2, 'any'), noLastAll = C.removeLevel(doc, 2, 'all');
+  return all(
+    eq(counts(C.addLevel(doc)), [13, 14, 16, 16]),
+    eq(counts(noMiddle), [13, 16]), eq(noMiddle.glyphs[A], ['A1', 'G1']), // 가운데 단계를 지워도 잃는 것이 없습니다
+    eq(counts(noFirst), [14, 16]), eq(noFirst.glyphs[A], ['A1', 'G1']),
+    eq(counts(noLastAny), [13, 14]), eq(noLastAny.glyphs[A], ['A', 'G1']), // 가장 세밀한 단계: 규칙에 따라
+    eq(counts(noLastAll), [13, 14]), eq(noLastAll.glyphs[A], ['G1']),
+    eq(ids(C.frontier(noLastAny.system, 1, false)), 'A B C D E F G1 G2 H I J K L M'),
+    throws(() => C.removeLevel(C.removeLevel(C.removeLevel(doc, 0, 'any'), 0, 'any'), 0, 'any'), '하나뿐'),
+    throws(() => C.removeLevel(doc, 5, 'any'), '그런 단계'),
+  );
+});
+check('가장 세밀한 단계에서 시작하는 세그먼트는 그 단계와 함께 사라집니다', () => {
+  let doc = C.addSegment(fresh(), {kind: 'dot', at: [50, 86], from: 2});
+  doc = C.toggle(doc, A, 'P1', 'any');
+  const next = C.removeLevel(doc, 2, 'any');
+  return all(eq(C.segmentMap(next.system).has('P1'), false), eq(next.glyphs[A], undefined), eq(next.system.levels, 2));
+});
+check('고쳐도 받은 것은 그대로입니다', () => {
+  const doc = C.toggle(fresh(), A, 'G1', 'any');
+  const before = JSON.stringify(doc);
+  C.cut(doc, 'B', 0.5, 2); C.unsplit(doc, 'G', 'any'); C.removeLevel(doc, 2, 'all'); C.toggle(doc, A, 'B', 'any');
+  C.renameSegment(doc, 'G1', 'X'); C.updateSegment(doc, 'A', {moveBy: [1, 1]}); C.addSegment(doc, {kind: 'dot', at: [1, 1]}); C.adopt(C.addSegment(doc, {kind: 'dot', at: [1, 1]}), 'P1', 'B', 2);
+  return eq(JSON.stringify(doc), before);
+});
+check('말이 안 되는 체계는 받지 않습니다 (오류로만 알립니다)', () => {
+  const base = () => JSON.parse(JSON.stringify(DATA.system));
+  const broken = [
+    null, 5, 'x', [], {}, {segments: 5}, {levels: 3, inset: 10, segments: []},
+    Object.assign(base(), {levels: 0}), Object.assign(base(), {levels: 99}), Object.assign(base(), {levels: 2.5}), Object.assign(base(), {inset: -1}),
+    Object.assign(base(), {inset: '10'}), Object.assign(base(), {segments: [null]}), Object.assign(base(), {segments: [{id: 'A', kind: 'bar'}]}),
+    Object.assign(base(), {segments: [{id: 'A', kind: 'bar', line: [[0, 0], [NaN, 1]]}]}),
+    Object.assign(base(), {segments: [{id: 'A', kind: 'bar', line: [[0, 0], [1e9, 1]]}]}),
+    Object.assign(base(), {segments: [{id: 'A', kind: 'bar', line: [[0, 0], [9, 0], [3, 3]]}]}),
+    Object.assign(base(), {segments: [{id: '__proto__', kind: 'dot', at: [0, 0]}]}),
+    Object.assign(base(), {segments: [{id: 'A', kind: 'dot', at: [0, 0]}, {id: 'A', kind: 'dot', at: [1, 1]}]}),
+    Object.assign(base(), {segments: [{id: 'A', kind: 'blob', at: [0, 0]}]}),
+    Object.assign(base(), {segments: [{id: 'A1', kind: 'dot', at: [0, 0], parent: 'A'}, {id: 'A', kind: 'bar', line: [[0, 0], [9, 0]], split: 1}]}), // 조각이 어미보다 앞
+    Object.assign(base(), {segments: [{id: 'A', kind: 'bar', line: [[0, 0], [9, 0]], split: 1}]}), // 조각이 없는데 절단 단계
+    Object.assign(base(), {segments: [{id: 'A', kind: 'bar', line: [[0, 0], [9, 0]]}, {id: 'B', kind: 'dot', at: [0, 0], parent: 'A'}]}), // 조각이 있는데 절단 단계가 없음
+    Object.assign(base(), {segments: [{id: 'A', kind: 'dot', at: [0, 0], split: 1}, {id: 'B', kind: 'dot', at: [0, 0], parent: 'A'}]}), // 점의 조각
+    Object.assign(base(), {segments: [{id: 'A', kind: 'dot', at: [0, 0], weight: 0}]}),
+    Object.assign(base(), {segments: [{id: 'A', kind: 'dot', at: [0, 0], extra: 'yes'}]}),
+    Object.assign(base(), {segments: [{id: 'A', kind: 'dot', at: [0, 0], from: 7}]}),
+    Object.assign(base(), {segments: Array.from({length: 200}, (_, n) => ({id: 'S' + n, kind: 'dot', at: [0, 0]}))}),
+  ];
+  const bad = broken.map((raw, index) => throws(() => C.normalizeSystem(raw)) === true ? null : index).filter(index => index !== null);
+  return bad.length ? `받아들여진 항목: ${bad.join(', ')}` : true;
+});
+check('글리프에 섞여 든 이상한 값은 버립니다', () => {
+  const doc = C.normalizeDoc({system: DATA.system, glyphs: {65: ['G1', 'G', 'nope', 7, 'G1'], 66: 'B', 31: ['B'], 9999: ['B'], __proto__: ['B'], 67: []}});
+  const list = C.normalizeDoc({system: DATA.system, glyphs: [{char: 'A', atoms: ['B']}, {code: 66, atoms: ['C', 'zz']}, null, {char: 'AB', atoms: ['B']}, {code: 67}]});
+  return all(eq(doc.glyphs, {65: ['G1']}), eq(list.glyphs, {65: ['B'], 66: ['C']}), throws(() => C.normalizeDoc({glyphs: {}})), throws(() => C.normalizeDoc(null)));
+});
+check('내보낸 것을 다시 읽으면 같은 작업 내용입니다', () => {
+  let doc = C.cut(fresh(), 'B', 0.4, 2);
+  doc = C.addSegment(doc, {kind: 'dot', at: [50, 86], from: 1});
+  for (const [code, id] of [[A, 'A'], [A, 'B1'], [B, 'G2'], [DOT, 'DP'], [0x22, 'P1'], [0x5c, 'CM']]) doc = C.toggle(doc, code, id, 'any');
+  const text = JSON.stringify(C.exportGlyphs(doc, 'all', '2026-01-02T03:04:05.000Z'));
+  const back = C.importText(text, fresh());
+  const systemOnly = C.importText(JSON.stringify(C.exportSystem(fresh(), '2026-01-02T03:04:05.000Z')), doc);
+  return all(
+    eq(back.doc, doc), eq(back.kind, 'glyphs'),
+    eq(systemOnly.kind, 'system'), eq(systemOnly.dropped, 2), // B1과 P1이 없는 체계로 옮기면 그 둘이 빠집니다
+    eq(systemOnly.doc.glyphs, {[A]: ['A1', 'A2'], [B]: ['G2'], [DOT]: ['DP'], 0x5c: ['CM']}),
+    throws(() => C.importText('{', doc), 'JSON'), throws(() => C.importText('{"format":"other"}', doc), 'format'), throws(() => C.importText('7', doc), '작업대'),
+  );
+});
+check('내보낸 표: 단계마다, 추가 묶음을 넣은 것과 뺀 것', () => {
+  let doc = fresh();
+  for (const id of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M']) doc = C.toggle(doc, A, id, 'any');
+  doc = C.toggle(C.toggle(doc, B, 'G1', 'any'), DOT, 'DP', 'any');
+  const out = C.exportGlyphs(doc, 'all', 'now');
+  const table = (level, extra) => out.tables.find(item => item.level === level && item.extra === extra);
+  const row = (level, extra, code) => table(level, extra).glyphs.find(item => item.code === code);
+  return all(
+    eq([out.format, out.version, out.rule], ['han13seg-segment-glyphs', 1, 'all']),
+    eq(out.tables.map(item => `${item.level}${item.extra ? '+' : ''}:${item.segments.length}`), ['0:13', '0+:15', '1:14', '1+:16', '2:16', '2+:18']),
+    eq(row(0, false, A).hex, '0x1FFF'), eq(row(2, false, A).hex, '0xFFFF'), eq(row(2, true, A).hex, '0x0FFFF'),
+    eq(row(0, false, B), {char: 'B', code: B, segments: [], hex: '0x0000'}), // 규칙 all: G1만으로는 G가 켜지지 않습니다
+    eq(row(1, false, B).segments, ['G1']), eq(row(1, false, B).hex, '0x0040'),
+    eq(row(2, true, DOT).segments, ['DP']), eq(row(2, true, DOT).hex, '0x10000'),
+    eq(out.glyphs.map(item => item.char).join(''), '.AB'),
+    eq(C.exportSystem(doc, 'now').modes[2].extraSegments, ['DP', 'CM']),
+  );
+});
+check('미리보기: 추가 묶음만 켜진 글자는 앞 칸에 붙습니다', () => {
+  let doc = C.toggle(C.toggle(fresh(), A, 'B', 'any'), DOT, 'DP', 'any');
+  doc = C.toggle(C.toggle(doc, 0x2c, 'DP', 'any'), 0x2c, 'CM', 'any');
+  const shape = cells => cells.map(cell => cell.type[0] + (cell.ids ? cell.ids.join('') : '') + (cell.marks.length ? '+' + cell.marks.join('') : '')).join(' ');
+  return all(
+    eq(shape(C.layout(doc, 'A.A,', mode(2, true), true, DATA.hangul)), 'aB+DP aB+DPCM'),
+    eq(shape(C.layout(doc, 'A.A,', mode(2, true), false, DATA.hangul)), 'aB aDP aB aDPCM'),
+    eq(shape(C.layout(doc, 'A.A', mode(2, false), true, DATA.hangul)), 'aB a aB'), // 추가 묶음을 끄면 빈 칸입니다
+    eq(shape(C.layout(doc, '.A..', mode(2, true), true, DATA.hangul)), 'aDP aB+DP aDP'), // 붙을 칸이 없으면 제 칸을 씁니다
+    eq(shape(C.layout(doc, ' .\n.', mode(2, true), true, DATA.hangul)), 'b+DP b aDP'),
+  );
+});
+check('미리보기: 한글은 자모 칸으로 풀리고, 모르는 글자는 표시로 남습니다', () => {
+  const text = String.fromCodePoint(0xAC12, 0x3133, 0x1100, 0x1161, 0x11AA, 0x4E00, 0x1F600); // 값 ㄳ 초성ㄱ 중성ㅏ 종성ㄳ 一 이모지
+  const cells = C.layout(fresh(), text, mode(2, true), true, DATA.hangul);
+  const keys = cells.filter(cell => cell.type === 'hangul').map(cell => cell.key).join('');
+  return all(
+    eq(keys.length, 4 + 2 + 1 + 1 + 2), eq(cells.filter(cell => cell.type === 'unknown').length, 2),
+    eq(cells.every(cell => cell.type !== 'hangul' || cell.mask === DATA.hangul.glyphs[cell.key]), true),
+  );
+});
+check('점검: 같은 모양 · 빈 글자 · 일부만 켜진 글자', () => {
+  let doc = fresh();
+  for (const [code, id] of [[A, 'G1'], [B, 'G'], [0x43, 'G2'], [DOT, 'DP'], [0x44, 'B'], [0x45, 'B']]) doc = C.toggle(doc, code, id, 'any');
+  const at = (level, extra, rule) => C.review(doc, mode(level, extra, rule), DATA.hangul);
+  const groups = result => result.groups.map(group => group.map(code => String.fromCharCode(code)).join('')).sort();
+  return all(
+    eq(at(2, true, 'any').defined, 6), eq(at(2, true, 'any').missing.length, 94 - 6),
+    eq(groups(at(2, true, 'any')), ['DE']), eq(groups(at(0, true, 'any')), ['ABC', 'DE']), eq(groups(at(0, true, 'all')), ['DE']),
+    eq(at(0, true, 'all').emptyHere, [A, 0x43]), eq(at(0, true, 'any').partial, [A, 0x43]), eq(at(1, true, 'any').partial, []),
+    eq(at(2, false, 'any').emptyHere, [DOT]),
+  );
+});
+check('점검: 한글 자모와 켜진 자리가 같은 글자를 찾습니다', () => {
+  // 한글 글리프 하나의 켜진 자리를 그대로 옮겨 봅니다(시험용). 값은 페이지에 든 표에서 읽습니다.
+  const key = Object.keys(DATA.hangul.glyphs)[0];
+  const letters = Array.from(DATA.hangul.bits).filter((_, bit) => Math.floor(DATA.hangul.glyphs[key] / 2 ** bit) % 2);
+  let doc = fresh();
+  for (const letter of letters) doc = C.toggle(doc, A, letter, 'any');
+  const plain = C.review(doc, mode(2, true), DATA.hangul).twins;
+  const withDot = C.review(C.toggle(doc, A, 'DP', 'any'), mode(2, true), DATA.hangul).twins;
+  const partial = C.review(C.toggle(doc, A, C.leavesOf(doc.system, letters[0])[0], 'any'), mode(2, true), DATA.hangul).twins;
+  return all(eq(plain, [{code: A, key}]), eq(withDot, []), eq(partial.filter(item => item.key === key), []));
+});
+check('저장해 둔 화면 상태는 뜻이 있는 값만 받아들입니다', () => {
+  const system = fresh().system, base = C.cleanView(null, system);
+  const hostile = C.cleanView({tab: 'x', level: 9, extra: 'yes', rule: 'none', code: 7, text: 5, tool: 'hammer', selected: 'ZZ', snap: 3, labels: 1}, system);
+  const good = C.cleanView({tab: 'design', level: 1, extra: false, rule: 'all', code: 0x7e, text: 'x'.repeat(999), tool: 'cut', selected: 'G1', snap: 0.5, labels: true, ghost: false}, system);
+  return all(
+    eq(hostile, base), eq(base.level, 2),
+    eq([good.tab, good.level, good.extra, good.rule, good.code, good.text.length, good.tool, good.selected, good.snap, good.labels, good.ghost], ['design', 1, false, 'all', 0x7e, 400, 'cut', 'G1', 0.5, true, false]),
+    eq(C.cleanView('junk', system), base), eq(C.cleanView([1, 2], system).tab, 'glyph'),
+  );
+});
+check('무작위로 고쳐도 체계와 글리프가 늘 정돈된 상태입니다', () => {
+  let seed = 20261125;
+  const random = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  const pick = list => list[random(list.length)];
+  let doc = fresh(), done = 0;
+  for (let step = 0; step < 600; step++) {
+    const system = doc.system, level = random(system.levels), rule = pick(['any', 'all']);
+    const anyId = pick(system.segments).id, code = 0x21 + random(94);
+    const steps = [
+      () => C.toggle(doc, code, pick(C.frontier(system, level, true)).id, rule),
+      () => C.cut(doc, anyId, (1 + random(9)) / 10, level),
+      () => C.carve(doc, anyId, (1 + random(9)) / 10, level, 18),
+      () => C.unsplit(doc, anyId, rule),
+      () => C.toDot(doc, anyId),
+      () => C.addSegment(doc, {kind: 'dot', at: [random(100), random(170)], extra: random(2) === 0, from: level}),
+      () => C.addSegment(doc, {kind: 'bar', line: [[random(100), random(170)], [random(100), random(170)]], from: level}),
+      () => C.removeSegment(doc, anyId),
+      () => C.adopt(doc, anyId, pick(system.segments).id, level),
+      () => C.updateSegment(doc, anyId, pick([{moveBy: [1, -1]}, {weight: 0.5}, {split: level}, {from: level}, {extra: random(2) === 0}])),
+      () => C.renameSegment(doc, anyId, 'N' + step),
+      () => C.setInset(doc, random(12)),
+      () => C.addLevel(doc),
+      () => C.removeLevel(doc, level, rule),
+    ];
+    try { doc = pick(steps)(); done += 1; } catch (error) { if (!(error instanceof Error) || error instanceof TypeError || error instanceof RangeError) return `걸음 ${step}: ${error}`; continue; }
+    if (!same(C.normalizeDoc(JSON.parse(JSON.stringify(doc))), doc)) return `걸음 ${step}: 정돈되지 않은 상태`;
+    const counts = C.modesOf(doc.system).map(item => item.count);
+    if (counts.some((count, index) => index && count < counts[index - 1])) return `걸음 ${step}: 세밀한 단계의 세그먼트가 더 적습니다 ${counts}`;
+    for (const key of Object.keys(doc.glyphs)) {
+      const lit = C.litOf(doc, key);
+      for (let l = 0; l < doc.system.levels; l++) {
+        const shown = new Set(C.shownIds(doc, key, mode(l, true, 'all')));
+        if (![...shown].every(id => C.leavesOf(doc.system, id).every(leaf => lit.has(leaf)))) return `걸음 ${step}: 켜진 세그먼트의 조각이 꺼져 있습니다`;
+      }
+    }
+  }
+  return done > 150 ? true : `받아들여진 걸음이 너무 적습니다: ${done}`;
+});
+
+// ---------- 테스트(Python)가 맞춰 볼 것들 ----------
+const system = fresh().system;
+const syllables = [];
+for (let code = 0xAC00; code <= 0xD7A3; code++) syllables.push(C.hangulKeys(String.fromCharCode(code), DATA.hangul.jamo).join(''));
+const facts = {
+  data: DATA,
+  polygons: Object.fromEntries(Array.from(DATA.hangul.bits).map(letter => [letter, C.barPolygon(C.segmentMap(system).get(letter).line, DATA.style.stroke)])),
+  syllables: syllables.join('|'),
+  loose: Array.from({length: 0x3164 - 0x3131}, (_, n) => C.hangulKeys(String.fromCharCode(0x3131 + n), DATA.hangul.jamo).join('')).join('|'),
+  formats: [C.SYSTEM_FORMAT, C.GLYPH_FORMAT],
+  codes: C.allCodes().length,
+};
+process.stdout.write(JSON.stringify({checks, facts}));
