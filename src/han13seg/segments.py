@@ -65,12 +65,27 @@ def clockwise(contour: list[Point]) -> list[Point]:
     return contour if signed_area(contour) < 0 else contour[::-1]
 
 
-# TODO(Estre): 세그먼트의 생김새를 정해 주세요.
-#   지금 값은 글리프 에디터의 선을 그대로 빌린 잠정값입니다.
+def _convex_overlap(first: list[Point], second: list[Point]) -> bool:
+    """볼록한 두 윤곽이 넓이를 가지고 겹치는가 (분리축 검사). 맞닿기만 한 것은 겹침이 아닙니다."""
+    for contour in (first, second):
+        for (x0, y0), (x1, y1) in zip(contour, contour[1:] + contour[:1]):
+            ax, ay = y0 - y1, x1 - x0  # 이 변에 수직인 축
+            if ax == 0 and ay == 0:
+                continue
+            a = [x * ax + y * ay for x, y in first]
+            b = [x * ax + y * ay for x, y in second]
+            if max(a) <= min(b) or max(b) <= min(a):
+                return False
+    return True
+
+
+# 세그먼트의 생김새.
 #   - stroke: 세그먼트의 두께 (에디터 좌표. 칸의 높이가 164입니다)
 #   - advance: 칸 하나의 폭 (폰트 단위. 1000이 글자 크기와 같습니다)
-#   - outline(): 세그먼트의 끝 모양. 지금은 양 끝이 뾰족한 육각형입니다
-#   두께와 칸 폭은 tools/segment-style/index.html 을 브라우저로 열어 움직여 볼 수 있습니다.
+#   - outline(): 세그먼트의 끝 모양. 양 끝이 뾰족한 육각형입니다
+# 두께와 칸 폭의 기본값은 조정 도구(tools/segment-style/index.html)에서 고른 값입니다(2026-11-25).
+# 이 두께에서는 이웃한 세그먼트의 도형이 서로 겹칩니다 — `overlapping_pairs()`.
+# 끝 모양은 글리프 에디터의 선을 빌린 것이고, 아직 따로 정하지 않았습니다.
 @dataclass(frozen=True)
 class SegmentStyle:
     """켜진 세그먼트가 어떻게 생겼는가. 어느 세그먼트를 켜는지와는 관계없습니다.
@@ -78,8 +93,8 @@ class SegmentStyle:
     말이 되지 않는 값(두께 0, 칸보다 좁은 폭, 세로 치수를 벗어나는 도형)이면 `ValueError`를 냅니다.
     """
 
-    stroke: float = 8.0
-    advance: int = 600
+    stroke: float = 18.0
+    advance: int = 580
     scale: float = 5.0
     ascent: int = 880
     descent: int = 120
@@ -131,6 +146,18 @@ class SegmentStyle:
             (x0 - nx * half, y0 - ny * half),
         ]
         return clockwise([self.to_font(x, y) for x, y in corners])
+
+    def overlapping_pairs(self) -> list[tuple[str, str]]:
+        """도형이 서로 겹치는 세그먼트의 쌍. 두께가 굵으면 이웃한 세그먼트가 겹칩니다.
+
+        겹치는 두 세그먼트를 함께 켜면 한 글리프 안에서 윤곽이 겹칩니다. 폰트 빌더는 그런
+        글리프에 "윤곽이 겹친다"는 표시를 답니다.
+        """
+        outlines = {name: self.outline(name) for name in SEGMENT_LINES}
+        names = list(outlines)
+        return [
+            (a, b) for index, a in enumerate(names) for b in names[index + 1 :] if _convex_overlap(outlines[a], outlines[b])
+        ]
 
     def center(self) -> Point:
         """칸의 가운데."""

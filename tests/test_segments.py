@@ -75,12 +75,20 @@ class GeometryTest(unittest.TestCase):
 
     def test_cell_box_corners_land_where_expected(self):
         # 에디터의 칸(가로 4–96, 세로 4–168, 아래로 커짐)이 폰트에서는 폭의 가운데에, 위아래가 뒤집혀 놓입니다.
-        style = SegmentStyle()
+        style = SegmentStyle(advance=600)
         self.assertEqual(style.to_font(4, 168), (70, 0))  # 왼쪽 아래 = 기준선
         self.assertEqual(style.to_font(96, 168), (530, 0))
         self.assertEqual(style.to_font(4, 4), (70, 820))  # 왼쪽 위
         self.assertEqual(style.to_font(96, 4), (530, 820))
         self.assertEqual(style.center(), (300, 410))
+        # 기본 폭(580)에서는 칸의 양옆 여백이 60씩입니다.
+        self.assertEqual(SegmentStyle().to_font(4, 168), (60, 0))
+        self.assertEqual(SegmentStyle().center(), (290, 410))
+
+    def test_defaults_are_the_values_chosen_in_the_tool(self):
+        # 조정 도구에서 고른 값입니다(2026-11-25). 바꿀 때는 조정 페이지와 폰트도 다시 만듭니다.
+        style = SegmentStyle()
+        self.assertEqual((style.stroke, style.advance), (18.0, 580))
 
     def test_every_segment_is_on_the_side_its_name_says(self):
         # 폰트 좌표(위가 +)에서 본 위치입니다. 좌표 변환이 뒤집히면 여기서 걸립니다.
@@ -110,8 +118,47 @@ class GeometryTest(unittest.TestCase):
             thin.stroke = 5  # 값을 바꾸려면 새로 만듭니다
 
     def test_line_thickness_is_half_a_segment(self):
-        self.assertEqual(SegmentStyle().line_thickness, 20)
+        self.assertEqual(SegmentStyle(stroke=8).line_thickness, 20)
         self.assertEqual(SegmentStyle(stroke=12).line_thickness, 30)
+        self.assertEqual(SegmentStyle().line_thickness, 45)
+
+    def test_thin_segments_do_not_overlap_and_thick_ones_do(self):
+        self.assertEqual(SegmentStyle(stroke=8).overlapping_pairs(), [])
+        pairs = SegmentStyle().overlapping_pairs()
+        self.assertIn(("A", "H"), pairs)  # 위 가로와 왼쪽 위 대각선
+        self.assertIn(("G", "I"), pairs)  # 가운데 가로와 위 세로
+        self.assertNotIn(("A", "D"), pairs)  # 위 가로와 아래 가로는 멀리 떨어져 있습니다
+        self.assertEqual(len(pairs), len(set(pairs)))
+        for a, b in pairs:
+            self.assertLess("ABCDEFGHIJKLM".index(a), "ABCDEFGHIJKLM".index(b))
+
+    def test_overlapping_pairs_agree_with_a_second_method(self):
+        # 다른 방법으로 다시 셉니다: 변끼리 가로지르거나, 한 도형의 꼭짓점이 다른 도형 안에 있으면 겹친 것입니다.
+        def cross(o, a, b):
+            return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+        def edges(contour):
+            return list(zip(contour, contour[1:] + contour[:1]))
+
+        def crosses(p, q):
+            return any(
+                cross(a, b, c) * cross(a, b, d) < 0 and cross(c, d, a) * cross(c, d, b) < 0
+                for a, b in edges(p)
+                for c, d in edges(q)
+            )
+
+        def inside(point, contour):  # 시계 방향 윤곽의 안쪽(변 위는 제외)
+            return all(cross(a, b, point) < 0 for a, b in edges(contour) if a != b)
+
+        def overlap(p, q):
+            return crosses(p, q) or any(inside(v, q) for v in p) or any(inside(v, p) for v in q)
+
+        names = list(SEGMENT_LINES)
+        for stroke in [value / 2 for value in range(4, 61)]:
+            style = SegmentStyle(stroke=stroke, advance=900)
+            outlines = {name: style.outline(name) for name in names}
+            expected = [(a, b) for i, a in enumerate(names) for b in names[i + 1 :] if overlap(outlines[a], outlines[b])]
+            self.assertEqual(style.overlapping_pairs(), expected, stroke)
 
     def test_nonsense_styles_are_refused_with_a_value_error(self):
         # 어떤 값이든 ValueError로 알립니다. 다른 오류(넘침 등)가 새어 나오면 안 됩니다.

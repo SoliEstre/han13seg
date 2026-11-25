@@ -111,8 +111,33 @@ class GlyphTest(unittest.TestCase):
         self.assertEqual(len(diamond), 4)
         self.assertLess(signed_area(diamond), 0)
         cx, cy = style.center()
-        self.assertEqual({(abs(x - cx), abs(y - cy)) for x, y in diamond}, {(0, 96), (96, 0)})
+        self.assertEqual({(abs(x - cx), abs(y - cy)) for x, y in diamond}, {(0, 93), (93, 0)})  # 칸 폭 580의 0.16배
         self.assertNotIn(diamond, [style.outline(segment) for segment in font.SEGMENT_LINES])
+
+    def test_cells_whose_segments_overlap_are_marked(self):
+        # 굵은 두께에서는 이웃한 세그먼트의 도형이 겹칩니다. 그런 글리프에만 "윤곽이 겹친다"는 표시가 붙습니다.
+        paths, ttf = built()
+        woff2 = open_font(paths["woff2"])
+        pairs = {frozenset(pair) for pair in font.SegmentStyle().overlapping_pairs()}
+        self.assertTrue(pairs)
+        marked = 0
+        for key, mask in cells.GLYPH_MASKS.items():
+            lit = [segment for bit, segment in enumerate(font.SEGMENT_LINES) if mask >> bit & 1]
+            expected = any(frozenset((a, b)) in pairs for i, a in enumerate(lit) for b in lit[i + 1 :])
+            for source in (ttf, woff2):
+                _, _, flags = source["glyf"][font.cell_glyph_name(key)].getCoordinates(source["glyf"])
+                self.assertEqual(bool(flags[0] & 0x40), expected, key)
+            marked += expected
+        self.assertGreater(marked, 0)
+        for name in (".notdef", "unshaped"):
+            _, _, flags = ttf["glyf"][name].getCoordinates(ttf["glyf"])
+            self.assertFalse(flags[0] & 0x40, name)
+
+    def test_thin_segments_leave_no_overlap_mark(self):
+        ttf = font.build_font(font.SegmentStyle(stroke=8, advance=600))
+        for key in cells.GLYPH_MASKS:
+            _, _, flags = ttf["glyf"][font.cell_glyph_name(key)].getCoordinates(ttf["glyf"])
+            self.assertFalse(flags[0] & 0x40, key)
 
     def test_notdef_is_a_frame_with_a_slash(self):
         _, ttf = built()

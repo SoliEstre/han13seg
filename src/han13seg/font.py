@@ -30,6 +30,7 @@ from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont, newTable
+from fontTools.ttLib.tables._g_l_y_f import flagOverlapSimple
 
 from . import cells, jamo
 from .segments import BOX_BOTTOM, BOX_LEFT, BOX_RIGHT, BOX_TOP, SEGMENT_LINES, Point, SegmentStyle, clockwise
@@ -85,19 +86,33 @@ class FontNames:
         return f"{self.family}-{self.style}".replace(" ", "")
 
 
-def _glyph(contours: list[list[Point]]):
+def _glyph(contours: list[list[Point]], *, overlapping: bool = False):
+    """윤곽들로 글리프를 만듭니다. `overlapping`이면 "윤곽이 겹친다"는 표시를 답니다.
+
+    겹친 윤곽은 같은 방향이라 그대로 채워집니다. 표시는 겹친 자리의 가장자리를 더 곱게
+    그리라고 래스터라이저에 알려 주는 것입니다(OVERLAP_SIMPLE).
+    """
     pen = TTGlyphPen(None)
     for contour in contours:
         pen.moveTo(contour[0])
         for point in contour[1:]:
             pen.lineTo(point)
         pen.closePath()
-    return pen.glyph()
+    glyph = pen.glyph()
+    if overlapping and glyph.numberOfContours > 0:
+        glyph.flags[0] |= flagOverlapSimple
+    return glyph
 
 
 def _cell_contours(mask: int, style: SegmentStyle) -> list[list[Point]]:
     """마스크에서 켜진 세그먼트의 윤곽을 bit 순서(A → M)로 만듭니다."""
     return [style.outline(segment) for bit, segment in enumerate(SEGMENT_LINES) if mask >> bit & 1]
+
+
+def _cell_overlaps(mask: int, pairs: set[frozenset[str]]) -> bool:
+    """이 마스크에서 켜진 세그먼트 가운데 도형이 겹치는 쌍이 있는가."""
+    lit = [segment for bit, segment in enumerate(SEGMENT_LINES) if mask >> bit & 1]
+    return any(frozenset((a, b)) in pairs for index, a in enumerate(lit) for b in lit[index + 1 :])
 
 
 def _unshaped_contours(style: SegmentStyle) -> list[list[Point]]:
@@ -259,8 +274,9 @@ def build_font(style: SegmentStyle | None = None, names: FontNames | None = None
         "space": _glyph([]),
         "unshaped": _glyph(_unshaped_contours(style)),
     }
+    overlapping = {frozenset(pair) for pair in style.overlapping_pairs()}
     for key, mask in cells.GLYPH_MASKS.items():
-        glyphs[cell_glyph_name(key)] = _glyph(_cell_contours(mask, style))
+        glyphs[cell_glyph_name(key)] = _glyph(_cell_contours(mask, style), overlapping=_cell_overlaps(mask, overlapping))
     # 치환되기 전의 글리프(겹받침 · 겹자음 · 음절)는 모두 `unshaped`를 가리키는 합성 글리프입니다.
     # 도형을 11,000번 넘게 되풀이해 적지 않기 위해서입니다.
     pen = TTGlyphPen(glyphs)
