@@ -1043,8 +1043,11 @@ function systemBody(system) {
 }
 // 두 체계가 같은가 (세그먼트의 자리 · 나무 · 순서 · 끝 모양 · 단계의 수 · 끝 여백. 이름은 보지 않습니다).
 // 불러온 파일의 체계가 지금의 처음 체계와 다른지 알려 주는 데 씁니다.
+// 둘 다 작업대가 읽어 들인 체계(normalizeSystem을 거친 것)여야 합니다. 여기서 다시 읽지 않습니다: 작업대 안에서는
+// 깎임 순서 0을 적지 않으므로, 순서가 모두 0인 체계를 다시 읽으면 "깎임 순서가 생기기 전의 파일"로 보고 옛 순서를
+// 채워 넣습니다 — 그러면 처음 체계와 같다고 잘못 알리게 됩니다. 내보낼 때처럼 순서를 모두 적어 놓고 견줍니다.
 function sameSystem(first, second) {
-  const body = system => JSON.stringify(Object.assign(systemBody(normalizeSystem(system)), {name: ''}));
+  const body = system => JSON.stringify(Object.assign(systemBody(system), {name: ''}));
   return body(first) === body(second);
 }
 // 브라우저에 저장해 둘 때의 작업 내용. 내보낼 때와 같이 깎임 순서를 언제나 적습니다.
@@ -1167,6 +1170,7 @@ const TOOL_HINT = {
 };
 
 let doc = normalizeDoc({system: DATA.system, glyphs: {}});
+const START_SYSTEM = normalizeDoc({system: DATA.system, glyphs: {}}).system; // 처음 체계(읽어 들인 것). 지금의 체계가 이것과 같은지 견줍니다
 let view = cleanView(null, doc.system);
 const undoStack = [], redoStack = [];
 let clip = null; // 복사해 둔 모양 (켜진 조각의 목록)
@@ -1595,7 +1599,7 @@ function renderData() {
   $('glyphSummary').textContent = `글자 ${Object.keys(doc.glyphs).length}개${Object.keys(doc.bare || {}).length ? ' (추가 세그먼트를 껐을 때의 모양을 따로 정한 글자 ' + Object.keys(doc.bare).length + '개)' : ''} · 낮은 단계의 표는 "${view.rule === 'any' ? '하나라도 켜졌으면 켜짐' : '모두 켜져야 켜짐'}" 규칙으로 계산`;
   $('systemSummary').textContent = modes.map(mode => `${mode.count}${mode.extra ? '+' + mode.extra : ''}`).join(' → ') + '세그먼트';
   // 내보내는 파일에는 지금의 체계가 그대로 들어갑니다. 처음 체계와 다르면 알려 줍니다(불러온 파일의 체계이거나 디자이너에서 고친 것).
-  $('systemNote').textContent = sameSystem(doc.system, DATA.system)
+  $('systemNote').textContent = sameSystem(doc.system, START_SYSTEM)
     ? '지금의 세그먼트 체계는 처음 체계와 같습니다.'
     : '지금의 세그먼트 체계는 처음 체계와 다릅니다 — 불러온 파일에 든 체계이거나 디자이너에서 고친 것입니다. 내보내는 파일에는 이 체계가 그대로 들어갑니다. 처음 체계로 바꾸려면 아래 "세그먼트 체계를 처음 상태로"를 두 번 누르세요(글리프는 남습니다).';
   $('source').textContent = `${DATA.source.sha256} (${DATA.source.exportedAt})`;
@@ -1621,7 +1625,7 @@ function download(name, text) {
 function importFrom(text) {
   attempt(() => {
     const result = importText(text, doc);
-    const differs = sameSystem(result.doc.system, DATA.system) ? '' : ' — 이 체계는 처음 체계와 다릅니다';
+    const differs = sameSystem(result.doc.system, START_SYSTEM) ? '' : ' — 이 체계는 처음 체계와 다릅니다';
     toast((result.kind === 'glyphs' ? '글리프와 세그먼트 체계를 불러왔습니다' : `세그먼트 체계를 불러왔습니다${result.dropped ? ` (새 체계에 없는 조각 ${result.dropped}개가 글리프에서 빠졌습니다)` : ''}`) + differs);
     return result.doc;
   });

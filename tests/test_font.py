@@ -1201,6 +1201,52 @@ ATTACH_TEXTS = [
 ]  # fmt: skip
 
 
+# 지어낸 글리프 한 벌 더: 마침표는 점만, 쉼표는 꼬리만 켭니다(둘은 세그먼트를 나눠 갖지 않습니다). 작은따옴표는 둘 다 켭니다 —
+# 마침표 · 쉼표가 아닌 "추가 묶음만 켠 글자"입니다. 실제 글자의 모양이 아닙니다.
+MARK_GLYPHS = [
+    {"char": "A", "code": 65, "atoms": ["A1", "A2", "B", "G1"]},
+    {"char": "5", "code": 53, "atoms": ["F", "D1"]},
+    {"char": "x", "code": 120, "atoms": ["H", "M", "DP"]},
+    {"char": ".", "code": 46, "atoms": ["DP"]},
+    {"char": ",", "code": 44, "atoms": ["CM"]},
+    {"char": "'", "code": 39, "atoms": ["CM", "DP"]},
+]
+
+
+def mark_texts() -> list[str]:
+    rng = random.Random(27)
+    pool = ["A", "5", "x", ".", ",", "'", ".", ",", "'", " ", " ", "가", OUTSIDE]
+    return ["".join(rng.choice(pool) for _ in range(rng.randint(1, 9))) for _ in range(300)]
+
+
+def made_up_ascii(glyphs, level=None, extras=True):
+    """지어낸 글리프를 처음 세그먼트 체계에 놓은 것."""
+    from han13seg import segsystem
+
+    from .test_segsystem import sample
+
+    return font.AsciiGlyphs(segsystem.parse(sample(glyphs=glyphs)), level, extras=extras)
+
+
+def preview_cells(text: str, ascii_set) -> list[list]:
+    """`font.glyph_names_for`가 푼 것을 작업대의 미리보기가 내는 칸의 꼴로 옮깁니다: [종류, 글자, 붙은 세그먼트]."""
+    level, laid = ascii_set.resolved_level, []
+    for name in font.glyph_names_for(text, ascii=ascii_set):
+        if name.startswith("attached"):
+            laid[-1][2] = ascii_set.glyphs.shown(int(name[len("attached") :], 16), level)
+        elif name == font.SPACE_GONE_GLYPH:
+            continue  # 자리를 내준 빈 칸: 미리보기에서도 칸이 없습니다(뒤의 글자가 그 자리에 놓입니다)
+        elif name == ".notdef":
+            laid.append(["unknown", None, []])  # 폰트에 없는 글자: 미리보기에서도 붙을 칸이 아닙니다
+        elif name == "space":
+            laid.append(["blank", None, []])
+        elif name.startswith("cell"):
+            laid.append(["hangul", chr(int(name[len("cell") :], 16)), []])
+        else:
+            laid.append(["ascii", int(name[len("ascii") :], 16), []])
+    return laid
+
+
 def widthless(name: str) -> bool:
     """폭이 없는 글리프: 앞 칸에 붙은 모양과, 마침표 · 쉼표에 자리를 내준 빈 칸."""
     return name.startswith("attached") or name == font.SPACE_GONE_GLYPH
@@ -1288,6 +1334,37 @@ class AsciiShapingTest(unittest.TestCase):
         self.assertEqual(font.glyph_names_for(OUTSIDE + " .", ascii=self.ascii_set), [".notdef", font.SPACE_GONE_GLYPH, "ascii002E"])
         self.assertEqual(font.glyph_names_for(" " + OUTSIDE + ".", ascii=self.ascii_set), ["space", ".notdef", "ascii002E"])
 
+    def test_other_marks_follow_the_same_rule(self):
+        # 마침표 · 쉼표만이 아닙니다: 추가 묶음만 켠 글자는 무엇이든 같은 규칙을 따릅니다. 그리고 제 칸을 가진 그런 글자에도,
+        # 세그먼트가 겹치지 않으면 다음 것이 붙습니다. 글리프는 지어낸 것입니다(마침표는 점만, 쉼표는 꼬리만, 작은따옴표는 둘 다).
+        marks = made_up_ascii(MARK_GLYPHS)
+        order, ttf = font.glyph_order(ascii=marks), font.build_font(ascii=marks)
+        gone = font.SPACE_GONE_GLYPH
+        for text, expected in {
+            " '5": [gone, "ascii0027", "ascii0035"],  # 빈 칸은 마침표 · 쉼표가 아닌 글자에도 자리를 내줍니다
+            " .,": [gone, "ascii002E", "attached002C"],  # 빈 칸의 자리에 놓인 글자에도 붙습니다
+            ".,": ["ascii002E", "attached002C"],  # 제 칸을 가진 마침표에 쉼표가 붙습니다
+            ",.": ["ascii002C", "attached002E"],
+            ".'": ["ascii002E", "ascii0027"],  # 같은 점을 켜는 글자는 붙지 않습니다
+            "',": ["ascii0027", "ascii002C"],
+            "A'": ["ascii0041", "attached0027"],
+            "x,": ["ascii0078", "attached002C"],  # x는 점만 켜고 있습니다
+            "x'": ["ascii0078", "ascii0027"],
+            "A.,": ["ascii0041", "attached002E", "ascii002C"],  # 한 칸에는 하나만 붙습니다
+            "A.,.": ["ascii0041", "attached002E", "ascii002C", "attached002E"],
+            "5 ,'": ["ascii0035", gone, "ascii002C", "ascii0027"],
+        }.items():
+            self.assertEqual([name for name, _ in shape_with(ttf, order, text)], expected, text)
+            self.assertEqual(font.glyph_names_for(text, ascii=marks), expected, text)
+        texts = mark_texts()
+        seen = set()
+        for text, shaped in zip(texts, shape_with(ttf, order, texts)):
+            names = [name for name, _ in shaped]
+            self.assertEqual(names, font.glyph_names_for(text, ascii=marks), text)
+            self.assertEqual([width for _, width in shaped], [0 if widthless(name) else self.advance for name in names], text)
+            seen.update(name for name in names if name.startswith("attached"))
+        self.assertEqual(seen, {"attached0027", "attached002C", "attached002E"})
+
     def test_the_font_follows_the_rule_written_in_python(self):
         texts = attach_texts()
         for text, shaped in zip(texts, shape_with(self.ttf, self.order, texts)):
@@ -1307,32 +1384,33 @@ class AsciiShapingTest(unittest.TestCase):
         # 세그먼트 작업대의 미리보기(JavaScript)가 같은 글리프 · 같은 문장을 푼 칸과 맞춰 봅니다.
         from .test_segsystem import sample
 
-        texts = attach_texts()
-        glyphs = [{"code": item["code"], "atoms": item["atoms"]} for item in sample()["glyphs"]]
+        # 글리프 두 벌 × 단계 × 추가 묶음. (가장 세밀한 단계에서만 견주면, 거친 단계에서만 틀리는 미리보기를 놓칩니다)
+        first, texts, others = sample()["glyphs"], attach_texts(), mark_texts()
+        sets = [
+            (first, texts, 2, True), (first, texts, 1, True), (first, texts, 0, True), (first, texts, 2, False),
+            (MARK_GLYPHS, others, 2, True), (MARK_GLYPHS, others, 0, True), (MARK_GLYPHS, others, 1, False),
+        ]  # fmt: skip
+        asked = [
+            {"glyphs": [{"code": item["code"], "atoms": item["atoms"]} for item in glyphs], "texts": lines, "level": level, "extra": extras}
+            for glyphs, lines, level, extras in sets
+        ]
         with tempfile.TemporaryDirectory() as directory:
             cases = Path(directory) / "cases.json"
-            cases.write_text(json.dumps({"attach": {"glyphs": glyphs, "texts": texts}}), encoding="utf-8")
+            cases.write_text(json.dumps({"attach": asked}), encoding="utf-8")
             run = subprocess.run([NODE, str(LAB_CHECK), str(LAB_PAGE), str(LAB_CORE), str(cases)], capture_output=True, encoding="utf-8", timeout=120)
         self.assertEqual(run.returncode, 0, run.stderr[-800:])
         laid = json.loads(run.stdout)["facts"]["attach"]
-        self.assertEqual(len(laid), len(texts))
-        level = self.ascii_set.resolved_level
-        for text, theirs in zip(texts, laid):
-            ours = []
-            for name in font.glyph_names_for(text, ascii=self.ascii_set):
-                if name.startswith("attached"):
-                    ours[-1][2] = self.ascii_set.glyphs.shown(int(name[len("attached") :], 16), level)
-                elif name == font.SPACE_GONE_GLYPH:
-                    continue  # 자리를 내준 빈 칸: 미리보기에서도 칸이 없습니다(뒤의 글자가 그 자리에 놓입니다)
-                elif name == ".notdef":
-                    ours.append(["unknown", None, []])  # 폰트에 없는 글자: 미리보기에서도 붙을 칸이 아닙니다
-                elif name == "space":
-                    ours.append(["blank", None, []])
-                elif name.startswith("cell"):
-                    ours.append(["hangul", chr(int(name[len("cell") :], 16)), []])
-                else:
-                    ours.append(["ascii", int(name[len("ascii") :], 16), []])
-            self.assertEqual(ours, theirs, text)
+        self.assertEqual(len(laid), len(sets))
+        for (glyphs, lines, level, extras), theirs in zip(sets, laid):
+            ascii_set = made_up_ascii(glyphs, level, extras)
+            self.assertEqual(len(theirs), len(lines))
+            attached = 0
+            for text, cells_there in zip(lines, theirs):
+                self.assertEqual(preview_cells(text, ascii_set), cells_there, (text, level, extras))
+                attached += sum(1 for cell in cells_there if cell[2])
+            # 추가 묶음을 켠 구성에서는 붙는 경우가 넉넉히 들어 있고, 끈 구성에서는 붙는 것이 없습니다.
+            self.assertTrue(attached > 100 if extras else attached == 0, (level, extras, attached))
+        self.assertEqual(made_up_ascii(first), self.ascii_set)  # 첫 묶음은 이 시험의 폰트와 같은 글리프입니다
 
     def test_without_ccmp_every_mark_keeps_its_own_cell(self):
         data = io.BytesIO()

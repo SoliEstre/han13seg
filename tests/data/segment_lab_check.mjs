@@ -1,8 +1,9 @@
 // 세그먼트 작업대의 계산 구간(tools/segment-lab/core.js)을 Node.js에서 돌립니다.
 // 사용: node segment_lab_check.mjs <index.html> <core.js> [cases.json]   → 표준 출력에 JSON {checks: [{name, ok, detail}], facts: {...}}
-//   cases.json(없어도 됩니다): {trims: [{shapes, gap}, ...], attach: {glyphs: [{code, atoms}, ...], texts: [...]}}
+//   cases.json(없어도 됩니다): {trims: [{shapes, gap}, ...], attach: [{glyphs: [{code, atoms}, ...], texts: [...], level, extra}, ...]}
 //     trims — 깎기 계산을 그대로 돌려 facts.trimCases에 담습니다.
-//     attach — 그 글리프(지어낸 것)를 처음 체계에 놓고, 문장마다 미리보기의 칸을 풀어 facts.attach에 담습니다.
+//     attach — 묶음마다 그 글리프(지어낸 것)를 처음 체계에 놓고, 그 단계(level. 없으면 가장 세밀한 단계)와 추가 묶음(extra. 없으면 켬)에서
+//              문장마다 미리보기의 칸을 풀어 facts.attach에 묶음의 차례대로 담습니다.
 //   checks: 여기서 직접 확인한 것들.  facts: 테스트(Python)가 자기 쪽 값과 맞춰 볼 것들.
 //   페이지에서는 값(DATA)만 JSON으로 읽고, 계산 구간은 파일을 모듈로 불러옵니다. 페이지에 든 계산 구간이
 //   그 파일과 같은지는 테스트(Python)가 따로 봅니다.
@@ -326,6 +327,12 @@ check('미리보기: 추가 묶음만 켜진 글자는 앞 칸에 붙습니다',
     eq(shape(C.layout(doc, ' .\n.', mode(2, true), true, DATA.hangul)), 'aDP b aDP'),
     eq(C.layout(doc, ' .', mode(2, true), true, DATA.hangul).map(cell => [cell.type, cell.overBlank === true, cell.marks.length]), [['ascii', true, 0]]),
     eq(shape(C.layout(doc, '  .', mode(2, true), true, DATA.hangul)), 'b aDP'), // 바로 앞의 빈 칸 하나만
+    eq(shape(C.layout(doc, 'A\n .', mode(2, true), true, DATA.hangul)), 'aB b aDP'), // 줄바꿈 뒤, 줄의 처음에 놓인 빈 칸도 자리를 내줍니다
+    eq(C.layout(doc, 'A\n .', mode(2, true), true, DATA.hangul).map(cell => cell.type), ['ascii', 'break', 'ascii']),
+    // 거친 단계에서도 같은 규칙입니다 (쉼표는 추가 묶음 둘을 켭니다)
+    eq(shape(C.layout(doc, ' ,A', mode(0, true), true, DATA.hangul)), 'aDPCM aB'),
+    eq(shape(C.layout(doc, ' ,A', mode(1, true), true, DATA.hangul)), 'aDPCM aB'),
+    eq(shape(C.layout(doc, 'A,', mode(0, true), true, DATA.hangul)), 'aB+DPCM'),
     eq(shape(C.layout(doc, ' .', mode(2, true), false, DATA.hangul)), 'b aDP'), // "앞 칸에 붙이기"를 끄면 빈 칸도 그대로입니다
     eq(shape(C.layout(doc, ' .', mode(2, false), true, DATA.hangul)), 'b a'), // 추가 묶음을 끄면 보통의 칸입니다(따로 정한 모양이 없으면 빈 칸)
     eq(shape(C.layout(doc, '가.', mode(2, true), true, DATA.hangul)).split(' ').pop().endsWith('+DP'), true), // 한글의 칸에는 붙습니다
@@ -703,16 +710,50 @@ check('지금의 체계가 처음 체계와 같은지 알 수 있습니다', () 
     made.line = seg.id.endsWith('1') ? [seg.line[0], [seg.line[1][0] - 10, seg.line[1][1]]] : [[seg.line[0][0] + 10, seg.line[0][1]], seg.line[1]];
     return made;
   })}), glyphs: {}});
+  const first = fresh().system; // 처음 체계 (읽어 들인 것)
+  const same = made => C.sameSystem(made.system, first);
+  // 깎임 순서를 모두 0으로: 작업대 안에서는 순서 0을 적지 않으므로, 순서가 하나도 적히지 않은 체계가 됩니다
+  const zeroed = start.system.segments.filter(seg => seg.rank).reduce((made, seg) => C.updateSegment(made, seg.id, {rank: 0}), start);
+  const ranks = system => Object.fromEntries(system.segments.map(seg => [seg.id, seg.rank || 0]));
+  // 옛 순서에 없는 순서(쉼표의 꼬리 등)를 0으로 돌린 체계: 깎임 순서가 생기기 전의 파일을 읽으면 나오는 순서와 같습니다
+  const olden = start.system.segments.filter(seg => seg.rank && !Object.prototype.hasOwnProperty.call(C.LEGACY_RANKS, seg.id))
+    .reduce((made, seg) => C.updateSegment(made, seg.id, {rank: 0}), start);
+  const moved = DATA.system.segments.slice(); // 나뉘지 않은 뿌리 둘(B · C)의 차례만 바꾼 체계
+  const [b, c] = ['B', 'C'].map(id => moved.findIndex(seg => seg.id === id));
+  [moved[b], moved[c]] = [moved[c], moved[b]];
+  const swapped = C.normalizeDoc({system: Object.assign({}, DATA.system, {segments: moved}), glyphs: {}});
+  const again = (made, onto) => C.importText(JSON.stringify(C.exportSystem(made, 'now')), onto).doc; // 내보냈다가 다시 불러오기
   return all(
-    eq(C.sameSystem(start.system, DATA.system), true),
-    eq(C.sameSystem(C.setName(start, '다른 이름').system, DATA.system), true), // 이름은 보지 않습니다
-    eq(C.sameSystem(old.system, DATA.system), false),
-    eq(C.sameSystem(C.cut(start, 'B', 0.5, 2).system, DATA.system), false),
-    eq(C.sameSystem(C.updateSegment(start, 'I', {rank: 2}).system, DATA.system), false),
-    eq(C.sameSystem(C.updateSegment(start, 'B', {flat: 'end'}).system, DATA.system), false),
-    eq(C.sameSystem(C.setInset(start, 8).system, DATA.system), false),
+    eq(same(start), true),
+    eq(same(C.setName(start, '다른 이름')), true), // 이름은 보지 않습니다
+    eq(same(old), false),
+    eq(same(C.cut(start, 'B', 0.5, 2)), false),
+    eq(same(C.updateSegment(start, 'I', {rank: 2})), false),
+    eq(same(C.updateSegment(start, 'B', {flat: 'end'})), false),
+    eq(same(C.setInset(start, 8)), false),
+    // 하나씩만 다른 체계도 다르다고 합니다
+    eq(same(C.updateSegment(start, 'B', {moveBy: [1, 0]})), false), // 막대의 자리
+    eq(same(C.updateSegment(start, 'DP', {moveBy: [0, 1]})), false), // 점의 자리
+    eq(same(swapped), false), // 적힌 차례 (표의 비트 자리가 달라집니다)
+    eq(swapped.system.segments.map(seg => seg.id).sort(), first.segments.map(seg => seg.id).sort()),
+    eq(same(C.addLevel(start)), false), // 단계의 수
+    eq(same(C.updateSegment(start, 'B', {weight: 1.5})), false),
+    eq(same(C.updateSegment(start, 'B', {extra: true})), false),
+    eq(same(C.updateSegment(start, 'CM', {extra: false})), false),
+    eq(same(C.updateSegment(start, 'A', {split: 1})), false), // 나뉘는 단계
+    eq(same(C.updateSegment(start, 'H', {from: 1})), false), // 보이기 시작하는 단계
+    // 순서가 모두 0인 체계를 "순서가 생기기 전의 파일"로 다시 읽으면 안 됩니다 (그러면 처음 체계의 순서가 채워져 같다고 나옵니다)
+    eq(zeroed.system.segments.some(seg => seg.rank !== undefined), false),
+    eq(C.exportSystem(zeroed, 'now').segments.every(seg => seg.rank === 0), true),
+    eq(same(zeroed), false),
+    // 옛 순서(가운데 세로 1 · 대각선 2)만 가진 체계와 견주면 바로 드러납니다: 다시 읽어 옛 순서를 채우면 둘이 같아져 버립니다.
+    eq(ranks(olden.system), Object.assign(ranks(zeroed.system), C.LEGACY_RANKS)),
+    eq(C.sameSystem(zeroed.system, olden.system), false),
+    eq(C.sameSystem(again(zeroed, start).system, olden.system), false),
+    eq(same(again(zeroed, start)), false), // 내보냈다가 다시 불러와도 다릅니다
+    eq(same(again(start, zeroed)), true),
     // 처음 체계로 되돌리면 글리프는 남고 체계는 같아집니다
-    eq(C.sameSystem(C.normalizeDoc({system: DATA.system, glyphs: C.toggle(old, A, 'A1', 'any').glyphs, bare: {}}).system, DATA.system), true),
+    eq(same(C.normalizeDoc({system: DATA.system, glyphs: C.toggle(old, A, 'A1', 'any').glyphs, bare: {}})), true),
   );
 });
 check('점도 깎임 순서를 가지고, 고칠 수 있습니다', () => {
@@ -873,11 +914,12 @@ const facts = {
   })(),
   // 미리보기가 문장을 칸으로 푸는 규칙 — 마침표 · 쉼표가 앞 칸에 붙는지 (폰트가 같은 규칙으로 풀어야 합니다)
   attach: (() => {
-    if (!INPUT.attach) return [];
-    const doc = INPUT.attach.glyphs.reduce((made, item) => C.setGlyph(made, item.code, item.atoms), fresh());
-    const top = {level: doc.system.levels - 1, extra: true, rule: 'any'};
-    return INPUT.attach.texts.map(text => C.layout(doc, text, top, true, DATA.hangul)
-      .map(cell => [cell.type, cell.type === 'hangul' ? cell.key : (cell.code === undefined ? null : cell.code), cell.marks]));
+    return (INPUT.attach || []).map(set => {
+      const doc = set.glyphs.reduce((made, item) => C.setGlyph(made, item.code, item.atoms), fresh());
+      const mode = {level: set.level === undefined || set.level === null ? doc.system.levels - 1 : set.level, extra: set.extra !== false, rule: 'any'};
+      return set.texts.map(text => C.layout(doc, text, mode, true, DATA.hangul)
+        .map(cell => [cell.type, cell.type === 'hangul' ? cell.key : (cell.code === undefined ? null : cell.code), cell.marks]));
+    });
   })(),
   // 체계의 이름을 자르는 자리 (Python과 같아야 합니다: 글자 단위로 60자)
   names: ['x'.repeat(61), String.fromCodePoint(0x1F600).repeat(59) + 'ab', 'a' + String.fromCodePoint(0x1F600).repeat(30), '짧은 이름']

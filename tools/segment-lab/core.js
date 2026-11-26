@@ -827,8 +827,11 @@ function systemBody(system) {
 }
 // 두 체계가 같은가 (세그먼트의 자리 · 나무 · 순서 · 끝 모양 · 단계의 수 · 끝 여백. 이름은 보지 않습니다).
 // 불러온 파일의 체계가 지금의 처음 체계와 다른지 알려 주는 데 씁니다.
+// 둘 다 작업대가 읽어 들인 체계(normalizeSystem을 거친 것)여야 합니다. 여기서 다시 읽지 않습니다: 작업대 안에서는
+// 깎임 순서 0을 적지 않으므로, 순서가 모두 0인 체계를 다시 읽으면 "깎임 순서가 생기기 전의 파일"로 보고 옛 순서를
+// 채워 넣습니다 — 그러면 처음 체계와 같다고 잘못 알리게 됩니다. 내보낼 때처럼 순서를 모두 적어 놓고 견줍니다.
 function sameSystem(first, second) {
-  const body = system => JSON.stringify(Object.assign(systemBody(normalizeSystem(system)), {name: ''}));
+  const body = system => JSON.stringify(Object.assign(systemBody(system), {name: ''}));
   return body(first) === body(second);
 }
 // 브라우저에 저장해 둘 때의 작업 내용. 내보낼 때와 같이 깎임 순서를 언제나 적습니다.
