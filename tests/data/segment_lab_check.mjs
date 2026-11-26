@@ -651,7 +651,8 @@ check('깎고 나면 거의 남지 않는 세그먼트를 알려 줍니다', () 
   return all(
     eq(typeof style.minKept, 'number'),
     eq(C.wornOut(visible, style.stroke, style.gap, style.minKept), []),
-    eq(C.wornOut(visible, style.stroke, 12, style.minKept), ['H', 'J', 'K', 'M']),
+    eq(C.wornOut(visible, style.stroke, 12, style.minKept), ['H', 'J', 'K', 'M', 'CM']), // 틈이 크면 쉼표의 꼬리도 점에 깎여 남지 않습니다
+    eq(C.wornOut(C.frontier(fresh().system, 0, false), style.stroke, 12, style.minKept), ['H', 'J', 'K', 'M']),
     eq(C.wornOut(C.frontier(moved.system, 0, true), style.stroke, style.gap, style.minKept), ['G']),
   );
 });
@@ -816,8 +817,12 @@ check('깎임 순서가 없던 때의 파일은 처음 체계의 순서로 읽�
   const stored = JSON.parse(JSON.stringify(C.storedDoc(zeroed)));
   return all(
     eq(body.segments.every(seg => Number.isInteger(seg.rank)), true),
-    eq(ranksOf(C.normalizeSystem(withoutRanks(body))), ranksOf(fresh().system)),
-    eq(C.normalizeSystem(withoutRanks(body)), fresh().system),
+    // 옛 파일의 순서는 그때의 처음 체계의 것입니다: 가운데 세로 1 · 대각선 2, 막대에만, 조각은 뿌리를 따릅니다.
+    // (지금의 처음 체계와 꼭 같지는 않습니다 — 쉼표의 꼬리는 그때 순서가 없었습니다.)
+    eq(ranksOf(C.normalizeSystem(withoutRanks(body))), Object.fromEntries(fresh().system.segments.map(seg =>
+      [seg.id, seg.kind === 'bar' ? (C.LEGACY_RANKS[C.rootOf(fresh().system, seg.id).id] || 0) : 0]))),
+    eq(withoutRanks(C.exportSystem({system: C.normalizeSystem(withoutRanks(body)), glyphs: {}}, 'now')), withoutRanks(body)), // 순서 말고는 그대로입니다
+    eq(ranksOf(C.normalizeSystem(withoutRanks(body))).CM, 0), eq(ranksOf(fresh().system).CM, 1),
     eq(Object.values(ranksOf(again.system)).every(rank => rank === 0), true),
     eq(Object.values(ranksOf(C.normalizeDoc(stored).system)).every(rank => rank === 0), true), // 저장해 둔 상태도 같습니다
     eq(C.normalizeDoc(JSON.parse(JSON.stringify(C.storedDoc(cutH)))), cutH),

@@ -1010,6 +1010,7 @@ class AsciiTest(unittest.TestCase):
 
         data = sample()
         next(item for item in data["system"]["segments"] if item["id"] == "DP")["at"] = [106, 168]  # 점을 꼬리 위로 옮긴, 지어낸 체계
+        next(item for item in data["system"]["segments"] if item["id"] == "CM")["rank"] = 0  # 점이 꼬리를 깎지 않게: 겹친 채로 남습니다
         ttf = font.build_font(ascii=font.AsciiGlyphs(segsystem.parse(data)))
         self.assertTrue(marked(ttf, "ascii002C"))
         self.assertTrue(marked(ttf, "attached002C"))

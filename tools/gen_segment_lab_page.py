@@ -33,7 +33,8 @@ DATA_MARKER, CORE_MARKER, UI_MARKER = "/*__DATA__*/", "/*__CORE__*/", "/*__UI__*
 INSET = 10  # 자른 자리에서 조각의 끝까지. 기존 세그먼트가 모서리에서 물러난 만큼과 같습니다
 SPLITS = {"G": 1, "A": 2, "D": 2}  # 2단계(14세그)에서 가운데 가로를, 3단계(16세그)에서 위 · 아래 가로를 나눕니다
 FLAT_SPLITS = {"A", "D"}  # 자른 자리에 이어질 세그먼트가 없는 막대: 세로로 나눠 맞닿게 합니다 (가운데 가로는 뾰족하게)
-DOT_WEIGHT, TAIL_WEIGHT = 0.6, 0.35  # 마침표의 점과 쉼표의 꼬리: 세그먼트 두께에 대한 배율
+DOT_WEIGHT, TAIL_WEIGHT = 0.6, 0.5  # 마침표의 점과 쉼표의 꼬리: 세그먼트 두께에 대한 배율
+TAIL_REACH = (-4, 12)  # 꼬리의 끝: 점의 가운데에서 왼쪽 아래로 이만큼. 꼬리의 중심선은 그 절반 자리에서 시작합니다
 
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -81,8 +82,18 @@ def default_system() -> dict:
     edge = _number(segments.BOX_RIGHT + (style.advance / style.scale - box) / 2)
     baseline = segments.SEGMENT_LINES["D"][0][1]
     items.append({"id": "DP", "kind": "dot", "at": [edge, baseline], "weight": DOT_WEIGHT, "extra": True})
+    # 쉼표는 "온전한 쉼표의 모양에서 점 부분만 갈라 낸" 꼴입니다: 꼬리의 축이 점의 가운데를 지나고, 꼬리의 점 쪽 끝이
+    # 점 안으로 들어가 있으며, 점이 그것을 깎습니다(꼬리의 깎임 순서가 점보다 큽니다). 점과 꼬리 사이에는 가는 틈 하나만
+    # 남아 이어져 보입니다. 점과 꼬리가 따로 떨어져 있으면 세미콜론처럼 읽힙니다.
+    # 중심선을 점의 가운데가 아니라 그 절반 자리에서 시작하는 까닭: 막대의 가운데가 상대의 도형 안에 있으면 "가로질러
+    # 놓인 것"으로 보고 깎지 않습니다. 점은 굵기를 따라 커지므로, 중심선이 점의 가운데에서 시작하면 굵은 굵기에서
+    # 꼬리의 가운데가 점 안에 들어가 깎이지 않습니다.
+    reach_x, reach_y = TAIL_REACH
     items.append(
-        {"id": "CM", "kind": "bar", "line": [[edge - 1, baseline + 11], [edge - 4, baseline + 18]], "weight": TAIL_WEIGHT, "extra": True}
+        {
+            "id": "CM", "kind": "bar", "weight": TAIL_WEIGHT, "rank": 1, "extra": True,
+            "line": [[_number(edge + reach_x / 2), _number(baseline + reach_y / 2)], [_number(edge + reach_x), _number(baseline + reach_y)]],
+        }  # fmt: skip
     )
     return {"name": "13 · 14 · 16세그먼트 + 2", "levels": 3, "inset": INSET, "segments": items}
 

@@ -11,6 +11,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import math
 import shutil
 import subprocess
 import tempfile
@@ -100,6 +101,15 @@ class GeneratorTest(unittest.TestCase):
             generator.CORE = original
 
 
+def _accepted(stroke: float) -> bool:
+    """그 굵기로 세그먼트의 모양을 만들 수 있는가 (너무 굵으면 깎고도 겹쳐 거절됩니다)."""
+    try:
+        SegmentStyle(stroke=stroke, advance=max(580, stroke * 30))
+    except ValueError:
+        return False
+    return True
+
+
 class PageDataTest(unittest.TestCase):
     """페이지에 든 값이 코드 · 글리프 표에서 온 것인지."""
 
@@ -135,7 +145,8 @@ class PageDataTest(unittest.TestCase):
         self.assertEqual({name: item.get("split") for name, item in roots.items() if "split" in item}, {"G": 1, "A": 2, "D": 2})
         # 겹칠 때 깎이는 순서는 폰트와 같습니다. 조각(A1 등)과 추가 묶음은 깎이지 않습니다.
         self.assertEqual({name: item.get("rank", 0) for name, item in roots.items()}, segments.SEGMENT_RANK)
-        self.assertTrue(all("rank" not in item for item in system["segments"] if "parent" in item or item.get("extra")))
+        self.assertTrue(all("rank" not in item for item in system["segments"] if "parent" in item))
+        self.assertEqual({item["id"]: item.get("rank", 0) for item in system["segments"] if item.get("extra")}, {"DP": 0, "CM": 1})
         self.assertEqual(system["levels"], 3)
 
     def test_cut_pieces_stay_on_the_line_and_meet_or_step_back_at_the_cut(self):
@@ -186,6 +197,67 @@ class PageDataTest(unittest.TestCase):
         # 쉼표의 꼬리까지 폰트의 세로 치수 안에 들어갑니다.
         lowest = max(point[1] for point in extra[1]["line"]) + style.stroke * extra[1]["weight"] / 2
         self.assertLessEqual((lowest - segments.BOX_BOTTOM) * style.scale, style.descent)
+
+    def test_the_comma_is_one_shape_with_the_dot_split_off(self):
+        # 쉼표 = 점 + 꼬리. 꼬리의 축은 점의 가운데를 지나고, 점이 꼬리를 깎습니다: 둘 사이에 틈 하나만 남습니다.
+        # (따로 떨어진 두 덩어리이면 세미콜론처럼 읽힙니다.)
+        system, style = page_data()["system"], SegmentStyle()
+        dot, tail = (next(item for item in system["segments"] if item["id"] == name) for name in ("DP", "CM"))
+        (sx, sy), (ex, ey) = tail["line"]
+        self.assertEqual((ex - sx) * (dot["at"][1] - sy) - (ey - sy) * (dot["at"][0] - sx), 0)  # 점의 가운데가 꼬리의 축 위에
+        self.assertLess(math.hypot(sx - dot["at"][0], sy - dot["at"][1]), math.hypot(ex - dot["at"][0], ey - dot["at"][1]))  # 첫 점이 점 쪽
+        self.assertGreater(tail["rank"], dot.get("rank", 0))
+        self.assertLess(tail["line"][1][0], dot["at"][0])  # 왼쪽 아래로
+        self.assertGreater(tail["line"][1][1], dot["at"][1])
+        self.assertLess(tail["weight"], dot["weight"])  # 꼬리가 점보다 조금 가늡니다
+        radius = style.stroke * dot["weight"] / 2
+        shapes = [
+            {"kind": "dot", "at": dot["at"], "thickness": style.stroke * dot["weight"], "rank": 0},
+            {"kind": "bar", "line": tail["line"], "thickness": style.stroke * tail["weight"], "rank": tail["rank"]},
+        ]
+        none, outline = segments.trim_outlines(shapes, style.gap)
+        self.assertIsNone(none)
+        # 꼬리의 어느 곳도 점의 가장자리에서 틈보다 가깝지 않고, 가장 가까운 곳(잘린 변의 가운데)이 꼭 그만큼입니다.
+        cx, cy = dot["at"]
+
+        def distance(start, end):  # 점의 가운데에서 변(선분)까지
+            (x0, y0), (x1, y1) = start, end
+            along = ((cx - x0) * (x1 - x0) + (cy - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2)
+            along = min(1.0, max(0.0, along))
+            return math.hypot(x0 + along * (x1 - x0) - cx, y0 + along * (y1 - y0) - cy)
+
+        edges = [distance(start, end) for start, end in zip(outline, outline[1:] + outline[:1])]
+        self.assertAlmostEqual(min(edges), radius + style.gap)
+        self.assertEqual(sum(1 for value in edges if abs(value - min(edges)) < 1e-9), 1)  # 잘린 변 하나
+        # 깎기 전의 꼬리는 점의 가운데까지 들어가 있었습니다: 한 덩어리에서 점만 갈라 낸 꼴입니다.
+        whole = segments.bar_corners(tail["line"], style.stroke * tail["weight"])
+        self.assertLess(min(math.hypot(x - cx, y - cy) for x, y in whole), radius)
+        # 꼬리는 깎고도 넉넉히 남고(뾰족한 끝까지), 옆 칸의 세로 세그먼트에 닿지 않습니다.
+        self.assertFalse(segments.too_little_left(tail["line"], style.stroke * tail["weight"], outline))
+        self.assertGreater(min(x for x, _ in outline), SEGMENT_LINES["C"][0][0] + style.stroke / 2)
+
+    def test_the_dot_cuts_the_tail_at_every_stroke(self):
+        # 점은 굵기를 따라 커집니다. 굵어져도 꼬리의 가운데가 점 밖에 있어야 점이 꼬리를 깎습니다
+        # (가운데가 점 안에 들어가면 "가로질러 놓인 것"으로 보고 깎지 않아, 점과 꼬리가 한 덩어리로 겹칩니다).
+        system = page_data()["system"]
+        dot, tail = (next(item for item in system["segments"] if item["id"] == name) for name in ("DP", "CM"))
+        cx, cy = dot["at"]
+        (sx, sy), (ex, ey) = tail["line"]
+        middle = math.hypot((sx + ex) / 2 - cx, (sy + ey) / 2 - cy)
+        widest = max(stroke for stroke in range(1, 100) if _accepted(stroke))  # 폰트가 받는 가장 굵은 굵기(정수)
+        self.assertGreater(middle, (widest + 1) * dot["weight"] / 2)
+        for stroke in (12, 18, 24, widest):
+            style = SegmentStyle(stroke=stroke, advance=max(580, stroke * 30))
+            radius = stroke * dot["weight"] / 2
+            shapes = [
+                {"kind": "dot", "at": dot["at"], "thickness": stroke * dot["weight"], "rank": 0},
+                {"kind": "bar", "line": tail["line"], "thickness": stroke * tail["weight"], "rank": tail["rank"]},
+            ]
+            outline = segments.trim_outlines(shapes, style.gap)[1]
+            self.assertLess(abs(segments._shoelace(outline)), abs(segments._shoelace(segments.bar_corners(tail["line"], stroke * tail["weight"]))), stroke)
+            nearest = min(math.hypot(x - cx, y - cy) for x, y in outline)
+            self.assertGreaterEqual(nearest, radius + style.gap - 1e-9, stroke)  # 깎인 꼬리는 점에서 틈만큼 떨어져 있습니다
+            self.assertFalse(segments.too_little_left(tail["line"], stroke * tail["weight"], outline), stroke)
 
     def test_the_saved_state_always_carries_the_ranks(self):
         # 브라우저에 저장할 때도 깎임 순서를 언제나 적어야 합니다(`storedDoc`). 그러지 않으면, 순서를 모두 0으로 둔

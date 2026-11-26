@@ -174,9 +174,16 @@ class LegacyRankTest(unittest.TestCase):
         return {item.id: item.rank for item in segsystem.parse_system(data["system"]).segments if item.rank}
 
     def test_the_first_system_gets_its_ranks_back(self):
-        self.assertEqual(segsystem.LEGACY_RANKS, {name: rank for name, rank in segments.SEGMENT_RANK.items() if rank})
+        # 그때의 처음 체계의 순서입니다: 가운데 세로 1 · 대각선 2. (지금의 처음 체계와 꼭 같지는 않습니다 —
+        # 쉼표의 꼬리는 그때 순서가 없었고, 지금은 점에 깎이도록 1입니다.)
+        self.assertEqual(segsystem.LEGACY_RANKS, {"H": 2, "I": 1, "J": 2, "K": 2, "L": 1, "M": 2})
         self.assertEqual(self.ranks(self.old_file()), segsystem.LEGACY_RANKS)
-        self.assertEqual(segsystem.parse(self.old_file()), segsystem.parse(sample()))  # 지금의 처음 체계와 같아집니다
+        old, now = segsystem.parse(self.old_file()).system, segsystem.parse(sample()).system
+        self.assertEqual((old.segment("CM").rank, now.segment("CM").rank), (0, 1))
+        self.assertEqual(
+            [(item.id, item.kind, item.line, item.at, item.weight, item.flat, item.parent) for item in old.segments],
+            [(item.id, item.kind, item.line, item.at, item.weight, item.flat, item.parent) for item in now.segments],
+        )  # 순서 말고는 그대로 읽습니다
 
     def test_pieces_follow_their_root_and_only_bars_get_a_rank(self):
         data = self.old_file()

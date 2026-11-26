@@ -198,7 +198,10 @@ class GeneratorTest(unittest.TestCase):
         self.assertFalse(any(item.rank for item in built.glyphs.system.segments))
         # 순서가 적힌 정본도 그대로입니다.
         ranked = asciitable._build(16, self.tables({16: self.source(sample(exportedAt=EXPORTED_AT))})[16])
-        self.assertEqual({item.id: item.rank for item in ranked.glyphs.system.segments if item.rank}, segsystem.LEGACY_RANKS)
+        self.assertEqual(
+            {item.id: item.rank for item in ranked.glyphs.system.segments if item.rank},
+            {**segsystem.LEGACY_RANKS, "CM": 1},  # 처음 체계의 순서: 가운데 세로 · 대각선, 그리고 점에 깎이는 쉼표의 꼬리
+        )
 
     def test_the_rule_and_a_split_at_the_first_level_survive(self):
         data = sample(exportedAt=EXPORTED_AT, rule="all")
