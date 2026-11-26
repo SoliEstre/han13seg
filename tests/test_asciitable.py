@@ -200,7 +200,8 @@ class GeneratorTest(unittest.TestCase):
         ranked = asciitable._build(16, self.tables({16: self.source(sample(exportedAt=EXPORTED_AT))})[16])
         self.assertEqual(
             {item.id: item.rank for item in ranked.glyphs.system.segments if item.rank},
-            {**segsystem.LEGACY_RANKS, "CM": 1},  # 처음 체계의 순서: 가운데 세로 · 대각선, 그리고 점에 깎이는 쉼표의 꼬리
+            # 처음 체계의 순서: 가운데 세로 1 · 가로를 나눈 조각 2 · 대각선 3, 그리고 점에 깎이는 쉼표의 꼬리 1
+            {"I": 1, "L": 1, "CM": 1, **dict.fromkeys(["A1", "A2", "D1", "D2", "G1", "G2"], 2), **dict.fromkeys("HJKM", 3)},
         )
 
     def test_the_rule_and_a_split_at_the_first_level_survive(self):
@@ -249,7 +250,8 @@ class GeneratorTest(unittest.TestCase):
         self.assertEqual(built.glyphs.system, parsed.system)
         # 막대의 평평한 끝 세 가지(첫 끝 · 둘째 끝 · 양쪽)가 모두 그대로 옮겨집니다.
         flats = {item.id: item.flat for item in built.glyphs.system.frontier(2) if any(item.flat)}
-        self.assertEqual(flats, {"A1": (False, True), "A2": (True, False), "D1": (False, True), "D2": (True, False), "Y": (True, True)})
+        halves = {name + side: flat for name in "ADG" for side, flat in (("1", (False, True)), ("2", (True, False)))}
+        self.assertEqual(flats, {**halves, "Y": (True, True)})
         self.assertEqual(built.level, 2)
 
     def test_output_is_deterministic(self):

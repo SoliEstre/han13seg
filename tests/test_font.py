@@ -641,6 +641,20 @@ class GhostTest(unittest.TestCase):
             self.assertIn("alpha", err.getvalue())
 
 
+def drawn_outlines(ascii_set, style) -> dict:
+    """그 단계에서 보이는 막대의 윤곽(폰트 좌표): 판독 결과를 깎은 것. 폰트의 글리프는 이 윤곽으로 그려져야 합니다."""
+    visible = ascii_set.glyphs.system.frontier(ascii_set.resolved_level, extra=ascii_set.extras)
+    shapes = [
+        {"kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight, "rank": item.rank, "flat": item.flat}
+        for item in visible
+    ]
+    return {
+        item.id: segments.clockwise(segments._tidy([style.to_font(x, y) for x, y in outline]))
+        for item, outline in zip(visible, segments.trim_outlines(shapes, style.gap))
+        if outline is not None
+    }
+
+
 def sample_ascii(level=None):
     """처음 세그먼트 체계 위의, 시험용으로 지어낸 ASCII 글리프 몇 개. 실제 글자의 모양이 아닙니다."""
     from han13seg import segsystem
@@ -677,24 +691,28 @@ class AsciiTest(unittest.TestCase):
         style = font.SegmentStyle()
         system = sample_ascii().glyphs.system
 
-        def hexagon(name):  # 깎이지 않는 세그먼트(순서 0)의 윤곽. 끝이 평평한 조각은 점이 다섯입니다
+        def hexagon(name):  # 깎이지 않는 세그먼트(순서 0)의 윤곽
             corners = segments.bar_corners(system.segment(name).line, style.stroke, system.segment(name).flat)
             return segments.clockwise([style.to_font(x, y) for x, y in corners])
 
         fine = font.build_font(ascii=sample_ascii())
-        self.assertEqual(contours_of(fine, "ascii0041"), [hexagon(name) for name in ("A1", "A2", "B", "G1")])
+        drawn = drawn_outlines(sample_ascii(), style)
+        self.assertEqual(contours_of(fine, "ascii0041"), [drawn[name] for name in ("A1", "A2", "B", "G1")])
+        self.assertEqual(drawn["B"], hexagon("B"))
         coarse = font.build_font(ascii=sample_ascii(level=0))
         self.assertEqual(contours_of(coarse, "ascii0041"), [hexagon(name) for name in ("A", "B", "G")])
         middle = font.build_font(ascii=sample_ascii(level=1))
-        self.assertEqual(contours_of(middle, "ascii0041"), [hexagon(name) for name in ("A", "B", "G1")])
-        self.assertEqual([len(contour) for contour in contours_of(fine, "ascii0041")], [5, 5, 6, 6])
+        self.assertEqual(contours_of(middle, "ascii0041"), [hexagon("A"), hexagon("B"), drawn_outlines(sample_ascii(level=1), style)["G1"]])
+        # 가로를 나눈 조각: 위 가로의 조각은 모서리 하나가 파여 점 여섯, 가운데 가로의 조각은 위아래로 파여 점 일곱.
+        self.assertEqual([len(contour) for contour in contours_of(fine, "ascii0041")], [6, 6, 6, 7])
+        self.assertEqual(drawn["G1"], drawn_outlines(sample_ascii(level=1), style)["G1"])  # 14 · 16세그먼트에서 같은 모양
         # 한글의 칸 글리프는 그대로입니다.
         for key in list(cells.GLYPH_MASKS)[:5]:
             self.assertEqual(contours_of(fine, font.cell_glyph_name(key)), contours_of(built()[1], font.cell_glyph_name(key)))
 
-    def test_a_split_top_bar_is_the_whole_bar_cut_straight_down(self):
-        # 위 가로를 둘로 나눈 단계(16)에서: 두 조각은 통짜를 가운데에서 세로로 자른 모양이고 서로 맞닿습니다.
-        # 그래서 가운데 세로의 위 끝은 통짜일 때(13 · 14)와 똑같이 깎입니다.
+    def test_split_bars_give_way_to_the_middle_upright(self):
+        # 가로가 통짜이면 가운데 세로가 그 가로에 깎이고, 가로를 둘로 나눈 단계에서는 그 조각이 가운데 세로의 뾰족한 끝에
+        # 자리를 내줍니다: 조각 사이에 틈이 있고, 가운데 세로가 들어오는 모서리만 비스듬히 빠집니다. 가운데 세로선이 이어집니다.
         from han13seg import segsystem
 
         from .test_segsystem import sample
@@ -705,21 +723,32 @@ class AsciiTest(unittest.TestCase):
         coarse, middle, fine = (contours_of(font.build_font(ascii=font.AsciiGlyphs(glyphs, level)), "ascii0054") for level in (0, 1, 2))
         self.assertEqual([len(contours) for contours in (coarse, middle, fine)], [2, 2, 3])
         first, second, bar = fine
-        self.assertEqual((len(first), len(second)), (5, 5))
-        self.assertEqual(max(x for x, _ in first), min(x for x, _ in second))  # 맞닿습니다: 틈도, 뾰족한 끝도 없습니다
-        shared = set(first) & set(second)  # 자른 자리의 두 점
-        self.assertEqual(len(shared), 2)
-        self.assertEqual((set(first) | set(second)) - shared, set(middle[0]))  # 나머지는 통짜의 여섯 점 그대로입니다
-        self.assertEqual(sum(abs(segments.signed_area(contour)) for contour in (first, second)), abs(segments.signed_area(middle[0])))
-        # 가운데 세로: 위 끝은 위 가로의 가장자리에서 틈만큼 아래. 14세그먼트 단계에서와 같은 윤곽입니다.
-        top = style.to_font(0, segments.SEGMENT_LINES["A"][0][1] + style.stroke / 2 + style.gap)[1]
-        self.assertEqual([max(y for _, y in contours[-1]) for contours in (coarse, middle, fine)], [top, top, top])
-        self.assertEqual(bar, middle[-1])
-        # 가운데 쪽 끝: 가운데 가로가 통짜인 13세그먼트 단계에서만 깎입니다.
-        self.assertGreater(min(y for _, y in coarse[-1]), min(y for _, y in bar))
+        drawn = drawn_outlines(font.AsciiGlyphs(glyphs, 2), style)
+        self.assertEqual([first, second, bar], [drawn["A1"], drawn["A2"], drawn["I"]])
+        centre = style.to_font(segments.SEGMENT_LINES["I"][0][0], 0)[0]
+        left_edge, right_edge = (style.to_font(segments.SEGMENT_LINES["I"][0][0] + side * style.gap / 2, 0)[0] for side in (-1, 1))
+        # 조각 사이의 틈: 평평한 끝이 틈의 절반씩 물러납니다.
+        self.assertEqual((max(x for x, _ in first), min(x for x, _ in second)), (left_edge, right_edge))
+        self.assertGreater(right_edge - left_edge, 0)
+        # 조각: 통짜를 세로로 나눈 다섯 점에서, 가운데 세로가 들어오는 아래쪽 모서리가 빠져 점이 여섯입니다.
+        self.assertEqual((len(first), len(second)), (6, 6))
+        top_edge, low_edge = (style.to_font(0, segments.SEGMENT_LINES["A"][0][1] + side * style.stroke / 2)[1] for side in (-1, 1))
+        wall = sorted(y for x, y in first if x == left_edge)  # 세로로 나뉜 채 남은 변
+        self.assertEqual((len(wall), wall[1]), (2, top_edge))
+        self.assertTrue(low_edge < wall[0] < top_edge)
+        self.assertEqual(min(y for _, y in first), low_edge)  # 아래 변은 남아 있습니다(모서리만 빠집니다)
+        self.assertEqual(sorted((2 * centre - x, y) for x, y in second), sorted(first))  # 좌우가 같은 모양
+        # 가운데 세로: 16세그먼트 단계에서는 깎이지 않습니다(뾰족한 끝 둘 다 그대로).
         whole = segments.clockwise([style.to_font(x, y) for x, y in segments.bar_corners(segments.SEGMENT_LINES["I"], style.stroke)])
-        self.assertEqual(min(y for _, y in bar), min(y for _, y in whole))
-        # 맞닿은 조각은 겹치는 것이 아닙니다: "윤곽이 겹친다"는 표시가 붙지 않습니다.
+        self.assertEqual(bar, whole)
+        # 14세그먼트 단계(위 가로는 통짜, 가운데 가로는 나뉨): 위 끝은 위 가로의 가장자리에서 틈만큼 아래로 깎이고, 가운데 쪽 끝은 그대로입니다.
+        top = style.to_font(0, segments.SEGMENT_LINES["A"][0][1] + style.stroke / 2 + style.gap)[1]
+        self.assertEqual((max(y for _, y in middle[-1]), min(y for _, y in middle[-1])), (top, min(y for _, y in whole)))
+        # 13세그먼트 단계(가로가 모두 통짜): 위아래가 모두 깎입니다. 한글의 칸과 같은 윤곽입니다.
+        self.assertEqual(coarse[-1], style.outline("I"))
+        self.assertEqual(max(y for _, y in coarse[-1]), top)
+        self.assertGreater(min(y for _, y in coarse[-1]), min(y for _, y in whole))
+        # 조각과 가운데 세로는 겹치지 않습니다: "윤곽이 겹친다"는 표시가 붙지 않습니다.
         fine_font = font.build_font(ascii=font.AsciiGlyphs(glyphs, 2))
         self.assertFalse(fine_font["glyf"]["ascii0054"].getCoordinates(fine_font["glyf"])[2][0] & 0x40)
 
@@ -727,7 +756,7 @@ class AsciiTest(unittest.TestCase):
         # 굵기 배율이 있는 막대: 깎고 남은 넓이는 그 막대의 넓이에 견줍니다(기본 굵기의 넓이가 아닙니다).
         from han13seg import segsystem
 
-        def build(y, **more):
+        def build(y, gap=5, **more):
             system = {
                 "format": segsystem.SYSTEM_FORMAT, "version": 1, "name": "", "levels": 1, "inset": 10,
                 "segments": [
@@ -736,18 +765,24 @@ class AsciiTest(unittest.TestCase):
                 ],
             }  # fmt: skip
             data = {"format": segsystem.GLYPH_FORMAT, "version": 1, "system": system, "rule": "any", "glyphs": [{"char": "A", "code": 65, "atoms": ["A", "B"]}]}
-            return font.build_font(font.SegmentStyle(gap=5), ascii=font.AsciiGlyphs(segsystem.parse(data)))
+            return font.build_font(font.SegmentStyle(gap=gap), ascii=font.AsciiGlyphs(segsystem.parse(data)))
 
         thin = contours_of(build(91), "ascii0041")[1]  # 얇은 막대(두께 9)의 16%쯤이 남습니다 — 굵은 막대의 넓이로 따지면 10%에 못 미칩니다
         self.assertEqual(len(thin), 4)
         with self.assertRaises(ValueError) as caught:
             build(90)  # 5%쯤만 남습니다
         self.assertIn("B: 겹치는 쪽을 깎고 나면 거의 남지 않습니다", str(caught.exception))
-        # 끝이 평평한 막대는 뾰족한 막대보다 넓이가 작습니다. 남은 넓이는 그 평평한 도형의 넓이에 견줍니다:
-        # 이 자리에서 남는 것은 평평한 막대의 10.2%(받음) · 뾰족한 막대의 9.7%(받지 않음)입니다.
-        self.assertEqual(len(contours_of(build(90.42, flat="both"), "ascii0041")[1]), 4)
+        # 끝이 평평한 막대는 뾰족한 막대보다 넓이가 작습니다. 남은 넓이는 그 평평한 도형(체계에 적힌 그대로)의 넓이에 견줍니다:
+        # y = 90.48에서 남는 것은 평평한 막대의 넓이(720)의 10.2%라서 받습니다 — 뾰족한 도형의 넓이(760.5)로 따지면 9.7%입니다.
+        # (평평한 끝은 틈의 절반씩 물러나므로 남는 길이는 80 − 5입니다.)
+        left = contours_of(build(90.48, flat="both"), "ascii0041")[1]
+        self.assertEqual(len(left), 4)
+        to_font = font.SegmentStyle(gap=5).to_font  # 막대는 x 10–90, 평평한 끝이 2.5씩 물러납니다
+        self.assertEqual((min(x for x, _ in left), max(x for x, _ in left)), (to_font(12.5, 0)[0], to_font(87.5, 0)[0]))
         with self.assertRaises(ValueError):
-            build(90.42)
+            build(90.42)  # 뾰족한 막대: 제 넓이의 9.8%
+        with self.assertRaises(ValueError):
+            build(90.48, gap=5.2, flat="both")  # 틈이 커지면 더 깎이고, 물러나는 몫도 커집니다
 
     def test_ranked_segments_are_trimmed_like_the_hangul_cells(self):
         # 13세그먼트 단계에서 대각선은 한글의 칸에서와 똑같이 깎입니다(8자 테두리와 가운데 세로에 닿는 쪽).
@@ -985,12 +1020,20 @@ class AsciiTest(unittest.TestCase):
                         return False
             return True
 
+        from .test_segsystem import sample
+
+        # 시험용 글리프에 "L"(오른쪽 세로 둘 — 순서가 같아 서로 깎지 않습니다)을 더합니다. 지어낸 조합입니다.
+        glyphs = made_up_ascii([*sample()["glyphs"], {"char": "L", "code": 76, "atoms": ["B", "C"]}])
         seen = set()
         for style in (font.SegmentStyle(), font.SegmentStyle(stroke=24, advance=700)):
-            ttf = font.build_font(style, ghost=font.GhostLayer(), ascii=sample_ascii())
-            bars = contours_of(ttf, "ascii0041")  # 시험용 "A": 막대 넷
+            ttf = font.build_font(style, ghost=font.GhostLayer(), ascii=glyphs)
+            bars = contours_of(ttf, "ascii004C")  # "L": 막대 둘. 아주 굵으면 끝과 끝이 겹칩니다
             expected = any(overlap(p, q) for index, p in enumerate(bars) for q in bars[index + 1 :])
-            self.assertEqual(marked(ttf, "ascii0041"), expected, style)
+            self.assertEqual(marked(ttf, "ascii004C"), expected, style)
+            # 시험용 "A"(가로의 조각 셋과 오른쪽 세로): 조각은 세로에 자리를 내주므로 아주 굵어도 겹치지 않습니다.
+            pieces = contours_of(ttf, "ascii0041")
+            self.assertFalse(any(overlap(p, q) for index, p in enumerate(pieces) for q in pieces[index + 1 :]), style)
+            self.assertFalse(marked(ttf, "ascii0041"), style)
             everything = [contour for contour in contours_of(ttf, font.ASCII_GHOST_GLYPH) if len(contour) < 12]  # 점(곡선 16점)은 빼고
             crowded = any(overlap(p, q) for index, p in enumerate(everything) for q in everything[index + 1 :])
             self.assertEqual(marked(ttf, font.ASCII_GHOST_GLYPH), crowded, style)

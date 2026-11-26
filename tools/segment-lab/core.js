@@ -161,6 +161,18 @@ function touchesCircle(polygon, cx, cy, radius) {
 // 두 방향으로 다 자를 수 있을 때, 끝에서 자르는 쪽은 이만큼은 더 남아야 고릅니다. 거의 같게 남으면 긴 변에 나란한 쪽입니다
 // — 그런 자리에서 결과가 계산의 마지막 자리에 따라 갈리지 않게 합니다 (Python의 segments.CLEARLY_MORE와 같은 값).
 const CLEARLY_MORE = 1 + 1e-9;
+const ROOT_HALF = Math.sqrt(0.5); // 뾰족한 끝의 비스듬한 변은 중심선과 45°를 이룹니다
+// 그릴 때의 중심선: 평평한 끝은 틈의 절반만큼 물러납니다. 남는 길이가 없으면 null입니다.
+// 평평한 끝은 통짜 막대를 나눈 자리입니다. 체계에는 두 조각의 끝점이 같은 자리로 적혀 있고(맞닿음), 그릴 때 저마다
+// 절반씩 물러나 그 사이에 다른 세그먼트 사이와 같은 틈이 생깁니다.
+function setBack(line, flats, gap) {
+  if (!(flats[0] || flats[1])) return line;
+  const [[x0, y0], [x1, y1]] = line;
+  const length = lengthOf(x1 - x0, y1 - y0), back = gap / 2;
+  if (length - back * ((flats[0] ? 1 : 0) + (flats[1] ? 1 : 0)) <= 0) return null;
+  const ux = (x1 - x0) / length, uy = (y1 - y0) / length;
+  return [flats[0] ? [x0 + ux * back, y0 + uy * back] : [x0, y0], flats[1] ? [x1 - ux * back, y1 - uy * back] : [x1, y1]];
+}
 // 윤곽을 직선 하나(cut: [ox, oy, nx, ny, limit])로 잘랐을 때 남는 넓이(의 두 배).
 function keptArea(polygon, cut) {
   const clipped = clipPolygon(polygon, cut[0], cut[1], cut[2], cut[3], cut[4]);
@@ -175,23 +187,29 @@ function keptArea(polygon, cut) {
 //     (중심선을 길게 늘인 것) 밖에 있을 때 쓸 수 있습니다.
 //   - 상대의 축에 수직인 직선: 상대의 끝(뾰족한 끝이면 그 끝)에서 gap만큼 떨어진 자리. 막대의 가운데가
 //     축 방향으로 상대의 끝 너머에 있을 때 쓸 수 있습니다(끝과 끝이 마주 보는 배치).
-//   - 둘 다 쓸 수 있으면 막대가 더 많이 남는 쪽을 고릅니다. 거의 같게 남으면 긴 변에 나란한 쪽입니다(CLEARLY_MORE).
+//   - 상대의 뾰족한 끝의 비스듬한 변에 나란한 직선: 그 변에서 gap만큼 떨어진 자리. 막대의 가운데가 상대의 띠 밖에
+//     있으면서 축 방향으로 그 뾰족한 끝 너머에 있을 때 쓸 수 있습니다(끝의 옆 모서리에 걸친 배치 — 둘로 나뉜 가로의
+//     조각이 가운데 세로의 뾰족한 끝에 파이는 자리). 모서리만 비스듬히 깎입니다.
+//   - 여럿을 쓸 수 있으면 막대가 가장 많이 남는 쪽을 고릅니다. 거의 같게 남으면 위에 적은 차례에서 앞의 것입니다(CLEARLY_MORE).
 //   - 막대의 가운데가 상대의 도형 안에 있으면(가로질러 놓인 배치) 깎지 않습니다. 이때는 겹침이 남습니다.
-// 자르고 나서 남는 것이 없으면 그 막대의 윤곽은 빈 배열입니다.
+// 평평한 끝은 깎기 전에 gap의 절반만큼 물러납니다(setBack). 깎이지 않는 막대도 그렇습니다. 위의 "깎기 전의 도형"은
+// 그렇게 물러난 도형입니다.
+// 자르고 나서(또는 물러나고 나서) 남는 것이 없으면 그 막대의 윤곽은 빈 배열입니다.
 function trimOutlines(shapes, gap) {
   const flats = shapes.map(shape => (shape.kind === 'bar' ? flatEnds(shape.flat) : null));
-  const whole = shapes.map(shape => (shape.kind === 'bar' ? barPolygon(shape.line, shape.thickness, shape.flat) : null));
+  const lines = shapes.map((shape, index) => (shape.kind === 'bar' ? setBack(shape.line, flats[index], gap) : null));
+  const whole = shapes.map((shape, index) => (shape.kind !== 'bar' ? null : (lines[index] === null ? [] : barPolygon(lines[index], shape.thickness, shape.flat))));
   return shapes.map((shape, index) => {
     let polygon = whole[index];
-    if (polygon === null || !(shape.rank > 0)) return polygon;
-    const mx = (shape.line[0][0] + shape.line[1][0]) / 2, my = (shape.line[0][1] + shape.line[1][1]) / 2;
+    if (polygon === null || !polygon.length || !(shape.rank > 0)) return polygon; // 점 · 물러나고 남지 않은 막대 · 깎이지 않는 막대
+    const mx = (lines[index][0][0] + lines[index][1][0]) / 2, my = (lines[index][0][1] + lines[index][1][1]) / 2;
     const cuts = [];
     shapes.forEach((other, otherIndex) => {
       if (otherIndex === index || other.rank >= shape.rank) return;
       const half = other.thickness / 2;
       if (other.kind === 'bar') {
-        if (!convexOverlap(polygon, whole[otherIndex])) return;
-        const [[ox, oy], [px, py]] = other.line;
+        if (!whole[otherIndex].length || !convexOverlap(polygon, whole[otherIndex])) return;
+        const [[ox, oy], [px, py]] = lines[otherIndex];
         const length = lengthOf(px - ox, py - oy);
         const ux = (px - ox) / length, uy = (py - oy) / length, nx = -uy, ny = ux;
         const side = (mx - ox) * nx + (my - oy) * ny;
@@ -203,12 +221,15 @@ function trimOutlines(shapes, gap) {
           if (along >= -before && along <= length + after) return; // 상대의 도형 안: 가로질러 놓인 배치
         }
         const candidates = [];
-        if (Math.abs(side) > half) {
-          const sign = side > 0 ? 1 : -1;
-          candidates.push([ox, oy, sign * nx, sign * ny, half + gap]);
-        }
+        const sign = side > 0 ? 1 : -1;
+        if (Math.abs(side) > half) candidates.push([ox, oy, sign * nx, sign * ny, half + gap]);
         if (along < 0) candidates.push([ox, oy, -ux, -uy, (startFlat ? 0 : half) + gap]);
         if (along > length) candidates.push([px, py, ux, uy, (endFlat ? 0 : half) + gap]);
+        if (Math.abs(side) > half) {
+          // 띠 밖이면서 뾰족한 끝 너머: 그 끝의 비스듬한 변(막대가 있는 쪽의 것)에 나란히. 뾰족한 끝의 꼭짓점을 지납니다.
+          if (along < 0 && !startFlat) candidates.push([ox - ux * half, oy - uy * half, (sign * nx - ux) * ROOT_HALF, (sign * ny - uy) * ROOT_HALF, gap]);
+          if (along > length && !endFlat) candidates.push([px + ux * half, py + uy * half, (sign * nx + ux) * ROOT_HALF, (sign * ny + uy) * ROOT_HALF, gap]);
+        }
         let best = candidates[0];
         for (const candidate of candidates.slice(1)) {
           if (keptArea(polygon, candidate) > keptArea(polygon, best) * CLEARLY_MORE) best = candidate;
@@ -925,7 +946,7 @@ const CORE = {
   cleanView,
   LIMITS, LEGACY_RANKS, ID_PATTERN, FIRST_CODE, LAST_CODE, SYSTEM_FORMAT, GLYPH_FORMAT, allCodes, r2, clone,
   segmentMap, childrenOf, descendantsOf, leavesOf, rootOf, atomsOf, frontier, modesOf,
-  measure, along, nearest, barPolygon, flatEnds, flatValue, FLAT_VALUES, trimOutlines, outlinesOf, wornOut, centerOf,
+  measure, along, nearest, barPolygon, flatEnds, flatValue, FLAT_VALUES, setBack, trimOutlines, outlinesOf, wornOut, centerOf,
   litOf, litFor, hasBare, editsBare, bareShape, stateOf, isShown, shownIds, tidy, setGlyph, setBare, toggle,
   checkSystem, normalizeSystem, normalizeDoc, floorLevel,
   cut, carve, toDot, addSegment, removeSegment, unsplit, adopt, updateSegment, renameSegment, setInset, setName, addLevel, removeLevel,

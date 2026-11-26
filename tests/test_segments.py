@@ -74,15 +74,31 @@ TRIM_CASES = [
     # 경계에 꼭 맞게 놓인 경우: 세 곳의 계산이 같은 쪽으로 갈려야 합니다.
     {"label": "가운데가 띠의 가장자리 위에 놓인 막대", "gap": 1.5, "shapes": [_BASE, _bar(10, 9, 30, 9, 6, 1)]},
     {"label": "띠의 가장자리 위, 끝 너머에 놓인 막대", "gap": 1.5, "shapes": [_BASE, _bar(-10, 9, -2, 9, 8, 1)]},
-    {"label": "가운데가 평평한 끝 위에 놓인 막대", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 0, (True, False)), _bar(-10, 3, 10, 3, 6, 1)]},
+    {"label": "가운데가 평평한 끝 위에 놓인 막대", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 0, (True, False)), _bar(-9.25, 3, 10.75, 3, 6, 1)]},
     {"label": "가운데가 뾰족한 끝의 변 위에 놓인 막대", "gap": 1.5, "shapes": [_BASE, _bar(-11, 4, 1, 4, 6, 1)]},
     {"label": "뾰족한 끝의 변을 막 벗어난 막대", "gap": 1.5, "shapes": [_BASE, _bar(-11.5, 4, 0.5, 4, 6, 1)]},
     # 두 방향으로 다 자를 수 있는 경우: 더 많이 남는 쪽으로 자릅니다.
     {"label": "긴 변에 나란히 자르는 편이 덜 깎이는 막대", "gap": 1.5, "shapes": [_BASE, _bar(38, 12, 60, 20, 8, 1)]},
-    {"label": "끝에서 자르는 편이 덜 깎이는 막대", "gap": 1.5, "shapes": [_BASE, _bar(38, 9.5, 90, 9.5, 8, 1)]},
+    # (상대의 끝이 평평하면 비스듬한 변이 없습니다. 있다고 치고 자르면 더 많이 남는 자리에 놓았습니다 — 그렇게 자르지 않아야 합니다.)
+    {"label": "끝에서 자르는 편이 덜 깎이는 막대", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 0, (False, True)), _bar(38, 11, 90, 11, 8, 1)]},
+    # 띠 밖이면서 뾰족한 끝 너머: 그 끝의 비스듬한 변에 나란히 자를 수 있습니다. 모서리만 비스듬히 깎입니다.
+    {"label": "뾰족한 끝의 옆 모서리에 걸친 막대", "gap": 1.5, "shapes": [_BASE, _bar(38, 9.5, 90, 9.5, 8, 1)]},
+    {"label": "뾰족한 첫 끝의 옆 모서리에 걸친 막대", "gap": 1.5, "shapes": [_BASE, _bar(-50, -9.5, 2, -9.5, 8, 1)]},
+    {"label": "평평한 첫 끝의 옆 모서리에 걸친 막대", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 0, (True, False)), _bar(-50, 11, 2, 11, 8, 1)]},
+    # 둘로 나뉜 가로의 조각과 가운데 세로: 조각이 가운데 세로의 뾰족한 끝에 파이고, 조각 사이에는 틈이 생깁니다.
+    {"label": "세로 막대의 뾰족한 끝에 파이는 두 조각", "gap": 1.5,
+     "shapes": [_bar(50, 22, 50, 75, 18, 1), _bar(22, 12, 50, 12, 18, 2, (False, True)), _bar(50, 12, 78, 12, 18, 2, (True, False))]},
+    {"label": "위아래의 뾰족한 끝에 파여 뾰족해지는 조각", "gap": 1.5,
+     "shapes": [_bar(50, 22, 50, 75, 18, 1), _bar(50, 97, 50, 150, 18, 1), _bar(22, 86, 50, 86, 18, 2, (False, True))]},
+    # 평평한 끝이 물러나면 남는 길이가 없는 막대: 빈 윤곽이고, 다른 막대를 깎지도 않습니다.
+    {"label": "물러나면 남지 않는 막대", "gap": 1.5, "shapes": [_bar(0, 0, 1.5, 0, 6, 0, (True, True)), _bar(-10, 0, 10, 0, 4, 1)]},
+    {"label": "물러나면 남지 않는, 깎이는 쪽의 막대", "gap": 1.5, "shapes": [_BASE, _bar(10, 12, 11, 12, 8, 1, (True, True))]},
+    # 깎이는 막대의 평평한 끝도 물러난 뒤의 도형으로 따집니다: 물러나기 전의 가운데(y 8.875)는 상대의 띠 안이지만,
+    # 물러난 뒤의 가운데(y 9.25)는 띠 밖입니다 — 가로질러 놓인 것으로 보지 않고 깎습니다.
+    {"label": "평평한 끝이 물러나 가운데가 띠 밖으로 나가는 막대", "gap": 1.5, "shapes": [_BASE, _bar(20, 0, 20, 17.75, 6, 1, (True, False))]},
     # 평평한 둘째 끝: 뾰족한 끝이 있었을 자리에 가운데가 놓이면 깎고, 끝점 위에 꼭 놓이면 깎지 않습니다.
     {"label": "평평한 둘째 끝 너머, 뾰족한 끝이 있었을 자리의 막대", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 0, (False, True)), _bar(42, -6, 42, 10, 6, 1)]},
-    {"label": "가운데가 평평한 둘째 끝 위에 놓인 막대", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 0, (False, True)), _bar(30, 3, 50, 3, 6, 1)]},
+    {"label": "가운데가 평평한 둘째 끝 위에 놓인 막대", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 0, (False, True)), _bar(29.25, 3, 49.25, 3, 6, 1)]},
     # 띠 밖이고 가운데가 끝점과 꼭 같은 높이: 끝 "너머"가 아니므로 긴 변에 나란히만 자릅니다.
     {"label": "띠 밖, 가운데가 첫 끝점과 같은 자리인 막대", "gap": 3, "shapes": [_BASE, _bar(-30, 10, 30, 10, 8, 1)]},
     {"label": "띠 밖, 가운데가 둘째 끝점과 같은 자리인 막대", "gap": 3, "shapes": [_BASE, _bar(10, 10, 70, 10, 8, 1)]},
@@ -91,20 +107,31 @@ TRIM_CASES = [
     # 깎고 남는 것이 넓이라고 할 수 없을 만큼 얇으면 남지 않은 것으로 봅니다.
     {"label": "실오라기만 남는 막대", "gap": 1.5, "shapes": [_BASE, _bar(10, 9.5 + 2**-26, 30, 9.5 + 2**-26, 2, 1, (True, True))]},
     # 두 방향으로 자른 결과가 꼭 같은 넓이로 남는 자리: 긴 변에 나란한 쪽입니다(계산의 마지막 자리에 따라 갈리지 않습니다).
-    {"label": "두 방향이 똑같이 남는 막대", "gap": 4, "shapes": [_bar(22, 38, 39, 55, 14, 0), _bar(39, 60, 39, 117, 17, 1)]},
+    # 비스듬한 막대의 평평한 끝과 긴 변이 만나는 모서리를 지나는 세로선에, 가로 막대가 좌우로 똑같이 걸쳐 있습니다.
+    {"label": "두 방향이 똑같이 남는 막대", "gap": 4,
+     "shapes": [_bar(22, 38, 39, 55, 14, 0, (False, True)), _bar(19 - 4.5 * 2**0.5, 60, 59 - 4.5 * 2**0.5, 60, 8, 1)]},
     # 적은 순서를 뒤집은 것: 결과는 같아야 합니다.
     {"label": "세 순서가 이어진 막대 (거꾸로 적은 것)", "gap": 1, "shapes": [_bar(34, 8, 60, 30, 8, 3), _bar(30, -20, 30, 40, 10, 1), _BASE]},
 ]
 UNCUT_CASES = {
     "가운데가 뾰족한 끝 안에 있는 막대", "가로질러 놓인 막대", "순서가 같은 두 막대", "막대의 가운데를 덮은 점", "순서가 높은 점은 깎지 않습니다",
+    "물러나면 남지 않는 막대", "물러나면 남지 않는, 깎이는 쪽의 막대",  # 물러나서 없어진 것이지, 깎인 것이 아닙니다
     "가운데가 띠의 가장자리 위에 놓인 막대", "가운데가 평평한 끝 위에 놓인 막대", "가운데가 뾰족한 끝의 변 위에 놓인 막대",
     "가운데가 평평한 둘째 끝 위에 놓인 막대", "가운데가 점의 가장자리 위에 놓인 막대",
 }  # fmt: skip
 
 
-def whole_outlines(shapes):
-    """깎지 않은 윤곽들 (점은 None)."""
-    return [segments.bar_corners(s["line"], s["thickness"], tuple(s.get("flat", segments.POINTED))) if s["kind"] == "bar" else None for s in shapes]
+def whole_outlines(shapes, gap):
+    """깎지 않은 윤곽들 (점은 None). 평평한 끝은 틈의 절반만큼 물러난 도형이고, 물러나서 남지 않으면 빈 목록입니다."""
+    outlines = []
+    for shape in shapes:
+        if shape["kind"] != "bar":
+            outlines.append(None)
+            continue
+        flat = tuple(shape.get("flat", segments.POINTED))
+        line = segments._set_back(shape["line"], flat, gap)
+        outlines.append([] if line is None else segments.bar_corners(line, shape["thickness"], flat))
+    return outlines
 
 
 def half_area(outline) -> float:
@@ -227,7 +254,7 @@ class GeometryTest(unittest.TestCase):
         self.assertEqual(SegmentStyle(gap=0).overlapping_pairs(), [])  # 틈 없이 깎으면 맞닿을 뿐 겹치지 않습니다
         self.assertEqual({name: segments.SEGMENT_RANK[name] for name in "ABCDEFG"}, dict.fromkeys("ABCDEFG", 0))
         self.assertEqual({segments.SEGMENT_RANK[name] for name in "IL"}, {1})
-        self.assertEqual({segments.SEGMENT_RANK[name] for name in "HJKM"}, {2})
+        self.assertEqual({segments.SEGMENT_RANK[name] for name in "HJKM"}, {3})  # 2는 나뉜 가로의 조각이 씁니다(작업대의 처음 체계)
 
     def test_trimmed_segments_fill_the_room_between_their_neighbours(self):
         # 깎인 세그먼트는 이웃한 세그먼트의 가장자리에서 틈만큼 물러난 자리까지 찹니다.
@@ -272,11 +299,14 @@ class GeometryTest(unittest.TestCase):
 
     def test_the_shared_trim_cases_cover_every_branch(self):
         results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
-        whole = {case["label"]: whole_outlines(case["shapes"]) for case in TRIM_CASES}
+        whole = {case["label"]: whole_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
         self.assertEqual(len(results), len(TRIM_CASES))  # 이름이 겹치지 않습니다
         self.assertEqual({label for label in results if results[label] == whole[label]}, UNCUT_CASES)
-        self.assertEqual(len(TRIM_CASES) - len(UNCUT_CASES), 23)  # 나머지는 깎입니다
-        self.assertEqual([label for label in results if [] in results[label]], ["깎고 나면 남지 않는 막대", "남지 않은 뒤에 또 겹치는 상대", "실오라기만 남는 막대"])
+        self.assertEqual(len(TRIM_CASES) - len(UNCUT_CASES), 29)  # 나머지는 깎입니다
+        self.assertEqual(
+            [label for label in results if [] in results[label]],
+            ["깎고 나면 남지 않는 막대", "남지 않은 뒤에 또 겹치는 상대", "물러나면 남지 않는 막대", "물러나면 남지 않는, 깎이는 쪽의 막대", "실오라기만 남는 막대"],
+        )
         self.assertTrue(any(None in outlines for outlines in results.values()))
         # 세 순서가 이어진 경우: 가운데 순서도, 마지막 순서도 깎입니다.
         chain, plain = results["세 순서가 이어진 막대"], whole["세 순서가 이어진 막대"]
@@ -298,11 +328,13 @@ class GeometryTest(unittest.TestCase):
 
     def test_a_flat_end_is_met_at_the_end_point(self):
         results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
-        # 뾰족한 끝 뒤에서는 그 끝(끝점 + 두께의 절반)에서, 평평한 끝 뒤에서는 끝점에서 틈만큼 물러납니다.
+        # 뾰족한 끝 뒤에서는 그 끝(끝점 + 두께의 절반)에서, 평평한 끝 뒤에서는 그 끝에서 틈만큼 물러납니다.
+        # 평평한 끝은 끝점에서 틈의 절반만큼 물러난 자리에 그려지므로, 뒤의 막대는 끝점 − 0.75 + 1.5에서 시작합니다.
         self.assertAlmostEqual(min(x for x, _ in results["한 줄로 놓인 두 막대"][1]), 40 + 9 + 1.5)
-        self.assertAlmostEqual(min(x for x, _ in results["평평한 끝 뒤에 한 줄로 놓인 막대"][1]), 40 + 1.5)
+        self.assertAlmostEqual(max(x for x, _ in results["평평한 끝 뒤에 한 줄로 놓인 막대"][0]), 40 - 0.75)
+        self.assertAlmostEqual(min(x for x, _ in results["평평한 끝 뒤에 한 줄로 놓인 막대"][1]), 40 - 0.75 + 1.5)
         # 뾰족한 끝이 있었을 자리는, 끝이 평평하면 상대의 도형 밖입니다: 가로질러 놓인 것으로 보지 않고 깎습니다.
-        self.assertAlmostEqual(max(x for x, _ in results["뾰족한 끝이 있었을 자리에 가운데가 놓인 막대"][1]), -1.5)
+        self.assertAlmostEqual(max(x for x, _ in results["뾰족한 끝이 있었을 자리에 가운데가 놓인 막대"][1]), 0.75 - 1.5)
         # 깎이는 쪽의 끝이 평평해도 같은 직선으로 잘립니다. 평평한 끝은 잘려 나가고, 뾰족한 끝은 그대로입니다.
         cut = results["끝이 평평한 막대가 깎이는 경우"][1]
         self.assertEqual(sorted(cut), [(15, 10.5), (15, 40), (20, 45), (25, 10.5), (25, 40)])
@@ -310,11 +342,11 @@ class GeometryTest(unittest.TestCase):
     def test_a_flat_second_end_is_treated_like_a_flat_first_end(self):
         results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
         cases = {case["label"]: case for case in TRIM_CASES}
-        # 평평한 끝 너머: 끝점에서 틈만큼 떨어진 수직선(x = 41.5)의 오른쪽이 남습니다.
+        # 평평한 끝 너머: 그려진 끝(39.25)에서 틈만큼 떨어진 수직선(x = 40.75)의 오른쪽이 남습니다.
         beyond = results["평평한 둘째 끝 너머, 뾰족한 끝이 있었을 자리의 막대"][1]
-        self.assertEqual(sorted(beyond), [(41.5, -8.5), (41.5, 12.5), (42, -9), (42, 13), (45, -6), (45, 10)])
-        label = "가운데가 평평한 둘째 끝 위에 놓인 막대"
-        self.assertEqual(results[label], whole_outlines(cases[label]["shapes"]))
+        self.assertEqual(sorted(beyond), [(40.75, -7.75), (40.75, 11.75), (42, -9), (42, 13), (45, -6), (45, 10)])
+        label = "가운데가 평평한 둘째 끝 위에 놓인 막대"  # 그려진 끝(39.25) 위에 꼭 놓였습니다
+        self.assertEqual(results[label], whole_outlines(cases[label]["shapes"], cases[label]["gap"]))
 
     def test_level_with_an_end_is_not_beyond_it(self):
         results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
@@ -328,16 +360,15 @@ class GeometryTest(unittest.TestCase):
         case = next(case for case in TRIM_CASES if case["label"] == "두 방향이 똑같이 남는 막대")
         other, bar = case["shapes"]
         whole = segments.bar_corners(bar["line"], bar["thickness"])
-        (ox, oy), (px, py) = other["line"]
+        (ox, oy), (px, py) = segments._set_back(other["line"], tuple(other["flat"]), case["gap"])  # 평평한 둘째 끝은 물러난 자리
         length = math.hypot(px - ox, py - oy)
         ux, uy = (px - ox) / length, (py - oy) / length
         half = other["thickness"] / 2
         along_edge = (ox, oy, -uy, ux, half + case["gap"])  # 가운데가 있는 쪽의 긴 변에 나란한 직선
-        at_end = (px, py, ux, uy, half + case["gap"])
+        at_end = (px, py, ux, uy, case["gap"])  # 평평한 끝에서 틈만큼 떨어진 수직선
         kept = [segments._kept(whole, cut) for cut in (along_edge, at_end)]
         self.assertAlmostEqual(kept[0], kept[1], places=6)  # 똑같이 남습니다
-        # 차례로 더한 값입니다(JavaScript의 계산과 같은 값). 보정해서 더하면 둘이 꼭 같은 값이 되어, 고르는 쪽이 달라집니다.
-        self.assertEqual(kept, [1723.5841276724627, 1723.584127672463])
+        self.assertGreater(min(kept), 100)
         self.assertLess(abs(kept[0] - kept[1]), kept[0] * (segments.CLEARLY_MORE - 1))
         cut = segments.trim_outlines(case["shapes"], case["gap"])[1]
         self.assertEqual([(round(x, 6), round(y, 6)) for x, y in cut], [(round(x, 6), round(y, 6)) for x, y in segments._clip(whole, *along_edge)])
@@ -359,7 +390,7 @@ class GeometryTest(unittest.TestCase):
         cases = {case["label"]: case for case in TRIM_CASES}
         # 가운데가 상대의 도형의 가장자리에 꼭 놓이면 "안"으로 봅니다(깎지 않습니다).
         for label in ("가운데가 띠의 가장자리 위에 놓인 막대", "가운데가 평평한 끝 위에 놓인 막대", "가운데가 뾰족한 끝의 변 위에 놓인 막대", "가운데가 점의 가장자리 위에 놓인 막대"):
-            self.assertEqual(results[label], whole_outlines(cases[label]["shapes"]), label)
+            self.assertEqual(results[label], whole_outlines(cases[label]["shapes"], cases[label]["gap"]), label)
         # 가장자리를 조금이라도 벗어나면 깎습니다.
         self.assertAlmostEqual(max(x for x, _ in results["뾰족한 끝의 변을 막 벗어난 막대"][1]), -(9 + 1.5))
         # 띠의 가장자리 위이면서 끝 너머: 긴 변에 나란한 직선은 쓰지 않고(띠 밖이 아닙니다), 끝에서 자릅니다.
@@ -372,12 +403,100 @@ class GeometryTest(unittest.TestCase):
         along = results["긴 변에 나란히 자르는 편이 덜 깎이는 막대"][1]
         self.assertAlmostEqual(min(y for _, y in along), 9 + 1.5)
         self.assertLess(min(x for x, _ in along), 40)  # 끝에서 잘랐다면 49 + 1.5의 오른쪽만 남았을 것입니다
-        # 끝에서: 상대의 뾰족한 끝에서 틈만큼 떨어진 직선(x = 50.5) 오른쪽이 남습니다.
+        # 끝에서: 상대의 평평한 끝(그려진 자리 39.25)에서 틈만큼 떨어진 직선(x = 40.75) 오른쪽이 남습니다.
         across = results["끝에서 자르는 편이 덜 깎이는 막대"][1]
-        self.assertEqual(sorted(across), [(50.5, 5.5), (50.5, 13.5), (90, 5.5), (90, 13.5), (94, 9.5)])
+        self.assertEqual(sorted(across), [(40.75, 7), (40.75, 15), (90, 7), (90, 15), (94, 11)])
         # 어느 쪽이든, 고르지 않은 쪽보다 많이 남았습니다.
         self.assertGreater(half_area(along), 200)
-        self.assertGreater(half_area(across), 330)
+        self.assertGreater(half_area(across), 380)
+
+    def test_a_bar_beside_a_pointed_end_loses_only_the_corner(self):
+        results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
+        root2 = 2**0.5
+        # 상대의 뾰족한 끝(49, 0)과 어깨(40, 9)를 잇는 비스듬한 변에 나란히, 그 변에서 틈만큼: x + y ≥ 49 + 1.5√2.
+        corner = results["뾰족한 끝의 옆 모서리에 걸친 막대"][1]
+        limit = 49 + 1.5 * root2
+        self.assertAlmostEqual(min(x + y for x, y in corner), limit)
+        self.assertEqual(sum(1 for x, y in corner if abs(x + y - limit) < 1e-9), 2)  # 잘린 변 하나
+        self.assertEqual((max(x for x, _ in corner), min(y for _, y in corner), max(y for _, y in corner)), (94, 5.5, 13.5))  # 나머지는 그대로
+        # 끝에서 수직으로 잘랐다면(x ≥ 50.5) 이만큼은 남지 않습니다. 긴 변에 나란히 잘랐다면(y ≥ 10.5) 더 적게 남습니다.
+        self.assertGreater(half_area(corner), 380)
+        whole = whole_outlines(next(case for case in TRIM_CASES if case["label"] == "뾰족한 끝의 옆 모서리에 걸친 막대")["shapes"], 1.5)[1]
+        self.assertGreater(half_area(corner), max(half_area(segments._clip(whole, 40, 0, 1, 0, 9 + 1.5)), half_area(segments._clip(whole, 0, 0, 0, 1, 9 + 1.5))))
+        # 첫 끝 쪽, 반대편 옆에서도 같습니다(가운데를 중심으로 반 바퀴 돌린 배치).
+        mirrored = results["뾰족한 첫 끝의 옆 모서리에 걸친 막대"][1]
+        self.assertEqual(sorted((round(40 - x, 9), round(-y, 9)) for x, y in mirrored), sorted((round(x, 9), round(y, 9)) for x, y in corner))
+        # 상대의 끝이 평평하면 비스듬한 변이 없습니다: 끝에서 수직으로(그려진 끝 0.75에서 틈만큼) 잘립니다.
+        blunt = results["평평한 첫 끝의 옆 모서리에 걸친 막대"][1]
+        self.assertEqual(sorted(blunt), [(-54, 11), (-50, 7), (-50, 15), (-0.75, 7), (-0.75, 15)])
+        # 비스듬한 변이 있다고 치고(끝점에서 두께의 절반만큼 나간 꼭짓점을 지나) 잘랐다면 이보다 많이 남았을 자리입니다:
+        # 그 직선은 평평한 끝의 모서리에 틈보다 가깝게 붙습니다. 고르지 않아야 합니다.
+        case = next(case for case in TRIM_CASES if case["label"] == "평평한 첫 끝의 옆 모서리에 걸친 막대")
+        phantom = segments._clip(whole_outlines(case["shapes"], 1.5)[1], 0.75 - 9, 0, -segments.ROOT_HALF, segments.ROOT_HALF, 1.5)
+        self.assertGreater(half_area(phantom), half_area(blunt) * 1.01)
+
+    def test_split_pieces_give_way_to_the_pointed_end_between_them(self):
+        # 가로를 둘로 나눈 조각(순서 2)과 그 사이로 올라오는 세로 막대(순서 1). 세로 막대는 깎이지 않고, 조각의 모서리만 파입니다.
+        case = next(case for case in TRIM_CASES if case["label"] == "세로 막대의 뾰족한 끝에 파이는 두 조각")
+        gap = case["gap"]
+        upright, left, right = segments.trim_outlines(case["shapes"], gap)
+        self.assertEqual(upright, segments.bar_corners(case["shapes"][0]["line"], 18))
+        # 조각 사이의 틈: 평평한 끝이 틈의 절반씩 물러납니다.
+        self.assertEqual((max(x for x, _ in left), min(x for x, _ in right)), (50 - gap / 2, 50 + gap / 2))
+        # 왼쪽 조각: 세로 막대의 뾰족한 끝(50, 13)과 어깨(41, 22)를 잇는 변에서 틈만큼 떨어진 직선으로 아래쪽 모서리만 잘립니다.
+        limit = 63 - gap * 2**0.5  # x + y ≤ 63 − 틈·√2
+        self.assertEqual(len(left), 6)
+        cut = sorted(point for point in left if abs(point[0] + point[1] - limit) < 1e-9)
+        self.assertEqual(len(cut), 2)
+        self.assertAlmostEqual(cut[0][1], 21)  # 아래 변 위의 점
+        self.assertAlmostEqual(cut[1][0], 50 - gap / 2)  # 평평한 끝 위의 점
+        self.assertTrue(3 < cut[1][1] < 12)  # 그 위쪽(위 변까지)은 세로로 나뉜 채 남습니다
+        self.assertIn((50 - gap / 2, 3), [(x, y) for x, y in left])
+        self.assertLessEqual(max(x + y for x, y in left), limit + 1e-9)
+        # 오른쪽 조각은 거울에 비친 모양입니다.
+        self.assertEqual(sorted((round(100 - x, 9), round(y, 9)) for x, y in right), sorted((round(x, 9), round(y, 9)) for x, y in left))
+        # 깎기 전의 넓이에서 모서리의 세모 하나만 빠집니다.
+        before = half_area(whole_outlines(case["shapes"], gap)[1])
+        side = (50 - gap / 2 + 21) - limit  # 세모의 두 변
+        self.assertAlmostEqual(half_area(left), before - side * side / 2)
+        # 위아래에서 뾰족한 끝이 들어오면 안쪽 끝이 뾰족해집니다: 두 번 잘리고, 끝에 평평한 자리가 조금 남습니다.
+        both = segments.trim_outlines(*[next((case["shapes"], case["gap"]) for case in TRIM_CASES if case["label"] == "위아래의 뾰족한 끝에 파여 뾰족해지는 조각")][0])
+        piece = both[2]
+        self.assertEqual((both[0], both[1]), tuple(segments.bar_corners(shape["line"], 18) for shape in case["shapes"][:1] + [{"line": [[50, 97], [50, 150]]}]))
+        self.assertEqual(len(piece), 7)
+        nose = sorted(y for x, y in piece if x == 50 - 0.75)
+        self.assertEqual(len(nose), 2)
+        self.assertAlmostEqual((nose[0] + nose[1]) / 2, 86)
+        self.assertLess(nose[1] - nose[0], 1.5)
+
+    def test_flat_ends_step_back_half_the_gap(self):
+        line = ((0, 0), (40, 0))
+        self.assertIs(segments._set_back(line, segments.POINTED, 1.5), line)  # 뾰족한 끝은 그대로입니다
+        self.assertEqual(segments._set_back(line, (False, True), 1.5), ((0, 0), (39.25, 0)))
+        self.assertEqual(segments._set_back(line, (True, False), 1.5), ((0.75, 0), (40, 0)))
+        self.assertEqual(segments._set_back(line, (True, True), 3), ((1.5, 0), (38.5, 0)))
+        self.assertEqual(segments._set_back(((0, 0), (0, 10)), (True, True), 2), ((0, 1), (0, 9)))
+        self.assertEqual(segments._set_back(line, (True, True), 0), ((0, 0), (40, 0)))
+        # 남는 길이가 없으면 없습니다(꼭 0이 남는 것도).
+        self.assertIsNone(segments._set_back(((0, 0), (1.5, 0)), (True, True), 1.5))
+        self.assertIsNone(segments._set_back(((0, 0), (0.75, 0)), (True, False), 1.5))
+        self.assertIsNotNone(segments._set_back(((0, 0), (1.5, 0)), (True, False), 1.5))
+        # 맞닿은 두 조각(순서가 같아 서로 깎지 않습니다)은 틈만큼 떨어져 그려집니다. 깎이지 않는 막대도 물러납니다.
+        first = {"kind": "bar", "line": [[0, 0], [20, 0]], "thickness": 18, "rank": 0, "flat": [False, True]}
+        second = {"kind": "bar", "line": [[20, 0], [40, 0]], "thickness": 18, "rank": 0, "flat": [True, False]}
+        for gap in (0, 1.5, 4):
+            left, right = segments.trim_outlines([first, second], gap)
+            self.assertEqual(min(x for x, _ in right) - max(x for x, _ in left), gap, gap)
+            self.assertEqual((min(x for x, _ in left), max(x for x, _ in right)), (-9, 49), gap)  # 뾰족한 바깥쪽 끝은 그대로
+        results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
+        # 물러나서 남지 않은 막대는 빈 윤곽이고, 다른 막대를 깎지 않습니다. 깎이는 쪽이 그런 막대여도 빈 윤곽입니다.
+        gone, other = results["물러나면 남지 않는 막대"]
+        self.assertEqual((gone, other), ([], segments.bar_corners(((-10, 0), (10, 0)), 4)))
+        self.assertEqual(results["물러나면 남지 않는, 깎이는 쪽의 막대"][1], [])
+        # 깎이는 막대 자신의 평평한 끝도 물러난 자리로 따집니다(가운데가 띠 밖으로 나가 깎입니다: y ≥ 9 + 1.5).
+        moved = results["평평한 끝이 물러나 가운데가 띠 밖으로 나가는 막대"][1]
+        self.assertEqual(sorted(moved), [(17, 10.5), (17, 17.75), (20, 20.75), (23, 10.5), (23, 17.75)])
+        self.assertTrue(segments.too_little_left(((0, 0), (1.5, 0)), 6, gone, (True, True)))
 
     def test_trimming_does_not_depend_on_the_order_of_the_shapes(self):
         # 자를지와 어느 직선으로 자를지는 깎기 전의 도형으로만 정합니다. 적은 순서를 바꿔도 같은 도형이 나옵니다.

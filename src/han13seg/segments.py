@@ -58,9 +58,11 @@ BOX_LEFT, BOX_RIGHT, BOX_TOP, BOX_BOTTOM = 4, 96, 4, 168
 # 세그먼트가 굵어서 서로 겹칠 때, 어느 쪽이 깎이는가. 숫자가 큰 쪽이 작은 쪽에게 자리를 내줍니다.
 # 8자 테두리(A–G)는 깎이지 않습니다. 가운데 세로(I · L)는 테두리에, 대각선(H · J · K · M)은 테두리와
 # 가운데 세로에 겹치는 쪽을 깎습니다. 숫자가 같은 세그먼트끼리는 겹쳐도 그대로 둡니다.
+# 대각선이 2가 아니라 3인 까닭: 세그먼트 작업대의 처음 체계에서 가로를 둘로 나눈 조각이 그 사이(2)에 옵니다 —
+# 조각은 가운데 세로에 자리를 내주고, 대각선은 조각에 자리를 내줍니다. 이 13개만 놓고 보면 2와 3은 같은 결과입니다.
 SEGMENT_RANK: dict[str, int] = {
     "A": 0, "B": 0, "C": 0, "D": 0, "E": 0, "F": 0, "G": 0,
-    "H": 2, "I": 1, "J": 2, "K": 2, "L": 1, "M": 2,
+    "H": 3, "I": 1, "J": 3, "K": 3, "L": 1, "M": 3,
 }  # fmt: skip
 
 # 값의 상한. 이보다 크면 폰트 파일에 적을 수 없거나(좌표가 16bit를 넘습니다) 뜻이 없습니다.
@@ -110,6 +112,7 @@ POINTED = (False, False)  # 막대의 두 끝(중심선의 첫 점 쪽, 둘째 �
 # 두 방향으로 다 자를 수 있을 때, 끝에서 자르는 쪽은 이만큼은 더 남아야 고릅니다. 거의 같게 남으면(계산의 마지막
 # 자리만 다르면) 긴 변에 나란한 쪽입니다 — 그런 자리에서 결과가 계산의 잡음에 따라 갈리지 않게 합니다.
 CLEARLY_MORE = 1 + 1e-9
+ROOT_HALF = math.sqrt(0.5)  # 뾰족한 끝의 비스듬한 변은 중심선과 45°를 이룹니다
 
 
 def _length(dx: float, dy: float) -> float:
@@ -136,6 +139,25 @@ def bar_corners(line, thickness: float, flat=POINTED) -> list[FloatPoint]:
         corners.append((x1 + ux * half, y1 + uy * half))
     corners += [(x1 - nx * half, y1 - ny * half), (x0 - nx * half, y0 - ny * half)]
     return corners
+
+
+def _set_back(line, flat, gap: float):
+    """그릴 때의 중심선: 평평한 끝은 틈의 절반만큼 물러납니다. 남는 길이가 없으면 `None`입니다.
+
+    평평한 끝은 통짜 막대를 나눈 자리입니다. 체계에는 두 조각의 끝점이 같은 자리로 적혀 있고(맞닿음), 그릴 때
+    저마다 절반씩 물러나 그 사이에 다른 세그먼트 사이와 같은 틈이 생깁니다.
+    """
+    if not (flat[0] or flat[1]):
+        return line
+    (x0, y0), (x1, y1) = line
+    length = _length(x1 - x0, y1 - y0)
+    back = gap / 2
+    if length - back * (flat[0] + flat[1]) <= 0:
+        return None
+    ux, uy = (x1 - x0) / length, (y1 - y0) / length
+    first = (x0 + ux * back, y0 + uy * back) if flat[0] else (x0, y0)
+    second = (x1 - ux * back, y1 - uy * back) if flat[1] else (x1, y1)
+    return (first, second)
 
 
 def _clip(polygon: list[FloatPoint], ox: float, oy: float, nx: float, ny: float, limit: float) -> list[FloatPoint]:
@@ -187,20 +209,31 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
       (중심선을 길게 늘인 것) 밖에 있을 때 쓸 수 있습니다.
     - 상대의 축에 수직인 직선: 상대의 끝(뾰족한 끝이면 그 끝)에서 `gap`만큼 떨어진 자리. 막대의 가운데가
       축 방향으로 상대의 끝 너머에 있을 때 쓸 수 있습니다(끝과 끝이 마주 보는 배치).
-    - 둘 다 쓸 수 있으면 막대가 더 많이 남는 쪽을 고릅니다. 거의 같게 남으면 긴 변에 나란한 쪽입니다(`CLEARLY_MORE`).
+    - 상대의 뾰족한 끝의 비스듬한 변에 나란한 직선: 그 변에서 `gap`만큼 떨어진 자리. 막대의 가운데가 상대의
+      띠 밖에 있으면서 축 방향으로 그 뾰족한 끝 너머에 있을 때 쓸 수 있습니다(끝의 옆 모서리에 걸친 배치 —
+      둘로 나뉜 가로의 조각이 가운데 세로의 뾰족한 끝에 파이는 자리). 모서리만 비스듬히 깎입니다.
+    - 여럿을 쓸 수 있으면 막대가 가장 많이 남는 쪽을 고릅니다. 거의 같게 남으면 위에 적은 차례에서 앞의 것입니다
+      (`CLEARLY_MORE`).
     - 막대의 가운데가 상대의 도형 안에 있으면(가로질러 놓인 배치) 깎지 않습니다. 이때는 겹침이 남습니다.
 
-    자르고 나서 남는 것이 없으면 그 막대의 윤곽은 빈 목록입니다.
+    평평한 끝은 깎기 전에 `gap`의 절반만큼 물러납니다(`_set_back`). 깎이지 않는 막대도 그렇습니다. 위의 "깎기 전의
+    도형"은 그렇게 물러난 도형입니다.
+
+    자르고 나서(또는 물러나고 나서) 남는 것이 없으면 그 막대의 윤곽은 빈 목록입니다.
     """
     flats = [tuple(shape.get("flat", POINTED)) if shape["kind"] == "bar" else None for shape in shapes]
-    whole = [bar_corners(shape["line"], shape["thickness"], flats[index]) if shape["kind"] == "bar" else None for index, shape in enumerate(shapes)]
+    lines = [_set_back(shape["line"], flats[index], gap) if shape["kind"] == "bar" else None for index, shape in enumerate(shapes)]
+    whole = [
+        None if shape["kind"] != "bar" else ([] if lines[index] is None else bar_corners(lines[index], shape["thickness"], flats[index]))
+        for index, shape in enumerate(shapes)
+    ]
     result: list[list[FloatPoint] | None] = []
     for index, shape in enumerate(shapes):
         polygon = whole[index]
-        if polygon is None or shape["rank"] <= 0:
+        if not polygon or shape["rank"] <= 0:  # 점(None) · 물러나고 남지 않은 막대(빈 목록) · 깎이지 않는 막대
             result.append(polygon)
             continue
-        (x0, y0), (x1, y1) = shape["line"]
+        (x0, y0), (x1, y1) = lines[index]
         mx, my = (x0 + x1) / 2, (y0 + y1) / 2
         cuts = []
         for other_index, other in enumerate(shapes):
@@ -208,9 +241,9 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
                 continue
             half = other["thickness"] / 2
             if other["kind"] == "bar":
-                if not _convex_overlap(polygon, whole[other_index], 1e-9):
+                if not whole[other_index] or not _convex_overlap(polygon, whole[other_index], 1e-9):
                     continue
-                (ox, oy), (px, py) = other["line"]
+                (ox, oy), (px, py) = lines[other_index]
                 length = _length(px - ox, py - oy)
                 ux, uy = (px - ox) / length, (py - oy) / length
                 nx, ny = -uy, ux
@@ -224,13 +257,19 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
                     if -before <= along <= length + after:
                         continue  # 상대의 도형 안: 가로질러 놓인 배치
                 candidates = []
+                sign = 1 if side > 0 else -1
                 if abs(side) > half:
-                    sign = 1 if side > 0 else -1
                     candidates.append((ox, oy, sign * nx, sign * ny, half + gap))
                 if along < 0:
                     candidates.append((ox, oy, -ux, -uy, (0 if start_flat else half) + gap))
                 if along > length:
                     candidates.append((px, py, ux, uy, (0 if end_flat else half) + gap))
+                if abs(side) > half:
+                    # 띠 밖이면서 뾰족한 끝 너머: 그 끝의 비스듬한 변(막대가 있는 쪽의 것)에 나란히. 뾰족한 끝의 꼭짓점을 지납니다.
+                    if along < 0 and not start_flat:
+                        candidates.append((ox - ux * half, oy - uy * half, (sign * nx - ux) * ROOT_HALF, (sign * ny - uy) * ROOT_HALF, gap))
+                    if along > length and not end_flat:
+                        candidates.append((px + ux * half, py + uy * half, (sign * nx + ux) * ROOT_HALF, (sign * ny + uy) * ROOT_HALF, gap))
                 best = candidates[0]
                 for candidate in candidates[1:]:
                     if _kept(polygon, candidate) > _kept(polygon, best) * CLEARLY_MORE:
@@ -254,7 +293,10 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
 
 
 def too_little_left(line, thickness: float, outline, flat=POINTED) -> bool:
-    """깎고 난 윤곽이 막대의 원래 넓이의 `MIN_KEPT`보다 적게 남았는가. 빈 윤곽도 그렇습니다."""
+    """깎고 난 윤곽이 막대의 원래 넓이의 `MIN_KEPT`보다 적게 남았는가. 빈 윤곽도 그렇습니다.
+
+    원래 넓이는 체계에 적힌 그대로의 도형의 것입니다(평평한 끝이 물러나기 전). 물러나서 잃는 몫도 "남지 않음"에 듭니다.
+    """
     return abs(_shoelace(list(outline))) < MIN_KEPT * abs(_shoelace(bar_corners(line, thickness, flat)))
 
 

@@ -59,22 +59,25 @@ class SystemTest(unittest.TestCase):
         system = segsystem.parse(sample()).system
         self.assertEqual(system.segment("A").line, ((22, 12), (78, 12)))
         self.assertEqual((system.segment("DP").kind, system.segment("DP").weight), ("dot", 0.6))
-        self.assertEqual([system.segment(name).rank for name in "AIH"], [0, 1, 2])
+        self.assertEqual([system.segment(name).rank for name in "AIH"], [0, 1, 3])
+        self.assertEqual([system.segment(name).rank for name in ("A1", "D2", "G1")], [2, 2, 2])  # 가로를 나눈 조각은 그 사이
         self.assertEqual((system.segment("A").split, system.segment("A1").parent), (2, "A"))
 
     def test_flat_ends_are_read_as_a_pair(self):
         # 파일의 `flat`("start" · "end" · "both")은 (첫 끝, 둘째 끝)이 평평한지로 읽습니다. 적지 않으면 둘 다 뾰족합니다.
         system = segsystem.parse(sample()).system
         self.assertEqual([system.segment(name).flat for name in ("A1", "A2", "D1", "D2")], [(False, True), (True, False), (False, True), (True, False)])
-        self.assertEqual({item.id for item in system.frontier(2) if any(item.flat)}, {"A1", "A2", "D1", "D2"})
-        self.assertEqual([system.segment(name).flat for name in ("A", "G1", "G2", "B", "DP")], [(False, False)] * 5)
+        self.assertEqual([system.segment(name).flat for name in ("G1", "G2")], [(False, True), (True, False)])
+        self.assertEqual({item.id for item in system.frontier(2) if any(item.flat)}, {"A1", "A2", "D1", "D2", "G1", "G2"})
+        self.assertEqual({item.id for item in system.frontier(1) if any(item.flat)}, {"G1", "G2"})
+        self.assertEqual([system.segment(name).flat for name in ("A", "G", "H", "B", "DP")], [(False, False)] * 5)
         data = sample()
         next(item for item in data["system"]["segments"] if item["id"] == "B")["flat"] = "both"
         self.assertEqual(segsystem.parse(data).system.segment("B").flat, (True, True))
         self.assertEqual(segsystem.FLAT_ENDS, {"start": (True, False), "end": (False, True), "both": (True, True)})
         # 맞닿은 두 조각: 첫 조각의 둘째 끝과 둘째 조각의 첫 끝이 같은 점입니다.
-        self.assertEqual(system.segment("A1").line[1], system.segment("A2").line[0])
-        self.assertNotEqual(system.segment("G1").line[1], system.segment("G2").line[0])
+        for first, second in (("A1", "A2"), ("D1", "D2"), ("G1", "G2")):
+            self.assertEqual(system.segment(first).line[1], system.segment(second).line[0])
 
 
     def test_a_segment_appears_from_its_starting_level(self):

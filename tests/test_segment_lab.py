@@ -143,17 +143,20 @@ class PageDataTest(unittest.TestCase):
             self.assertEqual(roots[name]["line"], [list(start), list(end)], name)
             self.assertEqual(roots[name]["kind"], "bar")
         self.assertEqual({name: item.get("split") for name, item in roots.items() if "split" in item}, {"G": 1, "A": 2, "D": 2})
-        # 겹칠 때 깎이는 순서는 폰트와 같습니다. 조각(A1 등)과 추가 묶음은 깎이지 않습니다.
+        # 겹칠 때 깎이는 순서는 폰트와 같습니다. 가로를 나눈 조각은 그 사이에 옵니다: 가운데 세로(1) < 조각(2) < 대각선(3).
+        # 조각은 가운데 세로의 뾰족한 끝에 자리를 내주고, 대각선은 조각에 자리를 내줍니다.
         self.assertEqual({name: item.get("rank", 0) for name, item in roots.items()}, segments.SEGMENT_RANK)
-        self.assertTrue(all("rank" not in item for item in system["segments"] if "parent" in item))
+        pieces = {item["id"]: item.get("rank", 0) for item in system["segments"] if "parent" in item}
+        self.assertEqual(pieces, dict.fromkeys(["A1", "A2", "D1", "D2", "G1", "G2"], 2))
+        self.assertTrue(segments.SEGMENT_RANK["I"] < 2 < segments.SEGMENT_RANK["H"])
         self.assertEqual({item["id"]: item.get("rank", 0) for item in system["segments"] if item.get("extra")}, {"DP": 0, "CM": 1})
         self.assertEqual(system["levels"], 3)
 
-    def test_cut_pieces_stay_on_the_line_and_meet_or_step_back_at_the_cut(self):
-        # 위 · 아래 가로(A · D): 자른 자리에 이어질 세그먼트가 없으므로 세로로 나눠 두 조각이 맞닿고, 자른 끝이 평평합니다.
-        # 가운데 가로(G): 위아래로 가운데 세로가 이어지므로 끝 여백만큼 물러나고, 끝이 뾰족합니다.
+    def test_cut_pieces_stay_on_the_line_and_meet_at_the_cut(self):
+        # 가로 셋(A · D · G) 모두: 세로로 나눠 두 조각의 끝점이 같은 자리이고, 자른 끝이 평평합니다. 그릴 때 틈의 절반씩 물러나고,
+        # 가운데 세로의 뾰족한 끝이 들어오는 모서리만 파입니다.
         system = page_data()["system"]
-        for parent, back, flat in (("A", 0, ["end", "start"]), ("D", 0, ["end", "start"]), ("G", system["inset"], [None, None])):
+        for parent, back, flat in (("A", 0, ["end", "start"]), ("D", 0, ["end", "start"]), ("G", 0, ["end", "start"])):
             (x0, y0), (x1, y1) = SEGMENT_LINES[parent]
             first, second = [item for item in system["segments"] if item.get("parent") == parent]
             self.assertEqual([first["id"], second["id"]], [parent + "1", parent + "2"])
@@ -162,15 +165,16 @@ class PageDataTest(unittest.TestCase):
             self.assertEqual(second["line"], [[middle + back, y1], [x1, y1]])
             self.assertEqual([first.get("flat"), second.get("flat")], flat)
         self.assertGreater(system["inset"], 0)
-        # 평평한 끝은 그 넷뿐입니다.
-        self.assertEqual([item["id"] for item in system["segments"] if "flat" in item], ["A1", "A2", "D1", "D2"])
+        # 평평한 끝은 그 여섯뿐입니다.
+        self.assertEqual([item["id"] for item in system["segments"] if "flat" in item], ["A1", "A2", "D1", "D2", "G1", "G2"])
 
     def test_the_split_top_bar_is_the_whole_bar_cut_straight_down(self):
-        # 두 조각의 윤곽을 합치면 통짜 막대와 같습니다: 바깥쪽 끝은 그대로 뾰족하고, 자른 자리는 수직선 하나입니다.
+        # 체계에 적힌 두 조각의 윤곽을 합치면 통짜 막대와 같습니다: 바깥쪽 끝은 그대로 뾰족하고, 자른 자리는 수직선 하나입니다.
+        # (그릴 때는 평평한 끝이 틈의 절반씩 물러나고, 가운데 세로의 뾰족한 끝이 들어오는 모서리가 파입니다.)
         system, stroke = page_data()["system"], SegmentStyle().stroke
         by_id = {item["id"]: item for item in system["segments"]}
         flats = {"start": (True, False), "end": (False, True)}
-        for parent in ("A", "D"):
+        for parent in ("A", "D", "G"):
             whole = segments.bar_corners(SEGMENT_LINES[parent], stroke)
             first, second = (
                 segments.bar_corners(by_id[name]["line"], stroke, flats[by_id[name]["flat"]]) for name in (parent + "1", parent + "2")
@@ -304,7 +308,7 @@ class CoreScriptTest(unittest.TestCase):
         system, style = segsystem.parse_system(page_data()["system"]), SegmentStyle()
         levels = self.result["facts"]["levels"]
         self.assertEqual(len(levels), system.levels)
-        flat_seen = 0
+        flat_seen = []
         for level, theirs in enumerate(levels):
             visible = system.frontier(level, extra=True)
             self.assertEqual([name for name, _ in theirs], [item.id for item in visible], level)
@@ -313,8 +317,16 @@ class CoreScriptTest(unittest.TestCase):
                 for item in visible
             ]
             assert_same_outlines(self, [outline for _, outline in theirs], segments.trim_outlines(shapes, style.gap), level)
-            flat_seen += sum(len(outline) == 5 for (_, outline), item in zip(theirs, visible) if any(item.flat))
-        self.assertEqual(flat_seen, 4)  # 16세그먼트 단계의 A1 · A2 · D1 · D2
+            flat_seen += [(level, name, len(outline)) for (name, outline), item in zip(theirs, visible) if any(item.flat)]
+        # 평평한 끝을 가진 조각: 위 · 아래 가로의 조각은 모서리 하나가 파여 점 여섯, 가운데 가로의 조각은 위아래로 파여 점 일곱.
+        self.assertEqual(
+            flat_seen,
+            [(1, "G1", 7), (1, "G2", 7), (2, "A1", 6), (2, "A2", 6), (2, "D1", 6), (2, "D2", 6), (2, "G1", 7), (2, "G2", 7)],
+        )
+        # 가운데 세로: 가로가 통짜인 쪽만 깎입니다. 16세그먼트 단계에서는 깎이지 않은 육각형입니다.
+        fine = dict(levels[2])
+        for name in ("I", "L"):
+            assert_same_outlines(self, [fine[name]], [segments.bar_corners(system.segment(name).line, style.stroke)], name)
 
     def test_worn_out_segments_agree_with_the_python_side(self):
         # "깎고 나면 거의 남지 않는다"의 판정이 양쪽에서 같습니다.

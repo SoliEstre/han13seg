@@ -32,7 +32,8 @@ DATA_MARKER, CORE_MARKER, UI_MARKER = "/*__DATA__*/", "/*__CORE__*/", "/*__UI__*
 # 처음 세그먼트 체계에서 쓰는 잠정값입니다. 작업대의 디자이너에서 바꿀 수 있습니다.
 INSET = 10  # 자른 자리에서 조각의 끝까지. 기존 세그먼트가 모서리에서 물러난 만큼과 같습니다
 SPLITS = {"G": 1, "A": 2, "D": 2}  # 2단계(14세그)에서 가운데 가로를, 3단계(16세그)에서 위 · 아래 가로를 나눕니다
-FLAT_SPLITS = {"A", "D"}  # 자른 자리에 이어질 세그먼트가 없는 막대: 세로로 나눠 맞닿게 합니다 (가운데 가로는 뾰족하게)
+FLAT_SPLITS = {"A", "D", "G"}  # 세로로 나눠 맞닿게 하는 막대. 그릴 때 틈이 생기고, 가운데 세로의 뾰족한 끝이 들어오는 모서리만 파입니다
+PIECE_RANK = 2  # 나뉜 가로의 조각이 깎이는 순서: 가운데 세로(1)에 자리를 내주고, 대각선(3)은 조각에 자리를 내줍니다
 DOT_WEIGHT, TAIL_WEIGHT = 0.6, 0.5  # 마침표의 점과 쉼표의 꼬리: 세그먼트 두께에 대한 배율
 TAIL_REACH = (-4, 12)  # 꼬리의 끝: 점의 가운데에서 왼쪽 아래로 이만큼. 꼬리의 중심선은 그 절반 자리에서 시작합니다
 
@@ -68,11 +69,12 @@ def default_system() -> dict:
         items.append(item)
         if name in SPLITS:
             item["split"] = SPLITS[name]
-            # 자른 자리에 이어질 세그먼트가 없는 막대(위 · 아래 가로)는 세로로 나눠 두 조각이 맞닿고, 자른 끝이 평평합니다.
-            # 이어질 세그먼트가 있는 막대(가운데 가로 — 위아래로 가운데 세로가 옵니다)는 끝 여백만큼 물러나고 뾰족합니다.
+            # 가로를 둘로 나눈 조각: 통짜를 가운데에서 세로로 자른 모양입니다(자른 끝이 평평하고, 끝점이 같은 자리 — 그릴 때
+            # 틈의 절반씩 물러납니다). 가운데 세로는 깎이지 않고, 조각이 그 뾰족한 끝에 자리를 내줍니다: 순서가 가운데 세로보다
+            # 뒤입니다. 그래서 가운데 세로선이 위에서 아래까지 이어져 보입니다.
             blunt = name in FLAT_SPLITS
             for index, line in enumerate(_halves(start, end, 0 if blunt else INSET), start=1):
-                piece = {"id": f"{name}{index}", "kind": "bar", "line": line, "parent": name}
+                piece = {"id": f"{name}{index}", "kind": "bar", "line": line, "rank": PIECE_RANK, "parent": name}
                 if blunt:
                     piece["flat"] = "end" if index == 1 else "start"
                 items.append(piece)
