@@ -179,6 +179,42 @@ python -m han13seg font --ghost-alpha 0.15 --out build/font   # 옅은 정도를
 - 확인한 환경: Windows의 Chrome · Edge · Firefox(옅은 층이 켜진 세그먼트 아래에 그려지는지 · 켜진 세그먼트가 글자색인지 · 빈 칸을 화면의 색으로 확인. Firefox의 빈 칸은 위의 장식선을 준 경우와 글자에 붙은 공백에서), DirectWrite · WPF(폭). **Safari 27(Mac · iPhone)의 캔버스**에서는, 같은 글을 다른 색으로 다시 그리면 켜진 세그먼트가 처음에 그린 색으로 나옵니다(같은 폰트 · 같은 글 · 같은 크기를 다시 그릴 때입니다. 글이나 크기가 다르면 제 색입니다). **문서의 글(HTML)에서는 색을 바꿔도 제 색으로 나옵니다**(Safari 27.0.1에서 눈으로 확인).
 - 이름(`Han13Seg Ghost`)과 옅은 정도는 잠정값입니다. Python에서는 `han13seg.font.write_font(out, ghost=GhostLayer(alpha=0.15))`.
 
+#### 색 층 말고 두 가지: 가는 테두리 · 겹쳐 쓰기
+
+꺼진 세그먼트를 보이는 방법이 둘 더 있습니다. 둘 다 색 테이블이 없는 보통의 폰트이고, 글자의 대응 · 풀림 · 폭 · 글리프의 순서가 보통 폰트와 같습니다.
+
+```sh
+python -m han13seg font --ghost-outline 2 --out build/font   # Han13SegOutline2-Regular — 꺼진 세그먼트를 굵기 2의 테두리로
+python -m han13seg font --ghost-outline 3 --out build/font   # Han13SegOutline3-Regular — 좀 더 눈에 띄게
+python -m han13seg font --ghost-fill --out build/font        # Han13SegAll-Regular — 모든 칸에 세그먼트 전부 (겹쳐 쓰는 폰트)
+```
+
+| 폰트 | 꺼진 세그먼트 | 쓰는 법 | 색 |
+|---|---|---|---|
+| `Han13Seg` | 보이지 않음 | 그대로 | 글자색 |
+| `Han13Seg Ghost` | 옅은 색 층 | 그대로 | 켜진 것은 글자색, 옅은 층은 폰트에 든 색(CSS로 바꿀 수 있음) |
+| `Han13Seg Outline2` · `Han13Seg Outline3` | 가는 테두리 | 그대로 | 테두리도 글자색 |
+| `Han13Seg All` | 모든 칸이 세그먼트 전부 | 같은 글을 두 겹으로: 아래에 이 폰트를 옅은 색으로, 위에 `Han13Seg`를 | 두 겹에 준 색 그대로 |
+
+- **가는 테두리**는 폰트 하나로 되고, 어느 엔진에서나 글자색을 따릅니다. 테두리의 굵기는 글자 크기를 1000으로 본 단위입니다(굵기 2는 글자 크기 100px에서 0.2px). 글자가 작을수록 테두리가 옅어집니다.
+- **겹쳐 쓰기**는 글을 두 번 놓을 수 있는 곳(웹 · 캔버스 · 직접 그리는 앱)에서 씁니다. 색 폰트를 그리지 못하는 엔진이나 색이 뜻대로 나오지 않는 엔진에서도 준 색 그대로입니다. 웹에서는 예를 들어:
+
+```css
+.display { display: inline-block; position: relative; isolation: isolate; white-space: pre; font-family: "Han13Seg"; }
+.display::before {                 /* 아래 겹: 모든 칸에 세그먼트 전부, 옅은 색으로 */
+  content: attr(data-text); position: absolute; inset: 0; z-index: -1;
+  font-family: "Han13Seg All"; color: rgb(128 128 128 / 0.25);
+}
+/* <span class="display" data-text="한글 13">한글 13</span> — 같은 글을 data-text에도 적습니다 */
+```
+
+- 두 겹은 **같은 상자에서 같은 줄 높이로** 놓여야 꼭 맞습니다. 그래서 `display: inline-block`(또는 블록 요소)입니다 — 인라인 요소에 그대로 쓰면 `line-height`가 1이 아닐 때 아래 겹이 반 행간만큼 내려갑니다.
+- ASCII의 칸에는 그 단계의 세그먼트(추가 묶음 포함)가 테두리로, 또는 전부 그려집니다. 앞 칸에 붙은 마침표 · 쉼표는 켜진 것만 그립니다(그 칸의 꺼진 세그먼트는 앞 칸이 그립니다).
+- 테두리가 세그먼트보다 굵어 들일 자리가 없는 값은 받지 않습니다.
+- 색 폰트와 달리 **Firefox에서도 공백만 든 글 조각이 그려집니다** — 빈 칸만 있는 줄에도 꺼진 세그먼트가 보이고, 보이지 않는 장식선이 필요 없습니다.
+- 확인한 환경: Windows의 Chrome · Edge · Firefox(같은 글의 폭이 다섯 폰트에서 같은지 · 테두리가 속이 빈 테두리로 그려지는지 · 두 겹이 화소까지 맞는지 · 빈 칸만 든 글)와 텍스트 엔진(DirectWrite · WPF · GDI — 폭이 보통 폰트와 같습니다. 색 폰트와 달리 GDI에서도 완성형 한글이 풀립니다).
+- 이름은 모두 잠정값입니다. Python에서는 `write_font(out, ghost=GhostOutline(2))` · `write_font(out, ghost=GhostFill())`.
+
 ### 영문 · 숫자 · 기호
 
 인쇄되는 ASCII(U+0021–U+007E) 94자가 폰트에 함께 듭니다. 한글(13세그먼트)과 구분되도록, 더 잘게 나눈 **16세그먼트**로 그립니다(위 · 아래 · 가운데 가로가 둘로 나뉜 모습).

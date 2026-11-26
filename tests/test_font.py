@@ -641,6 +641,219 @@ class GhostTest(unittest.TestCase):
             self.assertIn("alpha", err.getvalue())
 
 
+@unittest.skipUnless(font, "fontTools 또는 brotli가 없습니다")
+class UnlitVariantTest(unittest.TestCase):
+    """꺼진 세그먼트를 색 층 없이 보이는 두 구성: 가는 테두리(`GhostOutline`)와 세그먼트 전부(`GhostFill` — 겹쳐 쓰는 폰트)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.style = font.SegmentStyle()
+        cls.plain = built()[1]
+        cls.outline = font.build_font(ghost=font.GhostOutline(2))
+        cls.fill = font.build_font(ghost=font.GhostFill())
+        cls.segments = [cls.style.outline(segment) for segment in font.SEGMENT_LINES]
+
+    def test_names_and_files(self):
+        self.assertEqual(windows_names(self.outline)[1], "Han13Seg Outline2")
+        self.assertEqual(windows_names(font.build_font(ghost=font.GhostOutline(3), ascii=None))[1], "Han13Seg Outline3")
+        self.assertEqual(windows_names(self.fill)[1], "Han13Seg All")
+        self.assertEqual(windows_names(self.fill)[6], "Han13SegAll-Regular")
+        with tempfile.TemporaryDirectory() as directory:
+            paths = font.write_font(directory, ghost=font.GhostOutline(3), ascii=None)
+            self.assertEqual((paths["ttf"].name, paths["woff2"].name), ("Han13SegOutline3-Regular.ttf", "Han13SegOutline3-Regular.woff2"))
+            self.assertEqual(font.write_font(directory, ghost=font.GhostFill(), ascii=None)["ttf"].name, "Han13SegAll-Regular.ttf")
+            custom = font.write_font(directory, names=font.FontNames(family="Lamp"), ghost=font.GhostFill(), ascii=None)
+            self.assertEqual(custom["ttf"].name, "Lamp-Regular.ttf")
+        # 세 구성의 이름이 서로 다르고, 보통 폰트와도 다릅니다(한 컴퓨터에 함께 깔 수 있습니다).
+        names = {font._default_family(kind) for kind in (None, font.GhostLayer(), font.GhostOutline(2), font.GhostOutline(3), font.GhostFill())}
+        self.assertEqual(len(names), 5)
+
+    def test_the_glyphs_and_the_rules_are_those_of_the_ordinary_font(self):
+        # 글리프의 순서 · 문자 대응 · 폭 · 치환 규칙이 보통 폰트와 같아야, 두 겹으로 놓았을 때 칸이 꼭 맞습니다.
+        # 테이블은 파일 그대로의 바이트로 견줍니다. 보통 폰트는 파일에서 새로 엽니다 — 함께 쓰는 TTFont는 다른 테스트가
+        # 테이블을 풀어 봤을 수 있고, 그것을 다시 싸면 같은 내용이어도 바이트가 달라질 수 있습니다.
+        raw = {"plain": TTFont(built()[0]["ttf"])}
+        for label, ttf in (("outline", font.build_font(ghost=font.GhostOutline(2))), ("fill", font.build_font(ghost=font.GhostFill()))):
+            data = io.BytesIO()
+            ttf.save(data)
+            raw[label] = TTFont(io.BytesIO(data.getvalue()))
+        for label in ("outline", "fill"):
+            ttf = raw[label]
+            self.assertEqual(len(ttf.getGlyphOrder()), len(font.glyph_order()), label)
+            self.assertEqual(ttf.getBestCmap(), raw["plain"].getBestCmap(), label)
+            self.assertEqual(ttf.getTableData("GSUB"), raw["plain"].getTableData("GSUB"), label)
+            self.assertEqual({name: advance for name, (advance, _) in ttf["hmtx"].metrics.items()}, {name: advance for name, (advance, _) in raw["plain"]["hmtx"].metrics.items()}, label)
+            self.assertNotIn("COLR", ttf)
+            self.assertNotIn("CPAL", ttf)
+        # 같은 글을 풀면 같은 글리프 번호 · 같은 폭이 나옵니다.
+        order = font.glyph_order()
+        texts = ["HELLO, WORLD. 3.14", "값 .5", "한글 A.,", " .", "가 나"]
+        for ttf in (self.outline, self.fill):
+            self.assertEqual(shape_with(ttf, order, texts), shape_with(self.plain, order, texts))
+
+    def test_the_fill_font_draws_every_segment_in_every_cell(self):
+        fill, plain = self.fill, self.plain
+        for key in cells.GLYPH_MASKS:
+            name = font.cell_glyph_name(key)
+            self.assertEqual(sorted(contours_of(fill, name)), sorted(self.segments), name)
+            self.assertEqual(contours_of(fill, name)[: len(contours_of(plain, name))], contours_of(plain, name), name)  # 켜진 것이 앞에
+        self.assertEqual(contours_of(fill, "space"), self.segments)  # 빈 칸에도 13개가 모두
+        # ASCII의 칸: 그 단계에서 보이는 세그먼트 전부(추가 묶음 포함). 색 층 폰트의 옅은 도형과 같은 윤곽들입니다.
+        everything = contours_of(built_ghost()[1], font.ASCII_GHOST_GLYPH)
+        for code in (0x41, 0x38, 0x2E, 0x2C, 0x7E):
+            name = font.ascii_glyph_name(code)
+            self.assertEqual(sorted(contours_of(fill, name)), sorted(everything), name)
+        # 앞 칸에 붙은 모양 · 자리를 내준 빈 칸 · 풀리지 않은 글리프는 보통 폰트 그대로입니다.
+        for name in ("attached002E", "attached002C", font.SPACE_GONE_GLYPH, ".notdef", "unshaped"):
+            self.assertEqual(contours_of(fill, name), contours_of(plain, name), name)
+        self.assertEqual(fill["hmtx"].metrics["space"], (self.style.advance, min(x for contour in self.segments for x, _ in contour)))
+
+    def test_the_outline_font_draws_unlit_segments_as_thin_rings(self):
+        outline, plain, width = self.outline, self.plain, 2
+        letters = list(font.SEGMENT_LINES)
+        for key, mask in list(cells.GLYPH_MASKS.items())[::3]:
+            name = font.cell_glyph_name(key)
+            lit = [segment for bit, segment in enumerate(letters) if mask >> bit & 1]
+            unlit = [segment for segment in letters if segment not in lit]
+            drawn = contours_of(outline, name)
+            self.assertEqual(drawn[: len(lit)], contours_of(plain, name), name)  # 켜진 세그먼트는 보통 폰트 그대로
+            rings = drawn[len(lit) :]
+            self.assertEqual(len(rings), 2 * len(unlit), name)
+            for index, segment in enumerate(unlit):
+                outer, inner = rings[2 * index], rings[2 * index + 1]
+                self.assertEqual(outer, self.style.outline(segment), (name, segment))
+                # 안쪽 윤곽은 방향이 반대(구멍)이고, 바깥 윤곽 안에 있습니다.
+                self.assertLess(signed_area(outer) * signed_area(inner), 0, (name, segment))
+                self.assertLess(abs(signed_area(inner)), abs(signed_area(outer)), (name, segment))
+                # 테두리의 넓이는 "둘레 × 굵기"쯤입니다(모서리에서 조금 모자라고, 좌표의 반올림만큼 다릅니다).
+                around = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(outer, outer[1:] + outer[:1]))
+                ink = (abs(signed_area(outer)) - abs(signed_area(inner))) / 2
+                self.assertTrue(around * (width - 1) < ink < around * (width + 0.6), (name, segment, ink, around))
+                # 안쪽 윤곽의 모든 점이 바깥 윤곽의 변에서 굵기쯤은 떨어져 있습니다.
+                for x, y in inner:
+                    nearest = min(
+                        ((b[1] - a[1]) * (x - a[0]) - (b[0] - a[0]) * (y - a[1])) / math.hypot(b[0] - a[0], b[1] - a[1])
+                        for a, b in zip(outer, outer[1:] + outer[:1])
+                    )
+                    self.assertGreaterEqual(nearest, width - 1, (name, segment))
+        # 빈 칸: 꺼진 13개의 테두리.
+        blank = contours_of(outline, "space")
+        self.assertEqual(blank[::2], self.segments)
+        self.assertEqual(len(blank), 26)
+        # 굵기가 다르면 안쪽 윤곽이 다릅니다. 바깥 윤곽은 같습니다.
+        thicker = contours_of(font.build_font(ghost=font.GhostOutline(3), ascii=None), "space")
+        self.assertEqual(thicker[::2], blank[::2])
+        self.assertNotEqual(thicker[1::2], blank[1::2])
+        for thin, thick in zip(blank[1::2], thicker[1::2]):
+            self.assertGreater(abs(signed_area(thin)), abs(signed_area(thick)))
+
+    def test_ascii_cells_get_rings_for_their_own_segments(self):
+        # ASCII의 칸: 그 단계에서 보이는 세그먼트 가운데 꺼진 것(추가 묶음의 점과 꼬리 포함)이 테두리로 그려집니다.
+        ascii_set = sample_ascii()
+        ttf, plain = font.build_font(ghost=font.GhostOutline(2), ascii=ascii_set), font.build_font(ascii=ascii_set)
+        visible = ascii_set.glyphs.system.frontier(ascii_set.resolved_level)
+        for code in (0x41, 0x78, 0x2E):
+            name, lit = font.ascii_glyph_name(code), ascii_set.glyphs.shown(code, ascii_set.resolved_level)
+            drawn = contours_of(ttf, name)
+            self.assertEqual(drawn[: len(lit)], contours_of(plain, name), name)
+            self.assertEqual(len(drawn), len(lit) + 2 * (len(visible) - len(lit)), name)
+        # 점의 테두리: 원 둘(바깥과, 반지름이 굵기만큼 작은 구멍). 시험용 "A"는 점을 켜지 않습니다.
+        glyph = ttf["glyf"]["ascii0041"]
+        coordinates, ends, flags = glyph.getCoordinates(ttf["glyf"])
+        curved = [index for index, end in enumerate(ends) if not all(flag & 1 for flag in flags[(ends[index - 1] + 1 if index else 0) : end + 1])]  # 곡선의 조절점이 든 윤곽
+        self.assertEqual(len(curved), 2)
+        outer, inner = (contours_of(ttf, "ascii0041")[index] for index in curved)
+        self.assertEqual(max(x for x, _ in outer) - max(x for x, _ in inner), 2)
+        self.assertLess(signed_area(outer) * signed_area(inner), 0)
+        # 앞 칸에 붙은 모양은 켜진 것만 그립니다(그 칸의 꺼진 세그먼트는 앞 칸이 그립니다).
+        for name in ("attached002E", "attached002C"):
+            self.assertEqual(contours_of(ttf, name), contours_of(plain, name), name)
+        # 세그먼트 전부를 그리는 구성: 칸마다 보이는 세그먼트 전부.
+        fill = font.build_font(ghost=font.GhostFill(), ascii=ascii_set)
+        self.assertEqual(len(contours_of(fill, "ascii0041")), len(visible))
+        self.assertEqual(sorted(contours_of(fill, "ascii0041")), sorted(contours_of(fill, "ascii0078")))
+
+    def test_rings_that_do_not_fit_are_refused(self):
+        for width in (0, -1, 21, 2.5, "2", True, None):
+            with self.assertRaises(ValueError, msg=repr(width)):
+                font.GhostOutline(width)
+        self.assertEqual(font.GhostOutline().width, 2)
+        # 세그먼트가 테두리 둘보다 가늘면 들일 자리가 없습니다.
+        thin = font.SegmentStyle(stroke=1, advance=600)
+        with self.assertRaises(ValueError) as caught:
+            font.build_font(thin, ghost=font.GhostOutline(4), ascii=None)
+        self.assertIn("테두리", str(caught.exception))
+        self.assertIsNotNone(font.build_font(thin, ghost=font.GhostFill(), ascii=None))
+        with self.assertRaises(ValueError):
+            font.build_font(ghost="outline", ascii=None)
+        # 안쪽으로 들이기: 정사각형은 정사각형으로, 짧은 변이 사라지는 도형도 볼록한 채로.
+        self.assertEqual(sorted(font._inset([(0, 100), (100, 100), (100, 0), (0, 0)], 10)), [(10, 10), (10, 90), (90, 10), (90, 90)])
+        clipped = font._inset([(0, 100), (96, 100), (100, 96), (100, 0), (0, 0)], 10)  # 한 모서리가 조금 잘린 정사각형
+        self.assertEqual(len(clipped), 4)
+        with self.assertRaises(ValueError):
+            font._inset([(0, 10), (100, 10), (100, 0), (0, 0)], 5)
+
+    def test_a_ring_wider_than_a_dot_is_refused(self):
+        # 점은 반지름이 테두리의 굵기보다 커야 구멍이 남습니다. 지어낸 체계입니다: 처음 체계의 점을 가늘게 한 것.
+        from han13seg import segsystem
+
+        from .test_segsystem import sample
+
+        data = sample()
+        next(item for item in data["system"]["segments"] if item["id"] == "DP")["weight"] = 0.2
+        small = font.AsciiGlyphs(segsystem.parse(data))
+        radius = font._ascii_outlines(small, self.style)["DP"].r
+        self.assertLess(radius + 1, font.MAX_OUTLINE)
+        self.assertIsNotNone(font.build_font(ghost=font.GhostOutline(radius - 1), ascii=small))
+        for width in (radius, radius + 1):
+            with self.assertRaises(ValueError, msg=width) as caught:
+                font.build_font(ghost=font.GhostOutline(width), ascii=small)
+            self.assertIn("점", str(caught.exception))
+        self.assertIsNotNone(font.build_font(ghost=font.GhostFill(), ascii=small))
+
+    def test_overlap_marks_cover_the_unlit_shapes_too(self):
+        def marked(ttf, name):
+            return bool(ttf["glyf"][name].getCoordinates(ttf["glyf"])[2][0] & 0x40)
+
+        thick = font.SegmentStyle(stroke=24, advance=700)  # 8자 테두리의 모서리가 겹치는 굵기
+        self.assertTrue(thick.overlapping_pairs())
+        for kind in (font.GhostOutline(2), font.GhostFill()):
+            ttf = font.build_font(thick, ghost=kind, ascii=None)
+            self.assertTrue(all(marked(ttf, font.cell_glyph_name(key)) for key in cells.GLYPH_MASKS), kind)
+            self.assertTrue(marked(ttf, "space"), kind)
+            usual = font.build_font(ghost=kind, ascii=None)
+            self.assertFalse(any(marked(usual, font.cell_glyph_name(key)) for key in cells.GLYPH_MASKS), kind)
+        # ASCII의 칸도 같습니다. 켜진 것끼리는 겹치지 않는 글자(시험용 마침표 — 점 하나)에도, 꺼진 것이 함께 그려지면 표시가 붙습니다.
+        # 앞 칸에 붙은 모양은 켜진 것만 그리므로 붙지 않습니다.
+        ascii_set = sample_ascii()
+        self.assertFalse(marked(font.build_font(thick, ascii=ascii_set), "ascii002E"))
+        for kind in (font.GhostOutline(2), font.GhostFill()):
+            ttf = font.build_font(thick, ghost=kind, ascii=ascii_set)
+            self.assertTrue(marked(ttf, "ascii002E"), kind)
+            self.assertTrue(marked(ttf, "ascii0041"), kind)
+            self.assertFalse(marked(ttf, "attached002E"), kind)
+            self.assertFalse(marked(font.build_font(ghost=kind, ascii=ascii_set), "ascii002E"), kind)
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(main(["font", "--ghost-outline", "3", "--no-ascii", "--out", directory]), 0)
+                self.assertEqual(main(["font", "--ghost-fill", "--no-ascii", "--out", directory]), 0)
+            self.assertIn("Han13SegOutline3-Regular.ttf", out.getvalue())
+            self.assertIn("Han13SegAll-Regular.ttf", out.getvalue())
+            ring = open_font(Path(directory) / "Han13SegOutline3-Regular.ttf", ascii=None)
+            self.assertEqual(contours_of(ring, "space"), contours_of(font.build_font(ghost=font.GhostOutline(3), ascii=None), "space"))
+            everything = open_font(Path(directory) / "Han13SegAll-Regular.ttf", ascii=None)
+            self.assertEqual(contours_of(everything, "space"), self.segments)
+            for arguments in (["--ghost", "--ghost-fill"], ["--ghost-outline", "2", "--ghost-fill"], ["--ghost-alpha", "0.3", "--ghost-outline", "2"]):
+                with contextlib.redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(main(["font", *arguments, "--out", directory]), 2, arguments)
+                self.assertIn("하나만", err.getvalue())
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(main(["font", "--ghost-outline", "99", "--out", directory]), 2)
+            self.assertIn("테두리", err.getvalue())
+
+
 def drawn_outlines(ascii_set, style) -> dict:
     """그 단계에서 보이는 막대의 윤곽(폰트 좌표): 판독 결과를 깎은 것. 폰트의 글리프는 이 윤곽으로 그려져야 합니다."""
     system = ascii_set.glyphs.system
