@@ -17,6 +17,7 @@ from dataclasses import dataclass
 __all__ = [
     "SEGMENT_LINES",
     "SEGMENT_RANK",
+    "SEGMENT_HALF",
     "BOX_LEFT",
     "BOX_RIGHT",
     "BOX_TOP",
@@ -64,6 +65,11 @@ SEGMENT_RANK: dict[str, int] = {
     "A": 0, "B": 0, "C": 0, "D": 0, "E": 0, "F": 0, "G": 0,
     "H": 3, "I": 1, "J": 3, "K": 3, "L": 1, "M": 3,
 }  # fmt: skip
+
+# 겹치는 자리를 한쪽만 깎지 않고 **반씩 나누는 쌍**. 깎임 순서와 무관합니다: 두 막대의 마주 보는 긴 변 사이를 가르는
+# 직선에서 양쪽이 틈의 절반씩 물러납니다. 대각선과 가운데 세로가 그렇습니다 — 가운데 세로가 대각선을 다 깎으면 대각선이
+# 가운데에서 가늘어져 이어짐이 약해지고, 대각선에 다 내주면 가운데 세로가 뾰족해집니다.
+SEGMENT_HALF: dict[str, tuple[str, ...]] = {"H": ("I",), "J": ("I",), "K": ("L",), "M": ("L",)}
 
 # 값의 상한. 이보다 크면 폰트 파일에 적을 수 없거나(좌표가 16bit를 넘습니다) 뜻이 없습니다.
 MAX_STROKE = BOX_BOTTOM - BOX_TOP  # 칸의 높이
@@ -160,6 +166,52 @@ def _set_back(line, flat, gap: float):
     return (first, second)
 
 
+def _facing_edge(line, half: float, toward):
+    """막대의 두 긴 변 가운데 점 `toward`를 마주 보는 쪽: (변 위의 한 점 x · y, 변의 방향 x · y, 막대 안쪽을 가리키는 법선 x · y).
+
+    그 점이 막대의 띠(중심선을 길게 늘인 것) 안에 있으면 마주 보는 변이 없습니다(`None`).
+    """
+    (x0, y0), (x1, y1) = line
+    length = _length(x1 - x0, y1 - y0)
+    ux, uy = (x1 - x0) / length, (y1 - y0) / length
+    nx, ny = -uy, ux
+    side = (toward[0] - x0) * nx + (toward[1] - y0) * ny
+    if abs(side) <= half:
+        return None
+    sign = 1 if side > 0 else -1
+    return (x0 + sign * nx * half, y0 + sign * ny * half, ux, uy, -sign * nx, -sign * ny)
+
+
+def _half_line(first, first_half: float, second, second_half: float):
+    """두 막대가 겹치는 자리를 반씩 나누는 직선: (지나는 점 x · y, 첫 막대 쪽을 가리키는 단위 법선 x · y).
+
+    두 막대의 마주 보는 긴 변이 만나는 점을 지나고, 두 변 사이(겹치는 쐐기)를 가릅니다. 한쪽의 가운데가 상대의 띠
+    안에 있거나(가로질러 놓인 배치) 두 변이 나란하면 나눌 수 없습니다(`None`).
+    """
+    (ax0, ay0), (ax1, ay1) = first
+    (bx0, by0), (bx1, by1) = second
+    one = _facing_edge(first, first_half, ((bx0 + bx1) / 2, (by0 + by1) / 2))
+    two = _facing_edge(second, second_half, ((ax0 + ax1) / 2, (ay0 + ay1) / 2))
+    if one is None or two is None:
+        return None
+    px, py, ux, uy, ix, iy = one
+    qx, qy, vx, vy, jx, jy = two
+    cross = ux * vy - uy * vx
+    if abs(cross) < 1e-9:
+        return None
+    t = ((qx - px) * vy - (qy - py) * vx) / cross
+    mx, my = ix - jx, iy - jy  # 두 안쪽 법선의 차: 가르는 직선에 수직이고, 첫 막대 쪽을 가리킵니다
+    size = _length(mx, my)
+    if size < 1e-9:
+        return None
+    return (px + ux * t, py + uy * t, mx / size, my / size)
+
+
+def _is_index(value, count: int) -> bool:
+    """0 이상 `count` 미만의 정수인가. 참 · 거짓은 수로 치지 않고, 2.0처럼 적힌 정수는 받습니다(JavaScript의 `Number.isInteger`와 같게)."""
+    return not isinstance(value, bool) and isinstance(value, (int, float)) and value == value // 1 and 0 <= value < count
+
+
 def _clip(polygon: list[FloatPoint], ox: float, oy: float, nx: float, ny: float, limit: float) -> list[FloatPoint]:
     """볼록한 윤곽에서 (p − o)·n ≥ limit 인 쪽만 남깁니다."""
     out: list[FloatPoint] = []
@@ -198,8 +250,8 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
     """겹치는 세그먼트를 깎은 윤곽들. 막대마다 윤곽을, 점은 `None`을 돌려줍니다(점은 깎지 않습니다).
 
     `shapes`의 항목: `{"kind": "bar", "line": ((x0, y0), (x1, y1)), "thickness": 두께, "rank": 순서}`
-    (끝이 평평한 막대는 `"flat": (첫 끝, 둘째 끝)`을 더합니다) 또는
-    `{"kind": "dot", "at": (x, y), "thickness": 지름, "rank": 순서}`.
+    (끝이 평평한 막대는 `"flat": (첫 끝, 둘째 끝)`을, 반씩 나누는 상대가 있는 막대는 `"half": [상대의 자리 번호, …]`를
+    더합니다) 또는 `{"kind": "dot", "at": (x, y), "thickness": 지름, "rank": 순서}`.
 
     순서(rank)가 큰 막대는, 순서가 작은 세그먼트 가운데 **깎기 전의 도형이 겹치는 것**마다 직선 하나로 잘립니다.
     막대의 가운데가 있는 쪽이 남습니다. 자를지와 어느 직선으로 자를지는 깎기 전의 도형으로만 정하므로,
@@ -216,6 +268,10 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
       (`CLEARLY_MORE`).
     - 막대의 가운데가 상대의 도형 안에 있으면(가로질러 놓인 배치) 깎지 않습니다. 이때는 겹침이 남습니다.
 
+    **반씩 나누는 쌍**(`half` — 한쪽에만 적어도 됩니다)은 깎임 순서와 무관합니다. 깎기 전의 도형이 겹치면, 두 막대의
+    마주 보는 긴 변 사이를 가르는 직선(`_half_line`)에서 양쪽이 `gap`의 절반씩 물러납니다. 나눌 수 없는 배치
+    (가로질러 놓였거나 나란한 것)이면 위의 순서대로 깎습니다.
+
     평평한 끝은 깎기 전에 `gap`의 절반만큼 물러납니다(`_set_back`). 깎이지 않는 막대도 그렇습니다. 위의 "깎기 전의
     도형"은 그렇게 물러난 도형입니다.
 
@@ -227,17 +283,40 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
         None if shape["kind"] != "bar" else ([] if lines[index] is None else bar_corners(lines[index], shape["thickness"], flats[index]))
         for index, shape in enumerate(shapes)
     ]
+    # 반씩 나누는 쌍마다 가르는 직선을 한 번만 구합니다(자리 번호가 작은 쪽을 첫 막대로). 두 막대가 같은 직선을 씁니다.
+    halves: dict[tuple[int, int], tuple[float, float, float, float] | None] = {}
+    for index, shape in enumerate(shapes):
+        for other_index in shape.get("half", ()) if shape["kind"] == "bar" else ():
+            if not _is_index(other_index, len(shapes)):
+                continue  # 없는 자리 번호는 없는 것으로 봅니다
+            other_index = int(other_index)
+            low, high = min(index, other_index), max(index, other_index)
+            if low == high or (low, high) in halves or not whole[low] or not whole[high]:
+                continue
+            halves[(low, high)] = (
+                _half_line(lines[low], shapes[low]["thickness"] / 2, lines[high], shapes[high]["thickness"] / 2)
+                if _convex_overlap(whole[low], whole[high], 1e-9)
+                else None
+            )
+    shared = {index for pair, line in halves.items() if line is not None for index in pair}
     result: list[list[FloatPoint] | None] = []
     for index, shape in enumerate(shapes):
         polygon = whole[index]
-        if not polygon or shape["rank"] <= 0:  # 점(None) · 물러나고 남지 않은 막대(빈 목록) · 깎이지 않는 막대
+        if not polygon or (shape["rank"] <= 0 and index not in shared):  # 점(None) · 남지 않은 막대(빈 목록) · 깎이지 않는 막대
             result.append(polygon)
             continue
         (x0, y0), (x1, y1) = lines[index]
         mx, my = (x0 + x1) / 2, (y0 + y1) / 2
         cuts = []
         for other_index, other in enumerate(shapes):
-            if other_index == index or other["rank"] >= shape["rank"]:
+            if other_index == index:
+                continue
+            line = halves.get((min(index, other_index), max(index, other_index)))
+            if line is not None:  # 반씩 나누는 상대: 가르는 직선에서 틈의 절반만큼
+                side = 1 if index < other_index else -1
+                cuts.append((line[0], line[1], side * line[2], side * line[3], gap / 2))
+                continue
+            if other["rank"] >= shape["rank"]:
                 continue
             half = other["thickness"] / 2
             if other["kind"] == "bar":
@@ -328,8 +407,16 @@ def _tidy(points: list[Point]) -> list[Point]:
 @functools.lru_cache(maxsize=256)
 def _layout(stroke: float, gap: float) -> dict[str, tuple[FloatPoint, ...]]:
     """세그먼트 13개의 윤곽(에디터 좌표). 굵기와 틈이 같으면 같은 결과라서 기억해 둡니다."""
-    shapes = [{"kind": "bar", "line": line, "thickness": stroke, "rank": SEGMENT_RANK[name]} for name, line in SEGMENT_LINES.items()]
-    return {name: tuple(outline) for name, outline in zip(SEGMENT_LINES, trim_outlines(shapes, gap))}
+    return {name: tuple(outline) for name, outline in zip(SEGMENT_LINES, trim_outlines(segment_shapes(stroke), gap))}
+
+
+def segment_shapes(stroke: float) -> list[dict]:
+    """세그먼트 13개를 깎기에 넘기는 꼴로: 중심선 · 두께 · 깎임 순서 · 반씩 나누는 상대(자리 번호)."""
+    names = list(SEGMENT_LINES)
+    return [
+        {"kind": "bar", "line": line, "thickness": stroke, "rank": SEGMENT_RANK[name], "half": [names.index(other) for other in SEGMENT_HALF.get(name, ())]}
+        for name, line in SEGMENT_LINES.items()
+    ]
 
 
 # 세그먼트의 생김새.

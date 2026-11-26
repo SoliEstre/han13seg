@@ -8,7 +8,7 @@
 // 거친 단계의 세그먼트가 켜졌는지는 그 아래 잎들에서 계산합니다. 그래서 단계를 오가도 글리프는 그대로입니다.
 
 const LIMITS = Object.freeze({
-  levels: 6, segments: 96, coordMin: -60, coordMax: 260, weightMin: 0.1, weightMax: 3, insetMax: 40, minLength: 2, rankMax: 9,
+  levels: 6, segments: 96, coordMin: -60, coordMax: 260, weightMin: 0.1, weightMax: 3, insetMax: 40, minLength: 2, rankMax: 9, half: 8,
 });
 const ID_PATTERN = /^[A-Za-z][A-Za-z0-9]{0,5}$/;
 const FIRST_CODE = 0x21, LAST_CODE = 0x7e; // 인쇄되는 ASCII. 공백(0x20)은 언제나 빈 칸입니다
@@ -162,6 +162,33 @@ function touchesCircle(polygon, cx, cy, radius) {
 // — 그런 자리에서 결과가 계산의 마지막 자리에 따라 갈리지 않게 합니다 (Python의 segments.CLEARLY_MORE와 같은 값).
 const CLEARLY_MORE = 1 + 1e-9;
 const ROOT_HALF = Math.sqrt(0.5); // 뾰족한 끝의 비스듬한 변은 중심선과 45°를 이룹니다
+// 막대의 두 긴 변 가운데 점 toward를 마주 보는 쪽: [변 위의 한 점 x · y, 변의 방향 x · y, 막대 안쪽을 가리키는 법선 x · y].
+// 그 점이 막대의 띠(중심선을 길게 늘인 것) 안에 있으면 마주 보는 변이 없습니다(null).
+function facingEdge(line, half, toward) {
+  const [[x0, y0], [x1, y1]] = line;
+  const length = lengthOf(x1 - x0, y1 - y0);
+  const ux = (x1 - x0) / length, uy = (y1 - y0) / length, nx = -uy, ny = ux;
+  const side = (toward[0] - x0) * nx + (toward[1] - y0) * ny;
+  if (Math.abs(side) <= half) return null;
+  const sign = side > 0 ? 1 : -1;
+  return [x0 + sign * nx * half, y0 + sign * ny * half, ux, uy, -sign * nx, -sign * ny];
+}
+// 두 막대가 겹치는 자리를 반씩 나누는 직선: [지나는 점 x · y, 첫 막대 쪽을 가리키는 단위 법선 x · y].
+// 두 막대의 마주 보는 긴 변이 만나는 점을 지나고, 두 변 사이(겹치는 쐐기)를 가릅니다. 한쪽의 가운데가 상대의 띠 안에
+// 있거나(가로질러 놓인 배치) 두 변이 나란하면 나눌 수 없습니다(null).
+function halfLine(first, firstHalf, second, secondHalf) {
+  const one = facingEdge(first, firstHalf, [(second[0][0] + second[1][0]) / 2, (second[0][1] + second[1][1]) / 2]);
+  const two = facingEdge(second, secondHalf, [(first[0][0] + first[1][0]) / 2, (first[0][1] + first[1][1]) / 2]);
+  if (one === null || two === null) return null;
+  const [px, py, ux, uy, ix, iy] = one, [qx, qy, vx, vy, jx, jy] = two;
+  const cross = ux * vy - uy * vx;
+  if (Math.abs(cross) < 1e-9) return null;
+  const t = ((qx - px) * vy - (qy - py) * vx) / cross;
+  const mx = ix - jx, my = iy - jy; // 두 안쪽 법선의 차: 가르는 직선에 수직이고, 첫 막대 쪽을 가리킵니다
+  const size = lengthOf(mx, my);
+  if (size < 1e-9) return null;
+  return [px + ux * t, py + uy * t, mx / size, my / size];
+}
 // 그릴 때의 중심선: 평평한 끝은 틈의 절반만큼 물러납니다. 남는 길이가 없으면 null입니다.
 // 평평한 끝은 통짜 막대를 나눈 자리입니다. 체계에는 두 조각의 끝점이 같은 자리로 적혀 있고(맞닿음), 그릴 때 저마다
 // 절반씩 물러나 그 사이에 다른 세그먼트 사이와 같은 틈이 생깁니다.
@@ -179,7 +206,8 @@ function keptArea(polygon, cut) {
   return clipped.length >= 3 ? Math.abs(shoelace(clipped)) : 0;
 }
 // 겹치는 세그먼트를 깎은 윤곽들. 막대마다 윤곽을, 점은 null을 돌려줍니다(점은 깎지 않습니다).
-//   shapes: {kind: 'bar', line, thickness, rank, flat?} 또는 {kind: 'dot', at, thickness, rank}
+//   shapes: {kind: 'bar', line, thickness, rank, flat?, half?} 또는 {kind: 'dot', at, thickness, rank}
+//           (half: 반씩 나누는 상대들의 자리 번호. 한쪽에만 적어도 됩니다)
 // 순서(rank)가 큰 막대는, 순서가 작은 세그먼트 가운데 깎기 전의 도형이 겹치는 것마다 직선 하나로 잘립니다.
 // 막대의 가운데가 있는 쪽이 남습니다. 자를지와 어느 직선으로 자를지는 깎기 전의 도형으로만 정하므로,
 // 세그먼트를 적은 순서와 무관합니다.
@@ -192,6 +220,8 @@ function keptArea(polygon, cut) {
 //     조각이 가운데 세로의 뾰족한 끝에 파이는 자리). 모서리만 비스듬히 깎입니다.
 //   - 여럿을 쓸 수 있으면 막대가 가장 많이 남는 쪽을 고릅니다. 거의 같게 남으면 위에 적은 차례에서 앞의 것입니다(CLEARLY_MORE).
 //   - 막대의 가운데가 상대의 도형 안에 있으면(가로질러 놓인 배치) 깎지 않습니다. 이때는 겹침이 남습니다.
+// 반씩 나누는 쌍(half)은 깎임 순서와 무관합니다. 깎기 전의 도형이 겹치면, 두 막대의 마주 보는 긴 변 사이를 가르는
+// 직선(halfLine)에서 양쪽이 gap의 절반씩 물러납니다. 나눌 수 없는 배치(가로질러 놓였거나 나란한 것)이면 위의 순서대로 깎습니다.
 // 평평한 끝은 깎기 전에 gap의 절반만큼 물러납니다(setBack). 깎이지 않는 막대도 그렇습니다. 위의 "깎기 전의 도형"은
 // 그렇게 물러난 도형입니다.
 // 자르고 나서(또는 물러나고 나서) 남는 것이 없으면 그 막대의 윤곽은 빈 배열입니다.
@@ -199,13 +229,32 @@ function trimOutlines(shapes, gap) {
   const flats = shapes.map(shape => (shape.kind === 'bar' ? flatEnds(shape.flat) : null));
   const lines = shapes.map((shape, index) => (shape.kind === 'bar' ? setBack(shape.line, flats[index], gap) : null));
   const whole = shapes.map((shape, index) => (shape.kind !== 'bar' ? null : (lines[index] === null ? [] : barPolygon(lines[index], shape.thickness, shape.flat))));
+  // 반씩 나누는 쌍마다 가르는 직선을 한 번만 구합니다(자리 번호가 작은 쪽을 첫 막대로). 두 막대가 같은 직선을 씁니다.
+  const halves = new Map(), shared = new Set();
+  shapes.forEach((shape, index) => {
+    for (const otherIndex of (shape.kind === 'bar' && shape.half) || []) {
+      if (typeof otherIndex !== 'number' || !Number.isInteger(otherIndex) || otherIndex < 0 || otherIndex >= shapes.length) continue; // 없는 자리 번호는 없는 것으로 봅니다
+      const low = Math.min(index, otherIndex), high = Math.max(index, otherIndex), key = low + ':' + high;
+      if (low === high || halves.has(key) || !whole[low] || !whole[low].length || !whole[high] || !whole[high].length) continue;
+      const line = convexOverlap(whole[low], whole[high]) ? halfLine(lines[low], shapes[low].thickness / 2, lines[high], shapes[high].thickness / 2) : null;
+      halves.set(key, line);
+      if (line !== null) { shared.add(low); shared.add(high); }
+    }
+  });
   return shapes.map((shape, index) => {
     let polygon = whole[index];
-    if (polygon === null || !polygon.length || !(shape.rank > 0)) return polygon; // 점 · 물러나고 남지 않은 막대 · 깎이지 않는 막대
+    if (polygon === null || !polygon.length || (!(shape.rank > 0) && !shared.has(index))) return polygon; // 점 · 남지 않은 막대 · 깎이지 않는 막대
     const mx = (lines[index][0][0] + lines[index][1][0]) / 2, my = (lines[index][0][1] + lines[index][1][1]) / 2;
     const cuts = [];
     shapes.forEach((other, otherIndex) => {
-      if (otherIndex === index || other.rank >= shape.rank) return;
+      if (otherIndex === index) return;
+      const line = halves.get(Math.min(index, otherIndex) + ':' + Math.max(index, otherIndex));
+      if (line) { // 반씩 나누는 상대: 가르는 직선에서 틈의 절반만큼
+        const side = index < otherIndex ? 1 : -1;
+        cuts.push([line[0], line[1], side * line[2], side * line[3], gap / 2]);
+        return;
+      }
+      if (other.rank >= shape.rank) return;
       const half = other.thickness / 2;
       if (other.kind === 'bar') {
         if (!whole[otherIndex].length || !convexOverlap(polygon, whole[otherIndex])) return;
@@ -251,16 +300,31 @@ function trimOutlines(shapes, gap) {
     return polygon;
   });
 }
+// 함께 보이는 세그먼트들 사이의 "반씩 나누는 쌍": 세그먼트마다, 그 상대들이 segments에서 놓인 자리 번호.
+// half는 세그먼트와 그 조각 모두에 걸리고, 적힌 이름은 그 세그먼트와 그 조각 모두를 가리킵니다. 한쪽에만 적혀 있어도 쌍입니다.
+// system을 주지 않으면 어미를 알 수 없어, segments에 든 것끼리 이름 그대로만 봅니다. (Python의 SegmentSystem.half_indices와 같습니다)
+function halfIndices(segments, system) {
+  const map = system ? segmentMap(system) : new Map(segments.map(seg => [seg.id, seg]));
+  const lineage = seg => { const out = []; for (let item = seg; item; item = item.parent != null ? map.get(item.parent) : null) out.push(item); return out; };
+  const lines = segments.map(lineage);
+  const names = lines.map(list => new Set(list.map(item => item.id)));
+  const wanted = lines.map(list => new Set(list.flatMap(item => item.half || [])));
+  const meets = (first, second) => Array.from(names[second]).some(id => wanted[first].has(id));
+  return segments.map((seg, index) => segments.map((other, otherIndex) => otherIndex)
+    .filter(otherIndex => otherIndex !== index && seg.kind === 'bar' && segments[otherIndex].kind === 'bar' && (meets(index, otherIndex) || meets(otherIndex, index))));
+}
 // 세그먼트들(어떤 단계에서 보이는 것들)의 윤곽. 겹치는 쪽을 깎은 것입니다. 이름 → 윤곽(점은 null).
-function outlinesOf(segments, stroke, gap) {
-  const shapes = segments.map(seg => ({kind: seg.kind, line: seg.line, at: seg.at, thickness: stroke * (seg.weight || 1), rank: seg.rank || 0, flat: seg.flat}));
+// system은 그 세그먼트들이 든 체계입니다(반씩 나누는 쌍을 어미까지 따라가 찾는 데 씁니다).
+function outlinesOf(segments, stroke, gap, system) {
+  const halves = halfIndices(segments, system);
+  const shapes = segments.map((seg, index) => ({kind: seg.kind, line: seg.line, at: seg.at, thickness: stroke * (seg.weight || 1), rank: seg.rank || 0, flat: seg.flat, half: halves[index]}));
   const polygons = trimOutlines(shapes, gap);
   return new Map(segments.map((seg, index) => [seg.id, polygons[index]]));
 }
 // 겹치는 쪽을 깎고 나면 거의 남지 않는 막대들의 이름. 원래 넓이의 minKept보다 적게 남은 것입니다(빈 윤곽 포함).
 // 그런 세그먼트가 보이는 단계는 폰트로 만들 수 없습니다 (Python의 segments.too_little_left와 같습니다).
-function wornOut(segments, stroke, gap, minKept) {
-  const outlines = outlinesOf(segments, stroke, gap);
+function wornOut(segments, stroke, gap, minKept, system) {
+  const outlines = outlinesOf(segments, stroke, gap, system);
   return segments.filter(seg => seg.kind === 'bar'
     && Math.abs(shoelace(outlines.get(seg.id))) < minKept * Math.abs(shoelace(barPolygon(seg.line, stroke * (seg.weight || 1), seg.flat))))
     .map(seg => seg.id);
@@ -379,6 +443,10 @@ function checkSystem(system) {
     if (seg.flat !== undefined && !(seg.kind === 'bar' && FLAT_VALUES.includes(seg.flat))) {
       fail(`${seg.id}: 평평한 끝은 막대에만, start · end · both 가운데 하나로 적습니다`);
     }
+    if (seg.half !== undefined && !(seg.kind === 'bar' && Array.isArray(seg.half) && seg.half.length >= 1 && seg.half.length <= LIMITS.half
+      && seg.half.every(id => typeof id === 'string') && new Set(seg.half).size === seg.half.length)) {
+      fail(`${seg.id}: 반씩 나누는 상대는 막대에만, 서로 다른 세그먼트 이름 ${LIMITS.half}개까지의 목록으로 적습니다`);
+    }
     if (seg.parent != null) {
       const parent = seen.get(seg.parent);
       if (!parent) fail(`${seg.id}: 어미 세그먼트가 앞에 없습니다`);
@@ -389,6 +457,13 @@ function checkSystem(system) {
       if (seg.from !== undefined && !(isInt(seg.from) && seg.from > 0 && seg.from < system.levels)) fail(`${seg.id}: 시작 단계가 범위를 벗어납니다`);
     }
     seen.set(seg.id, seg);
+  }
+  const lineage = seg => { const out = []; for (let item = seg; item; item = item.parent != null ? seen.get(item.parent) : null) out.push(item.id); return out; };
+  for (const seg of system.segments) {
+    for (const other of seg.half || []) { // 상대는 뒤에 적힌 세그먼트여도 됩니다
+      if (!seen.has(other) || seen.get(other).kind !== 'bar') fail(`${seg.id}: 반씩 나누는 상대 ${other}는 이 체계의 막대가 아닙니다`);
+      if (lineage(seg).includes(other) || lineage(seen.get(other)).includes(seg.id)) fail(`${seg.id}: 자기 자신이나 자기의 어미 · 조각(${other})과는 반씩 나눌 수 없습니다`);
+    }
   }
   const parents = new Set(system.segments.map(seg => seg.parent).filter(parent => parent != null));
   for (const seg of system.segments) {
@@ -410,6 +485,20 @@ const LEGACY_RANKS = {H: 2, I: 1, J: 2, K: 2, L: 1, M: 2};
 function clipName(name) { return Array.from(name).slice(0, 60).join(''); }
 
 // 밖에서 온 값(파일 · 붙여넣기 · 저장해 둔 상태)을 받아들일 때: 아는 항목만 옮기고 검사합니다.
+// 반씩 나누는 상대의 목록을 다듬습니다: 체계에 없는 이름 · 막대가 아닌 것 · 자기 자신과 제 어미 · 조각 · 겹쳐 적은 이름을 빼고,
+// 남는 것이 없으면 항목을 지웁니다. 막대가 아닌 세그먼트의 것도 지웁니다. 세그먼트를 지우거나 점으로 바꾸거나 다른 세그먼트의
+// 조각으로 넣은 뒤에 남은 이름을 치우는 데 씁니다. (목록의 꼴이 아닌 값은 그대로 두어, 검사에서 걸리게 합니다.)
+function tidyHalf(segments) {
+  const map = new Map(segments.filter(seg => seg && typeof seg.id === 'string').map(seg => [seg.id, seg]));
+  const lineage = seg => { const out = new Set(); for (let item = seg, turns = 0; item && turns < 99; item = item.parent != null ? map.get(item.parent) : null, turns += 1) out.add(item.id); return out; };
+  for (const seg of segments) {
+    if (!seg || seg.half === undefined || !Array.isArray(seg.half)) continue;
+    const mine = lineage(seg);
+    const kept = seg.kind !== 'bar' ? [] : seg.half.filter((id, index) => typeof id === 'string' && seg.half.indexOf(id) === index
+      && map.has(id) && map.get(id).kind === 'bar' && !mine.has(id) && !lineage(map.get(id)).has(seg.id));
+    if (kept.length) seg.half = kept; else delete seg.half;
+  }
+}
 function normalizeSystem(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('세그먼트 체계의 모양이 아닙니다');
   if (!Array.isArray(raw.segments)) fail('segments 목록이 없습니다');
@@ -429,8 +518,10 @@ function normalizeSystem(raw) {
       if (item.from !== undefined && item.from !== 0) seg.from = item.from;
     }
     if (item.split !== undefined && item.split !== null) seg.split = item.split;
+    if (item.half !== undefined && item.half !== null) seg.half = Array.isArray(item.half) ? item.half.slice() : item.half;
     return seg;
   });
+  tidyHalf(segments); // 없는 세그먼트 · 점 · 제 어미나 조각을 가리키는 것은 빼고 받습니다
   if (raw.segments.every(item => item.rank === undefined)) { // 깎임 순서가 생기기 전의 것
     const roots = new Map();
     for (const seg of segments) {
@@ -482,6 +573,7 @@ function edit(doc, change) {
   const next = clone(doc);
   if (!next.bare) next.bare = {};
   change(next, next.system);
+  tidyHalf(next.system.segments); // 지우거나 바꾼 세그먼트를 가리키던 "반씩 나누는 상대"를 치웁니다
   checkSystem(next.system);
   return tidy(next);
 }
@@ -686,6 +778,20 @@ function updateSegment(doc, id, patch) {
     if (patch.extra !== undefined) { if (seg.parent != null) fail('조각에는 쓸 수 없습니다'); if (patch.extra) seg.extra = true; else delete seg.extra; }
     if (patch.from !== undefined) { if (seg.parent != null) fail('조각에는 쓸 수 없습니다'); if (patch.from) seg.from = patch.from; else delete seg.from; }
     if (patch.split !== undefined) { if (seg.split === undefined) fail('나뉘지 않은 세그먼트입니다'); seg.split = patch.split; }
+    if (patch.half !== undefined) { // 반씩 나누는 상대의 이름들. 빈 목록이면 없앱니다
+      if (seg.kind !== 'bar') fail('막대가 아닙니다');
+      if (!Array.isArray(patch.half) || !patch.half.every(other => typeof other === 'string')) fail('반씩 나누는 상대는 세그먼트 이름의 목록입니다');
+      const map = segmentMap(system);
+      for (const other of patch.half) { // 고칠 때는 다듬지 않고 알려 줍니다(이름을 잘못 적은 것을 조용히 버리지 않습니다)
+        if (!map.has(other) || map.get(other).kind !== 'bar') fail(`반씩 나누는 상대 ${other}는 이 체계의 막대가 아닙니다`);
+        if (other === id || descendantsOf(system, id).some(item => item.id === other) || descendantsOf(system, other).some(item => item.id === id)) {
+          fail(`자기 자신이나 자기의 어미 · 조각(${other})과는 반씩 나눌 수 없습니다`);
+        }
+      }
+      if (new Set(patch.half).size !== patch.half.length) fail('반씩 나누는 상대를 겹쳐 적었습니다');
+      if (patch.half.length > LIMITS.half) fail(`반씩 나누는 상대는 ${LIMITS.half}개까지입니다`);
+      if (patch.half.length) seg.half = patch.half.slice(); else delete seg.half;
+    }
   });
 }
 function renameSegment(doc, id, name) {
@@ -695,6 +801,7 @@ function renameSegment(doc, id, name) {
     if (segmentMap(system).has(name)) fail(`이미 있는 이름입니다: ${name}`);
     need(system, id).id = name;
     for (const seg of system.segments) if (seg.parent === id) seg.parent = name;
+    for (const seg of system.segments) if (seg.half !== undefined) seg.half = seg.half.map(other => (other === id ? name : other));
     eachShape(next, list => list.map(atom => (atom === id ? name : atom)));
   });
 }
@@ -841,6 +948,7 @@ function segmentOut(seg) {
   if (seg.extra !== undefined) out.extra = seg.extra;
   if (seg.from !== undefined) out.from = seg.from;
   if (seg.split !== undefined) out.split = seg.split;
+  if (seg.half !== undefined) out.half = seg.half.slice();
   return out;
 }
 function systemBody(system) {
@@ -946,7 +1054,7 @@ const CORE = {
   cleanView,
   LIMITS, LEGACY_RANKS, ID_PATTERN, FIRST_CODE, LAST_CODE, SYSTEM_FORMAT, GLYPH_FORMAT, allCodes, r2, clone,
   segmentMap, childrenOf, descendantsOf, leavesOf, rootOf, atomsOf, frontier, modesOf,
-  measure, along, nearest, barPolygon, flatEnds, flatValue, FLAT_VALUES, setBack, trimOutlines, outlinesOf, wornOut, centerOf,
+  measure, along, nearest, barPolygon, flatEnds, flatValue, FLAT_VALUES, setBack, halfLine, halfIndices, trimOutlines, outlinesOf, wornOut, centerOf,
   litOf, litFor, hasBare, editsBare, bareShape, stateOf, isShown, shownIds, tidy, setGlyph, setBare, toggle,
   checkSystem, normalizeSystem, normalizeDoc, floorLevel,
   cut, carve, toDot, addSegment, removeSegment, unsplit, adopt, updateSegment, renameSegment, setInset, setName, addLevel, removeLevel,

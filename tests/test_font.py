@@ -643,10 +643,15 @@ class GhostTest(unittest.TestCase):
 
 def drawn_outlines(ascii_set, style) -> dict:
     """그 단계에서 보이는 막대의 윤곽(폰트 좌표): 판독 결과를 깎은 것. 폰트의 글리프는 이 윤곽으로 그려져야 합니다."""
-    visible = ascii_set.glyphs.system.frontier(ascii_set.resolved_level, extra=ascii_set.extras)
+    system = ascii_set.glyphs.system
+    visible = system.frontier(ascii_set.resolved_level, extra=ascii_set.extras)
+    halves = system.half_indices(visible)
     shapes = [
-        {"kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight, "rank": item.rank, "flat": item.flat}
-        for item in visible
+        {
+            "kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight,
+            "rank": item.rank, "flat": item.flat, "half": halves[index],
+        }  # fmt: skip
+        for index, item in enumerate(visible)
     ]
     return {
         item.id: segments.clockwise(segments._tidy([style.to_font(x, y) for x, y in outline]))
@@ -738,9 +743,12 @@ class AsciiTest(unittest.TestCase):
         self.assertTrue(low_edge < wall[0] < top_edge)
         self.assertEqual(min(y for _, y in first), low_edge)  # 아래 변은 남아 있습니다(모서리만 빠집니다)
         self.assertEqual(sorted((2 * centre - x, y) for x, y in second), sorted(first))  # 좌우가 같은 모양
-        # 가운데 세로: 16세그먼트 단계에서는 깎이지 않습니다(뾰족한 끝 둘 다 그대로).
+        # 가운데 세로: 16세그먼트 단계에서는 가로에 깎이지 않습니다(뾰족한 끝 둘 다 그대로). 옆은 대각선과 반씩 나눕니다.
         whole = segments.clockwise([style.to_font(x, y) for x, y in segments.bar_corners(segments.SEGMENT_LINES["I"], style.stroke)])
-        self.assertEqual(bar, whole)
+        self.assertEqual((max(y for _, y in bar), min(y for _, y in bar)), (max(y for _, y in whole), min(y for _, y in whole)))
+        self.assertEqual(len(bar), 8)
+        self.assertEqual({point for point in whole if point[0] == centre}, {point for point in bar if point[0] == centre})  # 두 꼭짓점
+        self.assertEqual(sorted((2 * centre - x, y) for x, y in bar), sorted(bar))  # 좌우가 같은 모양
         # 14세그먼트 단계(위 가로는 통짜, 가운데 가로는 나뉨): 위 끝은 위 가로의 가장자리에서 틈만큼 아래로 깎이고, 가운데 쪽 끝은 그대로입니다.
         top = style.to_font(0, segments.SEGMENT_LINES["A"][0][1] + style.stroke / 2 + style.gap)[1]
         self.assertEqual((max(y for _, y in middle[-1]), min(y for _, y in middle[-1])), (top, min(y for _, y in whole)))
@@ -792,7 +800,7 @@ class AsciiTest(unittest.TestCase):
         self.assertEqual(bars, [style.outline("H"), style.outline("M")])
         whole = segments.clockwise([style.to_font(x, y) for x, y in segments.bar_corners(segments.SEGMENT_LINES["H"], style.stroke)])
         self.assertNotEqual(bars[0], whole)
-        # 깎임 순서를 없앤 체계에서는 깎이지 않습니다.
+        # 깎임 순서와 반씩 나누는 상대를 모두 없앤 체계에서는 깎이지 않습니다.
         from han13seg import segsystem
 
         from .test_segsystem import sample
@@ -800,8 +808,18 @@ class AsciiTest(unittest.TestCase):
         data = sample()
         for item in data["system"]["segments"]:
             item["rank"] = 0
+        halved = font.build_font(ascii=font.AsciiGlyphs(segsystem.parse(data), 0))
+        for item in data["system"]["segments"]:
+            item.pop("half", None)
         flat = font.build_font(ascii=font.AsciiGlyphs(segsystem.parse(data), 0))
         self.assertEqual(contours_of(flat, "ascii0078")[0], whole)
+        # 반씩 나누는 상대는 깎임 순서와 무관합니다: 순서를 모두 0으로 해도 대각선과 가운데 세로는 반씩 나눕니다.
+        # (가로에는 깎이지 않으므로 한글의 칸의 윤곽과는 다르고, 깎이지 않은 육각형과도 다릅니다.)
+        only_halved = contours_of(halved, "ascii0078")[0]
+        self.assertNotEqual(only_halved, whole)
+        self.assertNotEqual(only_halved, bars[0])
+        self.assertEqual(len(only_halved), 7)  # 육각형에서 가운데 세로 쪽 옆이 비스듬히 빠집니다
+        self.assertEqual((max(y for _, y in only_halved), min(y for _, y in only_halved)), (max(y for _, y in whole), min(y for _, y in whole)))
 
     def test_the_rule_in_the_file_decides_the_coarse_levels(self):
         from han13seg import segsystem

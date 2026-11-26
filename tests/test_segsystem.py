@@ -63,6 +63,59 @@ class SystemTest(unittest.TestCase):
         self.assertEqual([system.segment(name).rank for name in ("A1", "D2", "G1")], [2, 2, 2])  # 가로를 나눈 조각은 그 사이
         self.assertEqual((system.segment("A").split, system.segment("A1").parent), (2, "A"))
 
+    def test_half_partners_reach_through_the_tree(self):
+        # `half`: 겹치는 자리를 반씩 나누는 상대(막대)의 이름들. 처음 체계에서는 대각선마다 가운데 세로를 적어 두었습니다.
+        system = segsystem.parse(sample()).system
+        self.assertEqual([system.segment(name).half for name in "HJKMIAB"], [("I",), ("I",), ("L",), ("L",), (), (), ()])
+        self.assertEqual({name: others for name, others in segments.SEGMENT_HALF.items()}, {item.id: item.half for item in system.segments if item.half})
+        self.assertEqual((system.lineage("A1"), system.lineage("B")), (["A1", "A"], ["B"]))
+        self.assertEqual(segsystem.MAX_HALF, 8)
+
+        def pairs(system, level, extra=True):
+            visible = system.frontier(level, extra=extra)
+            found = system.half_indices(visible)
+            self.assertEqual(len(found), len(visible))
+            return {item.id: [visible[other].id for other in found[index]] for index, item in enumerate(visible) if found[index]}
+
+        # 쌍은 한쪽에만 적어도 양쪽에서 찾아집니다. 어느 단계에서나 같습니다(대각선과 가운데 세로는 나뉘지 않습니다).
+        expected = {"H": ["I"], "I": ["H", "J"], "J": ["I"], "K": ["L"], "L": ["K", "M"], "M": ["L"]}
+        self.assertEqual([pairs(system, level) for level in range(3)], [expected] * 3)
+        self.assertEqual(pairs(system, 2, extra=False), expected)
+
+        def changed(name, half):
+            data = sample()
+            next(item for item in data["system"]["segments"] if item["id"] == name)["half"] = half
+            return segsystem.parse(data).system
+
+        # 적힌 이름은 그 세그먼트의 조각도 가리킵니다: 오른쪽 세로에 위 가로를 적으면, 위 가로가 나뉜 단계에서는 두 조각이 상대입니다.
+        named = changed("B", ["A"])
+        self.assertEqual(pairs(named, 0)["B"], ["A"])
+        self.assertEqual(pairs(named, 2)["B"], ["A1", "A2"])
+        self.assertEqual((pairs(named, 2)["A1"], pairs(named, 2)["A2"]), (["B"], ["B"]))
+        # 세그먼트에 적은 것은 그 조각에도 걸립니다: 위 가로에 오른쪽 세로를 적어도 같은 쌍입니다.
+        declared = changed("A", ["B"])
+        self.assertEqual([pairs(declared, level) for level in range(3)], [pairs(named, level) for level in range(3)])
+        # 조각에 적으면 그 조각만입니다. 조각이 보이지 않는 단계에서는 쌍이 없습니다.
+        piece = changed("A2", ["B"])
+        self.assertEqual((pairs(piece, 0).get("B"), pairs(piece, 2)["B"]), (None, ["A2"]))
+        # 뒤에 적힌 세그먼트를 가리켜도 됩니다(대각선 H가 그 뒤의 I를 가리킵니다). 여러 상대도 됩니다.
+        many = changed("B", ["J", "A", "C"])
+        self.assertEqual(many.segment("B").half, ("J", "A", "C"))
+        self.assertEqual(pairs(many, 0)["B"], ["A", "C", "J"])  # 자리 번호의 순서(체계에 적힌 순서)
+        # 추가 묶음을 빼고 봐도 자리 번호는 그때 보이는 것들 사이의 것입니다.
+        self.assertEqual(pairs(many, 0, extra=False)["J"], ["B", "I"])
+        # 쌍은 막대끼리만입니다. (읽을 때 걸러지는 값이지만, 직접 만든 체계로도 그런지 봅니다.)
+        loose = segsystem.SegmentSystem(
+            "",
+            1,
+            (
+                segsystem.Segment("X", "bar", line=((0, 0), (40, 0)), half=("P", "Y")),
+                segsystem.Segment("P", "dot", at=(20, 0), half=("Y",)),
+                segsystem.Segment("Y", "bar", line=((0, 9), (40, 30))),
+            ),
+        )
+        self.assertEqual(loose.half_indices(list(loose.segments)), [[2], [], [0]])
+
     def test_flat_ends_are_read_as_a_pair(self):
         # 파일의 `flat`("start" · "end" · "both")은 (첫 끝, 둘째 끝)이 평평한지로 읽습니다. 적지 않으면 둘 다 뾰족합니다.
         system = segsystem.parse(sample()).system
@@ -328,6 +381,18 @@ class GlyphTest(unittest.TestCase):
             "평평한 끝이 목록": lambda d: segment(d, "B").update(flat=["end"]),
             "평평한 끝이 없음 값": lambda d: segment(d, "B").update(flat=None),
             "점의 평평한 끝": lambda d: segment(d, "DP").update(flat="end"),
+            "반씩 나누는 상대가 글": lambda d: segment(d, "B").update(half="J"),
+            "반씩 나누는 상대가 빈 목록": lambda d: segment(d, "B").update(half=[]),
+            "반씩 나누는 상대가 없음 값": lambda d: segment(d, "B").update(half=None),
+            "반씩 나누는 상대의 이름이 수": lambda d: segment(d, "B").update(half=[3]),
+            "반씩 나누는 상대가 없는 세그먼트": lambda d: segment(d, "B").update(half=["ZZ"]),
+            "반씩 나누는 상대가 점": lambda d: segment(d, "B").update(half=["DP"]),
+            "반씩 나누는 상대가 자기 자신": lambda d: segment(d, "B").update(half=["B"]),
+            "반씩 나누는 상대가 제 조각": lambda d: segment(d, "A").update(half=["A1"]),
+            "반씩 나누는 상대가 제 어미": lambda d: segment(d, "A1").update(half=["A"]),
+            "반씩 나누는 상대를 겹쳐 적음": lambda d: segment(d, "B").update(half=["J", "J"]),
+            "반씩 나누는 상대가 너무 많음": lambda d: segment(d, "B").update(half=["A", "C", "D", "E", "F", "G", "H", "I", "J"]),
+            "점에 적은 반씩 나누는 상대": lambda d: segment(d, "DP").update(half=["B"]),
             "어미 없음": lambda d: segment(d, "A1").update(parent="ZZ"),
             "점의 조각": lambda d: segment(d, "A1").update(parent="DP"),
             "조각에 추가 묶음": lambda d: segment(d, "A1").update(extra=True),

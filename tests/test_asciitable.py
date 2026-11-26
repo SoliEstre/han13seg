@@ -139,6 +139,11 @@ class GeneratedTableTest(unittest.TestCase):
         self.assertEqual(run.returncode, 0, (run.stdout + run.stderr)[-400:])
 
 
+def text_of(test, data) -> str:
+    """그 정본으로 만든 표의 글."""
+    return load_generator().render({17: test.source(data)})
+
+
 class GeneratorTest(unittest.TestCase):
     """생성 스크립트 자체. 지어낸 글리프로 시험합니다."""
 
@@ -243,7 +248,7 @@ class GeneratorTest(unittest.TestCase):
         data = sample(exportedAt=EXPORTED_AT)
         # 처음 체계에 없는 항목(늦게 나타나는 세그먼트 · 소수 좌표)도 그대로 옮겨져야 합니다.
         data["system"]["segments"].append({"id": "Z9", "kind": "dot", "at": [50.5, 90], "weight": 0.45, "rank": 3, "from": 1})
-        data["system"]["segments"].append({"id": "Y", "kind": "bar", "line": [[30, 100.25], [70, 140]], "extra": True, "from": 2, "flat": "both"})
+        data["system"]["segments"].append({"id": "Y", "kind": "bar", "line": [[30, 100.25], [70, 140]], "extra": True, "from": 2, "flat": "both", "half": ["L", "A2"]})
         parsed = segsystem.parse(data)
         self.assertEqual(parsed.system.counts(), [(13, 2), (15, 2), (17, 3)])
         built = asciitable._build(17, self.tables({17: self.source(data)})[17])
@@ -253,6 +258,10 @@ class GeneratorTest(unittest.TestCase):
         halves = {name + side: flat for name in "ADG" for side, flat in (("1", (False, True)), ("2", (True, False)))}
         self.assertEqual(flats, {**halves, "Y": (True, True)})
         self.assertEqual(built.level, 2)
+        # 반씩 나누는 상대도 그대로 옮겨집니다(적은 세그먼트에만, 적은 순서대로).
+        halves = {item.id: item.half for item in built.glyphs.system.segments if item.half}
+        self.assertEqual(halves, {"H": ("I",), "J": ("I",), "K": ("L",), "M": ("L",), "Y": ("L", "A2")})
+        self.assertEqual(text_of(self, data).count('"half": ['), 5)
 
     def test_output_is_deterministic(self):
         path = self.source(sample(exportedAt=EXPORTED_AT))

@@ -66,6 +66,8 @@ def default_system() -> dict:
         item = {"id": name, "kind": "bar", "line": [list(start), list(end)]}
         if segments.SEGMENT_RANK[name]:
             item["rank"] = segments.SEGMENT_RANK[name]  # 겹칠 때 깎이는 순서
+        if name in segments.SEGMENT_HALF:
+            item["half"] = list(segments.SEGMENT_HALF[name])  # 겹치는 자리를 반씩 나누는 상대 (대각선과 가운데 세로)
         items.append(item)
         if name in SPLITS:
             item["split"] = SPLITS[name]
@@ -89,7 +91,8 @@ def default_system() -> dict:
     # 남아 이어져 보입니다. 점과 꼬리가 따로 떨어져 있으면 세미콜론처럼 읽힙니다.
     # 중심선을 점의 가운데가 아니라 그 절반 자리에서 시작하는 까닭: 막대의 가운데가 상대의 도형 안에 있으면 "가로질러
     # 놓인 것"으로 보고 깎지 않습니다. 점은 굵기를 따라 커지므로, 중심선이 점의 가운데에서 시작하면 굵은 굵기에서
-    # 꼬리의 가운데가 점 안에 들어가 깎이지 않습니다.
+    # 꼬리의 가운데가 점 안에 들어가 깎이지 않습니다. 절반 자리에서 시작하면 세 단계를 모두 그릴 수 있는 굵기(28까지)에서는
+    # 언제나 깎입니다. (13세그먼트 단계만은 더 굵게도 그릴 수 있는데, 굵기 32쯤부터는 꼬리가 깎이지 않고 점과 겹칩니다.)
     reach_x, reach_y = TAIL_REACH
     items.append(
         {

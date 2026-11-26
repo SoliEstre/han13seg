@@ -49,7 +49,7 @@ const A = 0x41, B = 0x42, DOT = 0x2e;
 // 13개의 뿌리만 남긴 체계 (자르기 전)
 function rootsOnly() {
   const segments = DATA.system.segments.filter(seg => seg.parent == null && !seg.extra)
-    .map(seg => Object.assign({id: seg.id, kind: seg.kind, line: seg.line}, seg.rank ? {rank: seg.rank} : {}));
+    .map(seg => Object.assign({id: seg.id, kind: seg.kind, line: seg.line}, seg.rank ? {rank: seg.rank} : {}, seg.half ? {half: seg.half} : {}));
   return C.normalizeDoc({system: {name: '', levels: 3, inset: DATA.system.inset, segments}, glyphs: {}});
 }
 
@@ -549,7 +549,7 @@ const drawn = (seg, thickness, gap) => C.barPolygon(C.setBack(seg.line, C.flatEn
 check('겹치는 세그먼트는 깎임 순서가 큰 쪽이 깎여, 어느 단계에서도 겹치지 않습니다', () => {
   const system = fresh().system, stroke = DATA.style.stroke, gap = DATA.style.gap;
   for (let level = 0; level < system.levels; level++) {
-    const visible = C.frontier(system, level, true), outlines = C.outlinesOf(visible, stroke, gap);
+    const visible = C.frontier(system, level, true), outlines = C.outlinesOf(visible, stroke, gap, system);
     const bars = visible.filter(seg => seg.kind === 'bar');
     for (let i = 0; i < bars.length; i++) for (let j = i + 1; j < bars.length; j++) {
       if (overlapByEdges(outlines.get(bars[i].id), outlines.get(bars[j].id))) return `${level + 1}단계에서 ${bars[i].id}와 ${bars[j].id}가 겹칩니다`;
@@ -562,12 +562,12 @@ check('겹치는 세그먼트는 깎임 순서가 큰 쪽이 깎여, 어느 단�
     if (outlines.get('DP') !== null) return '점의 윤곽은 null이어야 합니다';
   }
   // 가는 굵기에서는 아무것도 깎이지 않습니다. 평평한 끝이 틈의 절반만큼 물러날 뿐입니다.
-  const thin = C.outlinesOf(C.frontier(system, 2, true), 8, gap);
+  const thin = C.outlinesOf(C.frontier(system, 2, true), 8, gap, system);
   return all(...C.frontier(system, 2, false).map(seg => eq(thin.get(seg.id), drawn(seg, 8, gap))));
 });
 check('가로가 통짜이면 가운데 세로가 깎이고, 둘로 나뉘면 그 조각이 가운데 세로의 뾰족한 끝에 파입니다', () => {
   const system = fresh().system, stroke = DATA.style.stroke, gap = DATA.style.gap, half = stroke / 2;
-  const at = level => C.outlinesOf(C.frontier(system, level, true), stroke, gap);
+  const at = level => C.outlinesOf(C.frontier(system, level, true), stroke, gap, system);
   const ys = (level, id) => at(level).get(id).map(point => point[1]);
   const span = (level, id) => [Math.min(...ys(level, id)), Math.max(...ys(level, id))];
   const map = C.segmentMap(system), a = map.get('A').line[0][1], d = map.get('D').line[0][1], g = map.get('G').line[0][1];
@@ -590,8 +590,11 @@ check('가로가 통짜이면 가운데 세로가 깎이고, 둘로 나뉘면 �
     eq(span(0, 'I'), [a + half + gap, g - half - gap]), eq(span(0, 'L'), [g + half + gap, d - half - gap]),
     // 14세그먼트: 가운데 가로만 나뉨 → 가운데 쪽 끝은 뾰족한 그대로, 바깥쪽 끝은 깎입니다.
     eq(span(1, 'I'), [a + half + gap, tips('I')[1]]), eq(span(1, 'L'), [tips('L')[0], d - half - gap]),
-    // 16세그먼트: 셋 다 나뉨 → 가운데 세로는 깎이지 않습니다. 위에서 아래까지 이어져 보입니다.
-    eq(fine.get('I'), whole('I')), eq(fine.get('L'), whole('L')),
+    // 16세그먼트: 셋 다 나뉨 → 가운데 세로의 뾰족한 끝이 둘 다 그대로입니다. 위에서 아래까지 이어져 보입니다.
+    eq(span(2, 'I'), tips('I')), eq(span(2, 'L'), tips('L')),
+    // (옆은 대각선과 반씩 나눕니다: 가로 없이 대각선 둘과만 놓고 깎은 것과 같은 윤곽입니다.)
+    eq(fine.get('I'), C.outlinesOf(['H', 'I', 'J'].map(id => map.get(id)), stroke, gap, system).get('I')),
+    eq(fine.get('L'), C.outlinesOf(['K', 'L', 'M'].map(id => map.get(id)), stroke, gap, system).get('L')),
     // 조각 사이에는 틈이 있습니다(다른 세그먼트 사이와 같은 틈). 체계의 좌표는 맞닿은 채입니다.
     eq(map.get('A1').line[1], map.get('A2').line[0]),
     eq(Math.max(...a1.map(point => point[0])), middle - gap / 2), eq(Math.min(...fine.get('A2').map(point => point[0])), middle + gap / 2),
@@ -692,10 +695,11 @@ check('깎고 나면 거의 남지 않는 세그먼트를 알려 줍니다', () 
   const moved = C.updateSegment(fresh(), 'G', {rank: 2}); // 가운데 가로가 가운데 세로에 자리를 내주면 가는 조각만 남습니다
   return all(
     eq(typeof style.minKept, 'number'),
-    eq(C.wornOut(visible, style.stroke, style.gap, style.minKept), []),
-    eq(C.wornOut(visible, style.stroke, 12, style.minKept), ['H', 'J', 'K', 'M', 'CM']), // 틈이 크면 쉼표의 꼬리도 점에 깎여 남지 않습니다
-    eq(C.wornOut(C.frontier(fresh().system, 0, false), style.stroke, 12, style.minKept), ['H', 'J', 'K', 'M']),
-    eq(C.wornOut(C.frontier(moved.system, 0, true), style.stroke, style.gap, style.minKept), ['G']),
+    eq(C.wornOut(visible, style.stroke, style.gap, style.minKept, fresh().system), []),
+    eq(C.wornOut(visible, style.stroke, 12, style.minKept, fresh().system), ['H', 'J', 'K', 'M', 'CM']), // 틈이 크면 쉼표의 꼬리도 점에 깎여 남지 않습니다
+    eq(C.wornOut(C.frontier(fresh().system, 0, false), style.stroke, 12, style.minKept, fresh().system), ['H', 'J', 'K', 'M']),
+    eq(C.wornOut(C.frontier(fresh().system, 0, false), style.stroke, 11, style.minKept, fresh().system), []), // 대각선은 가운데 세로와 반씩 나누므로 틈 11까지는 남습니다
+    eq(C.wornOut(C.frontier(moved.system, 0, true), style.stroke, style.gap, style.minKept, moved.system), ['G']),
   );
 });
 check('체계의 이름은 글자 단위로 60자까지입니다', () => {
@@ -797,6 +801,76 @@ check('지금의 체계가 처음 체계와 같은지 알 수 있습니다', () 
     eq(same(again(start, zeroed)), true),
     // 처음 체계로 되돌리면 글리프는 남고 체계는 같아집니다
     eq(same(C.normalizeDoc({system: DATA.system, glyphs: C.toggle(old, A, 'A1', 'any').glyphs, bare: {}})), true),
+  );
+});
+check('반씩 나누는 상대: 깎임 순서와 무관하게, 겹치는 자리를 둘 사이에서 가릅니다', () => {
+  const start = fresh(), stroke = DATA.style.stroke, gap = DATA.style.gap;
+  const halfOf = (doc, id) => C.segmentMap(doc.system).get(id).half;
+  const drawn = (doc, level, id) => C.outlinesOf(C.frontier(doc.system, level, true), stroke, gap, doc.system).get(id);
+  const area = polygon => Math.abs(polygon.reduce((sum, p, i) => sum + p[0] * polygon[(i + 1) % polygon.length][1] - polygon[(i + 1) % polygon.length][0] * p[1], 0)) / 2;
+  const plain = ['H', 'J', 'K', 'M'].reduce((made, id) => C.updateSegment(made, id, {half: []}), start); // 반씩 나누지 않는 체계(깎임 순서대로만)
+  const pairs = (doc, level, withSystem) => {
+    const visible = C.frontier(doc.system, level, false);
+    return Object.fromEntries(C.halfIndices(visible, withSystem ? doc.system : undefined).map((list, index) => [visible[index].id, list.map(other => visible[other].id)]).filter(([, list]) => list.length));
+  };
+  const cutH = C.cut(C.setInset(start, 4), 'H', 0.5, 2), cutI = C.cut(C.setInset(start, 4), 'I', 0.5, 2);
+  const raw = change => Object.assign(C.exportSystem(start, 'now'), {segments: C.exportSystem(start, 'now').segments.map(seg => (seg.id === 'H' ? Object.assign({}, seg, change) : seg))});
+  return all(
+    // 처음 체계: 대각선마다 가운데 세로를 상대로 적어 두었습니다. 쌍은 한쪽에만 적어도 양쪽에서 찾아집니다.
+    eq(['H', 'J', 'K', 'M'].map(id => halfOf(start, id)), [['I'], ['I'], ['L'], ['L']]), eq([halfOf(start, 'I'), halfOf(start, 'A')], [undefined, undefined]),
+    eq(pairs(start, 0, true), {H: ['I'], I: ['H', 'J'], J: ['I'], K: ['L'], L: ['K', 'M'], M: ['L']}),
+    // 반씩 나누면 대각선은 덜 깎이고, 가운데 세로가 그만큼 내줍니다. 적지 않으면 깎임 순서대로(가운데 세로는 그대로)입니다.
+    eq(halfOf(plain, 'H'), undefined), // 빈 목록을 주면 항목이 없어집니다
+    eq(area(drawn(start, 0, 'H')) > area(drawn(plain, 0, 'H')) * 1.1, true), eq(area(drawn(start, 0, 'I')) < area(drawn(plain, 0, 'I')), true),
+    eq([drawn(plain, 2, 'I').length, drawn(start, 2, 'I').length], [6, 8]), // 16세그먼트 단계: 육각형 그대로 / 양옆이 비스듬히 빠진 팔각형
+    eq(C.sameSystem(plain.system, start.system), false),
+    // 내보낼 때는 적은 세그먼트에만 적고, 다시 읽으면 그대로입니다.
+    eq(C.exportSystem(start, 'now').segments.filter(seg => seg.half !== undefined).map(seg => [seg.id, seg.half]), [['H', ['I']], ['J', ['I']], ['K', ['L']], ['M', ['L']]]),
+    eq(C.importText(JSON.stringify(C.exportSystem(start, 'now')), plain).doc.system, start.system),
+    eq(C.storedDoc(start).system.segments.find(seg => seg.id === 'K').half, ['L']),
+    // 조각에도 걸립니다: 대각선을 자르면 그 조각들이, 가운데 세로를 자르면 그 조각들이 상대가 됩니다(어미까지 따라가 찾습니다).
+    eq(pairs(cutH, 2, true).I, ['H1', 'H2', 'J']), eq([pairs(cutH, 2, true).H1, pairs(cutH, 2, true).H2], [['I'], ['I']]),
+    eq(pairs(cutI, 2, true).H, ['I1', 'I2']), eq(pairs(cutI, 2, true).I2, ['H', 'J']),
+    eq(pairs(cutI, 2, false).H, undefined), // 체계를 주지 않으면 이름 그대로만 봅니다(조각 I1 · I2는 "I"가 아닙니다)
+    eq(pairs(cutI, 0, true), pairs(start, 0, true)), // 자르기 전의 단계에서는 그대로
+    // 닳은 세그먼트를 따질 때도 어미까지 따라가 쌍을 찾습니다: 가운데 세로를 자른 체계에서, 틈이 10이어도 대각선은 그 조각과 반씩 나눠 남습니다.
+    eq(C.wornOut(C.frontier(cutI.system, 2, false), stroke, 10, DATA.style.minKept, cutI.system), []),
+    eq(C.wornOut(C.frontier(cutI.system, 2, false), stroke, 10, DATA.style.minKept), ['H', 'J']), // (체계를 주지 않으면 조각을 상대로 보지 못합니다)
+    // 쌍은 막대끼리만입니다. (검사를 거치지 않은 세그먼트를 직접 넣어 봅니다 — 검사는 점을 가리키는 이름과 점에 적은 이름을 받지 않습니다.)
+    eq(C.halfIndices([
+      {id: 'X', kind: 'bar', line: [[0, 0], [40, 0]], half: ['P', 'Y']}, {id: 'P', kind: 'dot', at: [20, 0], half: ['Y']}, {id: 'Y', kind: 'bar', line: [[0, 9], [40, 30]]},
+    ]), [[2], [], [0]]),
+    eq(area(drawn(cutH, 2, 'H2')) < area(C.barPolygon(C.segmentMap(cutH.system).get('H2').line, stroke)), true),
+    // 가운데 세로는 대각선을 자르기 전과 같은 모양입니다(조각의 끝점을 소수 둘째 자리로 맞추므로 0.05 안에서).
+    eq(drawn(cutH, 2, 'I').length, drawn(start, 2, 'I').length),
+    eq(drawn(cutH, 2, 'I').every((point, index) => Math.hypot(point[0] - drawn(start, 2, 'I')[index][0], point[1] - drawn(start, 2, 'I')[index][1]) < 0.05), true),
+    // 이름을 바꾸면 따라오고, 지우거나 점으로 바꾸면 그 세그먼트를 가리키던 것이 없어집니다.
+    eq(halfOf(C.renameSegment(start, 'I', 'IX'), 'H'), ['IX']), eq(halfOf(C.renameSegment(start, 'H', 'HX'), 'HX'), ['I']),
+    eq(['K', 'M'].map(id => halfOf(C.removeSegment(start, 'L'), id)), [undefined, undefined]),
+    eq(['H', 'J'].map(id => halfOf(C.toDot(start, 'I'), id)), [undefined, undefined]), eq(halfOf(C.toDot(start, 'H'), 'H'), undefined),
+    eq(halfOf(C.unsplit(C.updateSegment(cutI, 'H', {half: ['I1']}), 'I', 'any'), 'H'), undefined), // 조각을 없애면 그 조각을 가리키던 것도
+    eq(halfOf(C.updateSegment(start, 'B', {half: ['J', 'H']}), 'B'), ['J', 'H']),
+    // 고칠 때는 잘못 적은 이름을 조용히 버리지 않고 알려 줍니다.
+    throws(() => C.updateSegment(start, 'H', {half: ['ZZ']}), '이 체계의 막대가 아닙니다'),
+    throws(() => C.updateSegment(start, 'H', {half: ['DP']}), '이 체계의 막대가 아닙니다'),
+    throws(() => C.updateSegment(start, 'H', {half: ['H']}), '자기 자신'),
+    throws(() => C.updateSegment(start, 'A', {half: ['A1']}), '자기 자신'), throws(() => C.updateSegment(start, 'A1', {half: ['A']}), '자기 자신'),
+    throws(() => C.updateSegment(start, 'H', {half: ['I', 'I']}), '겹쳐 적었습니다'),
+    throws(() => C.updateSegment(start, 'H', {half: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'I', 'J']}), '개까지입니다'),
+    throws(() => C.updateSegment(start, 'H', {half: 'I'}), '이름의 목록'),
+    throws(() => C.updateSegment(start, 'DP', {half: ['I']}), '막대가 아닙니다'),
+    // 불러올 때는 다듬어 받습니다: 없는 이름 · 점 · 자기 자신 · 겹쳐 적은 이름을 빼고, 남는 것이 없으면 항목을 지웁니다.
+    eq(C.segmentMap(C.normalizeSystem(raw({half: ['I', 'ZZ', 'DP', 'H', 'I', 'F']}))).get('H').half, ['I', 'F']),
+    eq(C.segmentMap(C.normalizeSystem(raw({half: ['ZZ']}))).get('H').half, undefined),
+    eq(C.segmentMap(C.normalizeSystem(raw({half: null}))).get('H').half, undefined),
+    throws(() => C.normalizeSystem(raw({half: 'I'})), '반씩 나누는 상대'), // 목록의 꼴이 아니면 받지 않습니다
+    throws(() => C.checkSystem(Object.assign({}, start.system, {segments: start.system.segments.map(seg => (seg.id === 'H' ? Object.assign({}, seg, {half: []}) : seg))})), '반씩 나누는 상대'),
+    throws(() => C.checkSystem(Object.assign({}, start.system, {segments: start.system.segments.map(seg => (seg.id === 'DP' ? Object.assign({}, seg, {half: ['I']}) : seg))})), '반씩 나누는 상대'),
+    throws(() => C.checkSystem(Object.assign({}, start.system, {segments: start.system.segments.map(seg => (seg.id === 'A1' ? Object.assign({}, seg, {half: ['A']}) : seg))})), '자기 자신'),
+    // 검사는 다듬지 않습니다: 없는 세그먼트나 점을 가리키면 받지 않습니다(불러올 때와 고칠 때는 그 전에 다듬거나 알려 줍니다).
+    throws(() => C.checkSystem(Object.assign({}, start.system, {segments: start.system.segments.map(seg => (seg.id === 'H' ? Object.assign({}, seg, {half: ['ZZ']}) : seg))})), '이 체계의 막대가 아닙니다'),
+    throws(() => C.checkSystem(Object.assign({}, start.system, {segments: start.system.segments.map(seg => (seg.id === 'H' ? Object.assign({}, seg, {half: ['I', 'DP']}) : seg))})), '이 체계의 막대가 아닙니다'),
+    throws(() => C.checkSystem(Object.assign({}, start.system, {segments: start.system.segments.map(seg => (seg.id === 'H' ? Object.assign({}, seg, {half: ['I', 'I']}) : seg))})), '반씩 나누는 상대'),
   );
 });
 check('점도 깎임 순서를 가지고, 고칠 수 있습니다', () => {
@@ -922,7 +996,7 @@ for (let code = 0xAC00; code <= 0xD7A3; code++) syllables.push(C.hangulKeys(Stri
 const facts = {
   data: DATA,
   // 한글의 13개 세그먼트를 함께 그릴 때의 윤곽 (겹치는 쪽을 깎은 것)
-  polygons: Object.fromEntries(C.outlinesOf(Array.from(DATA.hangul.bits).map(letter => C.segmentMap(system).get(letter)), DATA.style.stroke, DATA.style.gap)),
+  polygons: Object.fromEntries(C.outlinesOf(Array.from(DATA.hangul.bits).map(letter => C.segmentMap(system).get(letter)), DATA.style.stroke, DATA.style.gap, system)),
   // 체계를 고치고 글리프를 몇 개 정한 뒤 내보낸 것 (Python의 segsystem이 읽어 표를 다시 계산해 봅니다)
   export: (() => {
     let doc = C.cut(C.setInset(fresh(), 3), 'B', 0.4, 2);
@@ -989,9 +1063,24 @@ const facts = {
   // 깎기 계산의 갈림길마다 (테스트가 넘겨준 경우들)
   trimCases: TRIM_CASES.map(item => C.trimOutlines(item.shapes, item.gap)),
   // 처음 체계의 단계마다(추가 묶음 포함), 보이는 세그먼트의 이름과 깎은 윤곽 — 폰트가 같은 파일을 읽어 같은 도형을 내야 합니다
-  levels: [0, 1, 2].map(level => Array.from(C.outlinesOf(C.frontier(system, level, true), DATA.style.stroke, DATA.style.gap))),
+  levels: [0, 1, 2].map(level => Array.from(C.outlinesOf(C.frontier(system, level, true), DATA.style.stroke, DATA.style.gap, system))),
+  // 반씩 나누는 쌍을 어미까지 따라가 찾는 일: 대각선과 가운데 세로를 자르고, 바깥 세로 하나에도 상대를 적은 체계에서
+  // (Python의 판독 모듈이 같은 쌍을 찾고, 같은 윤곽을 내야 합니다)
+  halves: (() => {
+    let doc = C.cut(C.setInset(fresh(), 4), 'H', 0.5, 2);
+    doc = C.cut(doc, 'I', 0.5, 2);
+    doc = C.updateSegment(doc, 'B', {half: ['J', 'A']});
+    return {
+      system: C.exportSystem(doc, 'now'),
+      levels: [0, 1, 2].map(level => {
+        const visible = C.frontier(doc.system, level, true);
+        return C.halfIndices(visible, doc.system).map((list, index) => [visible[index].id, list.map(other => visible[other].id)]);
+      }),
+      outlines: [0, 1, 2].map(level => Array.from(C.outlinesOf(C.frontier(doc.system, level, true), DATA.style.stroke, DATA.style.gap, doc.system))),
+    };
+  })(),
   // 틈을 키워 가며: 처음 13개 세그먼트 가운데 깎고 나면 거의 남지 않는 것
-  worn: Object.fromEntries([0, 1.5, 6, 8, 9, 12, 20].map(gap => [gap, C.wornOut(C.frontier(system, 0, false), DATA.style.stroke, gap, DATA.style.minKept)])),
+  worn: Object.fromEntries([0, 1.5, 6, 8, 11, 11.5, 12, 20].map(gap => [gap, C.wornOut(C.frontier(system, 0, false), DATA.style.stroke, gap, DATA.style.minKept, system)])),
   syllables: syllables.join('|'),
   loose: Array.from({length: 0x3164 - 0x3131}, (_, n) => C.hangulKeys(String.fromCharCode(0x3131 + n), DATA.hangul.jamo).join('')).join('|'),
   formats: [C.SYSTEM_FORMAT, C.GLYPH_FORMAT],

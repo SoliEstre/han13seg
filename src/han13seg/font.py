@@ -314,10 +314,15 @@ SPACE_GONE_GLYPH = "spacegone"  # 마침표 · 쉼표 바로 앞의 빈 칸이 �
 
 def _ascii_outlines(ascii_set: AsciiGlyphs, style: SegmentStyle) -> dict[str, list[Point] | _Dot]:
     """그 단계에서 보이는 세그먼트의 윤곽(폰트 좌표). 겹치는 쪽을 깎은 것입니다. 이름의 순서는 체계에 적힌 순서."""
-    visible = ascii_set.glyphs.system.frontier(ascii_set.resolved_level, extra=ascii_set.extras)
+    system = ascii_set.glyphs.system
+    visible = system.frontier(ascii_set.resolved_level, extra=ascii_set.extras)
+    halves = system.half_indices(visible)
     shapes = [
-        {"kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight, "rank": item.rank, "flat": item.flat}
-        for item in visible
+        {
+            "kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight,
+            "rank": item.rank, "flat": item.flat, "half": halves[index],
+        }  # fmt: skip
+        for index, item in enumerate(visible)
     ]
     result: dict[str, list[Point] | _Dot] = {}
     for item, shape, outline in zip(visible, shapes, trim_outlines(shapes, style.gap)):

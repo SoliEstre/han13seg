@@ -60,6 +60,7 @@ def page_data() -> dict:
         },
         # 겹칠 때 어느 세그먼트가 깎이는지 (숫자가 큰 쪽이 깎입니다)
         "rank": dict(segments.SEGMENT_RANK),
+        "half": {name: list(others) for name, others in segments.SEGMENT_HALF.items()},
         "limits": {
             "maxStroke": segments.MAX_STROKE,
             "maxAdvance": segments.MAX_ADVANCE,

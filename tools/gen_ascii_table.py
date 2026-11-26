@@ -70,6 +70,8 @@ def _segment(item) -> str:
         parts.append('"extra": True')
     if item.start != 0:
         parts.append(f'"from": {item.start!r}')
+    if item.half:  # 반씩 나누는 상대. 이름은 판독 모듈이 검사한 값입니다
+        parts.append('"half": [' + ", ".join(f'"{other}"' for other in item.half) + "]")
     return "{" + ", ".join(parts) + "}"
 
 

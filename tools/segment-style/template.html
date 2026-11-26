@@ -256,6 +256,33 @@ function touchesCircle(polygon, cx, cy, radius) {
 // — 그런 자리에서 결과가 계산의 마지막 자리에 따라 갈리지 않게 합니다 (Python의 segments.CLEARLY_MORE와 같은 값).
 const CLEARLY_MORE = 1 + 1e-9;
 const ROOT_HALF = Math.sqrt(0.5); // 뾰족한 끝의 비스듬한 변은 중심선과 45°를 이룹니다
+// 막대의 두 긴 변 가운데 점 toward를 마주 보는 쪽: [변 위의 한 점 x · y, 변의 방향 x · y, 막대 안쪽을 가리키는 법선 x · y].
+// 그 점이 막대의 띠(중심선을 길게 늘인 것) 안에 있으면 마주 보는 변이 없습니다(null).
+function facingEdge(line, half, toward) {
+  const [[x0, y0], [x1, y1]] = line;
+  const length = lengthOf(x1 - x0, y1 - y0);
+  const ux = (x1 - x0) / length, uy = (y1 - y0) / length, nx = -uy, ny = ux;
+  const side = (toward[0] - x0) * nx + (toward[1] - y0) * ny;
+  if (Math.abs(side) <= half) return null;
+  const sign = side > 0 ? 1 : -1;
+  return [x0 + sign * nx * half, y0 + sign * ny * half, ux, uy, -sign * nx, -sign * ny];
+}
+// 두 막대가 겹치는 자리를 반씩 나누는 직선: [지나는 점 x · y, 첫 막대 쪽을 가리키는 단위 법선 x · y].
+// 두 막대의 마주 보는 긴 변이 만나는 점을 지나고, 두 변 사이(겹치는 쐐기)를 가릅니다. 한쪽의 가운데가 상대의 띠 안에
+// 있거나(가로질러 놓인 배치) 두 변이 나란하면 나눌 수 없습니다(null).
+function halfLine(first, firstHalf, second, secondHalf) {
+  const one = facingEdge(first, firstHalf, [(second[0][0] + second[1][0]) / 2, (second[0][1] + second[1][1]) / 2]);
+  const two = facingEdge(second, secondHalf, [(first[0][0] + first[1][0]) / 2, (first[0][1] + first[1][1]) / 2]);
+  if (one === null || two === null) return null;
+  const [px, py, ux, uy, ix, iy] = one, [qx, qy, vx, vy, jx, jy] = two;
+  const cross = ux * vy - uy * vx;
+  if (Math.abs(cross) < 1e-9) return null;
+  const t = ((qx - px) * vy - (qy - py) * vx) / cross;
+  const mx = ix - jx, my = iy - jy; // 두 안쪽 법선의 차: 가르는 직선에 수직이고, 첫 막대 쪽을 가리킵니다
+  const size = lengthOf(mx, my);
+  if (size < 1e-9) return null;
+  return [px + ux * t, py + uy * t, mx / size, my / size];
+}
 // 그릴 때의 중심선: 평평한 끝은 틈의 절반만큼 물러납니다. 남는 길이가 없으면 null입니다.
 // 평평한 끝은 통짜 막대를 나눈 자리입니다. 체계에는 두 조각의 끝점이 같은 자리로 적혀 있고(맞닿음), 그릴 때 저마다
 // 절반씩 물러나 그 사이에 다른 세그먼트 사이와 같은 틈이 생깁니다.
@@ -273,7 +300,8 @@ function keptArea(polygon, cut) {
   return clipped.length >= 3 ? Math.abs(shoelace(clipped)) : 0;
 }
 // 겹치는 세그먼트를 깎은 윤곽들. 막대마다 윤곽을, 점은 null을 돌려줍니다(점은 깎지 않습니다).
-//   shapes: {kind: 'bar', line, thickness, rank, flat?} 또는 {kind: 'dot', at, thickness, rank}
+//   shapes: {kind: 'bar', line, thickness, rank, flat?, half?} 또는 {kind: 'dot', at, thickness, rank}
+//           (half: 반씩 나누는 상대들의 자리 번호. 한쪽에만 적어도 됩니다)
 // 순서(rank)가 큰 막대는, 순서가 작은 세그먼트 가운데 깎기 전의 도형이 겹치는 것마다 직선 하나로 잘립니다.
 // 막대의 가운데가 있는 쪽이 남습니다. 자를지와 어느 직선으로 자를지는 깎기 전의 도형으로만 정하므로,
 // 세그먼트를 적은 순서와 무관합니다.
@@ -286,6 +314,8 @@ function keptArea(polygon, cut) {
 //     조각이 가운데 세로의 뾰족한 끝에 파이는 자리). 모서리만 비스듬히 깎입니다.
 //   - 여럿을 쓸 수 있으면 막대가 가장 많이 남는 쪽을 고릅니다. 거의 같게 남으면 위에 적은 차례에서 앞의 것입니다(CLEARLY_MORE).
 //   - 막대의 가운데가 상대의 도형 안에 있으면(가로질러 놓인 배치) 깎지 않습니다. 이때는 겹침이 남습니다.
+// 반씩 나누는 쌍(half)은 깎임 순서와 무관합니다. 깎기 전의 도형이 겹치면, 두 막대의 마주 보는 긴 변 사이를 가르는
+// 직선(halfLine)에서 양쪽이 gap의 절반씩 물러납니다. 나눌 수 없는 배치(가로질러 놓였거나 나란한 것)이면 위의 순서대로 깎습니다.
 // 평평한 끝은 깎기 전에 gap의 절반만큼 물러납니다(setBack). 깎이지 않는 막대도 그렇습니다. 위의 "깎기 전의 도형"은
 // 그렇게 물러난 도형입니다.
 // 자르고 나서(또는 물러나고 나서) 남는 것이 없으면 그 막대의 윤곽은 빈 배열입니다.
@@ -293,13 +323,32 @@ function trimOutlines(shapes, gap) {
   const flats = shapes.map(shape => (shape.kind === 'bar' ? flatEnds(shape.flat) : null));
   const lines = shapes.map((shape, index) => (shape.kind === 'bar' ? setBack(shape.line, flats[index], gap) : null));
   const whole = shapes.map((shape, index) => (shape.kind !== 'bar' ? null : (lines[index] === null ? [] : barPolygon(lines[index], shape.thickness, shape.flat))));
+  // 반씩 나누는 쌍마다 가르는 직선을 한 번만 구합니다(자리 번호가 작은 쪽을 첫 막대로). 두 막대가 같은 직선을 씁니다.
+  const halves = new Map(), shared = new Set();
+  shapes.forEach((shape, index) => {
+    for (const otherIndex of (shape.kind === 'bar' && shape.half) || []) {
+      if (typeof otherIndex !== 'number' || !Number.isInteger(otherIndex) || otherIndex < 0 || otherIndex >= shapes.length) continue; // 없는 자리 번호는 없는 것으로 봅니다
+      const low = Math.min(index, otherIndex), high = Math.max(index, otherIndex), key = low + ':' + high;
+      if (low === high || halves.has(key) || !whole[low] || !whole[low].length || !whole[high] || !whole[high].length) continue;
+      const line = convexOverlap(whole[low], whole[high]) ? halfLine(lines[low], shapes[low].thickness / 2, lines[high], shapes[high].thickness / 2) : null;
+      halves.set(key, line);
+      if (line !== null) { shared.add(low); shared.add(high); }
+    }
+  });
   return shapes.map((shape, index) => {
     let polygon = whole[index];
-    if (polygon === null || !polygon.length || !(shape.rank > 0)) return polygon; // 점 · 물러나고 남지 않은 막대 · 깎이지 않는 막대
+    if (polygon === null || !polygon.length || (!(shape.rank > 0) && !shared.has(index))) return polygon; // 점 · 남지 않은 막대 · 깎이지 않는 막대
     const mx = (lines[index][0][0] + lines[index][1][0]) / 2, my = (lines[index][0][1] + lines[index][1][1]) / 2;
     const cuts = [];
     shapes.forEach((other, otherIndex) => {
-      if (otherIndex === index || other.rank >= shape.rank) return;
+      if (otherIndex === index) return;
+      const line = halves.get(Math.min(index, otherIndex) + ':' + Math.max(index, otherIndex));
+      if (line) { // 반씩 나누는 상대: 가르는 직선에서 틈의 절반만큼
+        const side = index < otherIndex ? 1 : -1;
+        cuts.push([line[0], line[1], side * line[2], side * line[3], gap / 2]);
+        return;
+      }
+      if (other.rank >= shape.rank) return;
       const half = other.thickness / 2;
       if (other.kind === 'bar') {
         if (!whole[otherIndex].length || !convexOverlap(polygon, whole[otherIndex])) return;
@@ -352,7 +401,8 @@ function layout(style) {
   const key = style.stroke + '|' + style.gap;
   if (!layoutCache.has(key)) {
     if (layoutCache.size > 300) layoutCache.clear();
-    const shapes = SEGMENTS.map(name => ({kind: 'bar', line: DATA.lines[name], thickness: style.stroke, rank: DATA.rank[name]}));
+    const shapes = SEGMENTS.map(name => ({kind: 'bar', line: DATA.lines[name], thickness: style.stroke, rank: DATA.rank[name],
+      half: (DATA.half[name] || []).map(other => SEGMENTS.indexOf(other))})); // 반씩 나누는 상대(대각선과 가운데 세로)
     layoutCache.set(key, trimOutlines(shapes, style.gap));
   }
   return layoutCache.get(key);

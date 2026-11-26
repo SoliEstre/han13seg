@@ -101,6 +101,29 @@ class GeneratorTest(unittest.TestCase):
             generator.CORE = original
 
 
+def shapes_of(system, visible, style) -> list[dict]:
+    """판독 모듈이 읽은 세그먼트들을 깎기에 넘기는 꼴로 (폰트 빌더가 하는 것과 같습니다)."""
+    halves = system.half_indices(visible)
+    return [
+        {
+            "kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight,
+            "rank": item.rank, "flat": item.flat, "half": halves[index],
+        }  # fmt: skip
+        for index, item in enumerate(visible)
+    ]
+
+
+def _drawable(system, stroke: float) -> bool:
+    """그 굵기에서 체계의 모든 단계를 그릴 수 있는가 (깎고 나서 거의 남지 않는 막대가 없는가)."""
+    style = SegmentStyle(stroke=stroke, advance=max(580, stroke * 30))
+    for level in range(system.levels):
+        visible = system.frontier(level, extra=True)
+        for item, outline in zip(visible, segments.trim_outlines(shapes_of(system, visible, style), style.gap)):
+            if item.kind == "bar" and segments.too_little_left(item.line, style.stroke * item.weight, outline, item.flat):
+                return False
+    return True
+
+
 def _accepted(stroke: float) -> bool:
     """그 굵기로 세그먼트의 모양을 만들 수 있는가 (너무 굵으면 깎고도 겹쳐 거절됩니다)."""
     try:
@@ -248,7 +271,11 @@ class PageDataTest(unittest.TestCase):
         cx, cy = dot["at"]
         (sx, sy), (ex, ey) = tail["line"]
         middle = math.hypot((sx + ex) / 2 - cx, (sy + ey) / 2 - cy)
-        widest = max(stroke for stroke in range(1, 100) if _accepted(stroke))  # 폰트가 받는 가장 굵은 굵기(정수)
+        # 처음 체계의 세 단계를 모두 그릴 수 있는 가장 굵은 굵기(정수)까지는 그렇습니다. (그보다 굵으면 14 · 16세그먼트 단계는
+        # 가로의 조각이 거의 남지 않아 만들 수 없습니다. 13세그먼트 단계만은 더 굵게도 만들 수 있는데, 굵기 32쯤부터는 꼬리의
+        # 가운데가 점 안에 들어가 깎이지 않고 점과 겹칩니다.)
+        widest = max(stroke for stroke in range(1, 100) if _accepted(stroke) and _drawable(segsystem.parse_system(system), stroke))
+        self.assertEqual(widest, 28)
         self.assertGreater(middle, (widest + 1) * dot["weight"] / 2)
         for stroke in (12, 18, 24, widest):
             style = SegmentStyle(stroke=stroke, advance=max(580, stroke * 30))
@@ -312,33 +339,53 @@ class CoreScriptTest(unittest.TestCase):
         for level, theirs in enumerate(levels):
             visible = system.frontier(level, extra=True)
             self.assertEqual([name for name, _ in theirs], [item.id for item in visible], level)
-            shapes = [
-                {"kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight, "rank": item.rank, "flat": item.flat}
-                for item in visible
-            ]
-            assert_same_outlines(self, [outline for _, outline in theirs], segments.trim_outlines(shapes, style.gap), level)
+            assert_same_outlines(self, [outline for _, outline in theirs], segments.trim_outlines(shapes_of(system, visible, style), style.gap), level)
             flat_seen += [(level, name, len(outline)) for (name, outline), item in zip(theirs, visible) if any(item.flat)]
         # 평평한 끝을 가진 조각: 위 · 아래 가로의 조각은 모서리 하나가 파여 점 여섯, 가운데 가로의 조각은 위아래로 파여 점 일곱.
         self.assertEqual(
             flat_seen,
             [(1, "G1", 7), (1, "G2", 7), (2, "A1", 6), (2, "A2", 6), (2, "D1", 6), (2, "D2", 6), (2, "G1", 7), (2, "G2", 7)],
         )
-        # 가운데 세로: 가로가 통짜인 쪽만 깎입니다. 16세그먼트 단계에서는 깎이지 않은 육각형입니다.
+        # 가운데 세로: 가로가 통짜인 쪽만 깎입니다. 16세그먼트 단계에서는 뾰족한 끝이 둘 다 그대로입니다
+        # (옆은 대각선과 반씩 나눕니다 — 그래서 점이 여섯이 아니라 여덟입니다).
         fine = dict(levels[2])
         for name in ("I", "L"):
-            assert_same_outlines(self, [fine[name]], [segments.bar_corners(system.segment(name).line, style.stroke)], name)
+            whole = segments.bar_corners(system.segment(name).line, style.stroke)
+            self.assertEqual(len(fine[name]), 8, name)
+            for edge in (min, max):
+                self.assertAlmostEqual(edge(y for _, y in fine[name]), edge(y for _, y in whole), msg=name)
+
+    def test_half_pairs_are_found_like_the_reader_finds_them(self):
+        # 반씩 나누는 상대는 세그먼트의 조각에도 걸리고, 적힌 이름은 그 세그먼트의 조각도 가리킵니다. 작업대와 판독 모듈이
+        # 같은 쌍을 찾고, 같은 윤곽을 내야 합니다. (대각선 하나와 가운데 세로를 자르고, 바깥 세로에도 상대를 적은 체계)
+        facts, style = self.result["facts"]["halves"], SegmentStyle()
+        system = segsystem.parse_system(facts["system"])
+        self.assertEqual(system.segment("B").half, ("J", "A"))
+        self.assertEqual(system.segment("H").half, ("I",))
+        self.assertEqual((system.segment("H1").half, system.segment("I1").half), ((), ()))  # 조각에는 따로 적지 않습니다
+        seen = set()
+        for level, (pairs, outlines) in enumerate(zip(facts["levels"], facts["outlines"])):
+            visible = system.frontier(level, extra=True)
+            ours = system.half_indices(visible)
+            self.assertEqual(pairs, [[item.id, [visible[other].id for other in ours[index]]] for index, item in enumerate(visible)], level)
+            assert_same_outlines(self, [outline for _, outline in outlines], segments.trim_outlines(shapes_of(system, visible, style), style.gap), level)
+            seen.update((name, other) for name, others in pairs for other in others)
+        # 어미까지 따라가 찾은 쌍들: 자른 대각선의 조각과 가운데 세로의 조각, 바깥 세로와 대각선.
+        for pair in (("H1", "I1"), ("I2", "H2"), ("J", "I1"), ("I", "H"), ("B", "J"), ("J", "B"), ("B", "A1"), ("A", "B")):
+            self.assertIn(pair, seen)
+        self.assertNotIn(("H1", "H2"), seen)
+        self.assertNotIn(("DP", "CM"), seen)
 
     def test_worn_out_segments_agree_with_the_python_side(self):
         # "깎고 나면 거의 남지 않는다"의 판정이 양쪽에서 같습니다.
         style = SegmentStyle()
         worn = self.result["facts"]["worn"]
-        self.assertEqual(sorted(map(float, worn)), [0, 1.5, 6, 8, 9, 12, 20])
+        self.assertEqual(sorted(map(float, worn)), [0, 1.5, 6, 8, 11, 11.5, 12, 20])
         for gap, names in worn.items():
-            shapes = [{"kind": "bar", "line": line, "thickness": style.stroke, "rank": segments.SEGMENT_RANK[name]} for name, line in SEGMENT_LINES.items()]
-            outlines = segments.trim_outlines(shapes, float(gap))
+            outlines = segments.trim_outlines(segments.segment_shapes(style.stroke), float(gap))
             expected = [name for name, outline in zip(SEGMENT_LINES, outlines) if segments.too_little_left(SEGMENT_LINES[name], style.stroke, outline)]
             self.assertEqual(names, expected, gap)
-            self.assertEqual(bool(names), float(gap) >= 9, gap)  # 기본 두께에서는 틈 9부터 만들 수 없습니다
+            self.assertEqual(bool(names), float(gap) >= 11.5, gap)  # 기본 두께에서는 틈 11.5부터 만들 수 없습니다
 
     def test_every_check_passes(self):
         checks = self.result["checks"]

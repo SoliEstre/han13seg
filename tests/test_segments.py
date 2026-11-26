@@ -38,11 +38,13 @@ SEGMENT_SIDE = {
 
 # 깎기 계산의 갈림길을 하나씩 지나는 경우들. 같은 계산이 세 곳(Python · 조정 도구 · 작업대)에 있어서,
 # 세 곳의 결과를 이 목록으로 맞춰 봅니다. 값은 JSON으로 넘길 수 있게 목록으로 적습니다.
-def _bar(x0, y0, x1, y1, thickness, rank, flat=None):
-    """막대. `flat`은 (첫 끝, 둘째 끝)이 평평한지입니다 — 적지 않으면 둘 다 뾰족합니다."""
+def _bar(x0, y0, x1, y1, thickness, rank, flat=None, half=None):
+    """막대. `flat`은 (첫 끝, 둘째 끝)이 평평한지입니다 — 적지 않으면 둘 다 뾰족합니다. `half`는 반씩 나누는 상대의 자리 번호들."""
     shape = {"kind": "bar", "line": [[x0, y0], [x1, y1]], "thickness": thickness, "rank": rank}
     if flat is not None:
         shape["flat"] = list(flat)
+    if half is not None:
+        shape["half"] = list(half)
     return shape
 
 
@@ -110,12 +112,37 @@ TRIM_CASES = [
     # 비스듬한 막대의 평평한 끝과 긴 변이 만나는 모서리를 지나는 세로선에, 가로 막대가 좌우로 똑같이 걸쳐 있습니다.
     {"label": "두 방향이 똑같이 남는 막대", "gap": 4,
      "shapes": [_bar(22, 38, 39, 55, 14, 0, (False, True)), _bar(19 - 4.5 * 2**0.5, 60, 59 - 4.5 * 2**0.5, 60, 8, 1)]},
+    # 반씩 나누는 쌍: 깎임 순서와 무관하게, 마주 보는 두 긴 변 사이를 가르는 직선에서 양쪽이 틈의 절반씩 물러납니다.
+    {"label": "반씩 나누는 세로와 대각선", "gap": 1.5, "shapes": [_bar(50, 22, 50, 75, 18, 1), _bar(24, 26, 39, 70, 18, 3, half=[0])]},
+    {"label": "반씩 나누는 세로와 두 대각선", "gap": 1.5,
+     "shapes": [_bar(24, 26, 39, 70, 18, 3), _bar(50, 22, 50, 75, 18, 1, half=[0, 2]), _bar(76, 26, 61, 70, 18, 3)]},
+    {"label": "순서가 같아도 반씩 나누는 두 막대", "gap": 1.5, "shapes": [_bar(50, 22, 50, 75, 18, 2, half=[1]), _bar(24, 26, 39, 70, 18, 2)]},
+    {"label": "순서가 0이어도 반씩 나누는 두 막대", "gap": 2, "shapes": [_bar(50, 22, 50, 75, 18, 0), _bar(24, 26, 39, 70, 18, 0, half=[0])]},
+    {"label": "양쪽에 다 적은 반씩 쌍", "gap": 1.5, "shapes": [_bar(50, 22, 50, 75, 18, 2, half=[1]), _bar(24, 26, 39, 70, 18, 2, half=[0])]},
+    # 반씩 나눌 수 없는 배치: 겹치지 않으면 그대로, 가로질러 놓였거나 나란하면 깎임 순서대로입니다.
+    # (한쪽의 가운데가 상대의 띠 안에 있으면 그쪽에는 마주 보는 변이 없습니다. 가로 막대의 가운데 (20, 0)이 비스듬한 막대의 띠 안입니다.)
+    {"label": "한쪽의 가운데가 상대의 띠 안에 있는 반씩 쌍", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 2, half=[1]), _bar(20, 5, 60, 25, 18, 3)]},
+    # 띠의 가장자리 위에 꼭 놓인 가운데 (30, 9)도 "안"입니다: 마주 보는 변이 없어 반씩 나누지 않고, 순서대로는 가로질러 놓인 것이라 그대로입니다.
+    {"label": "한쪽의 가운데가 상대의 띠의 가장자리 위에 놓인 반씩 쌍", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 1, half=[1]), _bar(20, -11, 40, 29, 6, 2)]},
+    {"label": "겹치지 않는 반씩 쌍", "gap": 1.5, "shapes": [_BASE, _bar(0, 40, 40, 40, 18, 1, half=[0])]},
+    {"label": "가로질러 놓인 반씩 쌍", "gap": 1.5, "shapes": [_bar(20, -30, 20, 30, 6, 2, half=[1]), _BASE]},
+    {"label": "나란히 겹친 반씩 쌍", "gap": 1.5, "shapes": [_BASE, _bar(10, 12, 60, 12, 10, 1, half=[0])]},
+    # 반씩 나누는 상대가 점이거나, 자기 자신이거나, 물러나서 남지 않은 막대이면 없는 것과 같습니다.
+    {"label": "반씩 나누는 상대가 점인 막대", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 1, half=[1, 0]), _dot(44, 0, 18, 0)]},
+    {"label": "반씩 나누는 상대가 남지 않은 막대", "gap": 1.5, "shapes": [_bar(0, 0, 1.5, 0, 6, 0, (True, True)), _bar(-10, 2, 10, 4, 4, 1, half=[0])]},
+    # 자리 번호가 없는 자리이거나 수가 아니면 적지 않은 것과 같습니다(깎임 순서대로).
+    {"label": "반씩 나누는 상대의 자리 번호가 없는 자리인 막대", "gap": 1.5,
+     "shapes": [_bar(50, 22, 50, 75, 18, 1), _bar(24, 26, 39, 70, 18, 3, half=[2, -1, 7, 0.5, True, False])]},
+    # 반씩 나누는 쌍과 순서대로 깎는 상대가 함께 있을 때: 둘 다 적용됩니다.
+    {"label": "반씩 나누고 또 깎이는 대각선", "gap": 1.5,
+     "shapes": [_bar(22, 12, 78, 12, 18, 0), _bar(50, 22, 50, 75, 18, 1), _bar(24, 26, 39, 70, 18, 3, half=[1]), _bar(22, 86, 78, 86, 18, 0)]},
     # 적은 순서를 뒤집은 것: 결과는 같아야 합니다.
     {"label": "세 순서가 이어진 막대 (거꾸로 적은 것)", "gap": 1, "shapes": [_bar(34, 8, 60, 30, 8, 3), _bar(30, -20, 30, 40, 10, 1), _BASE]},
 ]
 UNCUT_CASES = {
     "가운데가 뾰족한 끝 안에 있는 막대", "가로질러 놓인 막대", "순서가 같은 두 막대", "막대의 가운데를 덮은 점", "순서가 높은 점은 깎지 않습니다",
     "물러나면 남지 않는 막대", "물러나면 남지 않는, 깎이는 쪽의 막대",  # 물러나서 없어진 것이지, 깎인 것이 아닙니다
+    "겹치지 않는 반씩 쌍", "가로질러 놓인 반씩 쌍", "반씩 나누는 상대가 남지 않은 막대", "한쪽의 가운데가 상대의 띠의 가장자리 위에 놓인 반씩 쌍",
     "가운데가 띠의 가장자리 위에 놓인 막대", "가운데가 평평한 끝 위에 놓인 막대", "가운데가 뾰족한 끝의 변 위에 놓인 막대",
     "가운데가 평평한 둘째 끝 위에 놓인 막대", "가운데가 점의 가장자리 위에 놓인 막대",
 }  # fmt: skip
@@ -258,22 +285,60 @@ class GeometryTest(unittest.TestCase):
 
     def test_trimmed_segments_fill_the_room_between_their_neighbours(self):
         # 깎인 세그먼트는 이웃한 세그먼트의 가장자리에서 틈만큼 물러난 자리까지 찹니다.
-        # (가로 이웃 둘의 중심선 x, 세로 이웃 둘의 중심선 y). None은 그 방향으로는 깎이지 않는다는 뜻입니다.
+        # (바깥쪽 세로 이웃의 중심선 x와 그것이 왼쪽인지, 세로 이웃 둘의 중심선 y). None은 그 방향으로는 깎이지 않는다는 뜻입니다.
+        # 대각선의 가운데 쪽(가운데 세로 쪽)은 깎이는 것이 아니라 가운데 세로와 반씩 나눕니다 — 아래의 다른 테스트가 봅니다.
         rooms = {
-            "H": ("F", "I", "A", "G"), "J": ("I", "B", "A", "G"), "K": ("E", "L", "G", "D"), "M": ("L", "C", "G", "D"),
+            "H": ("F", True, "A", "G"), "J": ("B", False, "A", "G"), "K": ("E", True, "G", "D"), "M": ("C", False, "G", "D"),
             "I": (None, None, "A", "G"), "L": (None, None, "G", "D"),
         }  # fmt: skip
         # (굵기가 가늘어 이웃에 닿지 않는 방향은 깎이지 않으므로, 네 방향 모두 닿는 굵기로 봅니다.)
         for stroke, gap in ((18.0, 1.5), (18.0, 0.0), (20.0, 2.5)):
             style = SegmentStyle(stroke=stroke, advance=700, gap=gap)
             margin = stroke / 2 + gap
-            for segment, (left, right, top, bottom) in rooms.items():
+            for segment, (outer, on_left, top, bottom) in rooms.items():
                 xs, ys = [x for x, _ in style.outline(segment)], [y for _, y in style.outline(segment)]
-                if left:
-                    self.assertEqual(min(xs), style.to_font(SEGMENT_LINES[left][0][0] + margin, 0)[0], (segment, stroke, gap))
-                    self.assertEqual(max(xs), style.to_font(SEGMENT_LINES[right][0][0] - margin, 0)[0], (segment, stroke, gap))
+                if outer and on_left:
+                    self.assertEqual(min(xs), style.to_font(SEGMENT_LINES[outer][0][0] + margin, 0)[0], (segment, stroke, gap))
+                elif outer:
+                    self.assertEqual(max(xs), style.to_font(SEGMENT_LINES[outer][0][0] - margin, 0)[0], (segment, stroke, gap))
                 self.assertEqual(max(ys), style.to_font(0, SEGMENT_LINES[top][0][1] + margin)[1], (segment, stroke, gap))
                 self.assertEqual(min(ys), style.to_font(0, SEGMENT_LINES[bottom][0][1] - margin)[1], (segment, stroke, gap))
+
+    def test_diagonals_and_the_middle_uprights_meet_halfway(self):
+        # 대각선과 가운데 세로가 겹치는 자리는 한쪽만 깎지 않고 둘 사이에서 가릅니다(`SEGMENT_HALF`).
+        # 가운데 세로가 대각선을 다 깎으면 대각선이 가운데에서 가늘어지고, 대각선에 다 내주면 가운데 세로가 뾰족해집니다.
+        self.assertEqual(segments.SEGMENT_HALF, {"H": ("I",), "J": ("I",), "K": ("L",), "M": ("L",)})
+        names = list(SEGMENT_LINES)
+        shapes = segments.segment_shapes(18.0)
+        self.assertEqual([shape["half"] for shape in shapes], [[names.index(other) for other in segments.SEGMENT_HALF.get(name, ())] for name in names])
+        self.assertEqual([(shape["rank"], shape["thickness"]) for shape in shapes], [(segments.SEGMENT_RANK[name], 18.0) for name in names])
+        halved = dict(zip(names, segments.trim_outlines(shapes, 1.5)))
+        ranked = dict(zip(names, segments.trim_outlines([dict(shape, half=[]) for shape in shapes], 1.5)))  # 깎임 순서대로만
+        area = lambda outline: half_area(list(outline))  # noqa: E731
+        for diagonal, upright in (("H", "I"), ("J", "I"), ("K", "L"), ("M", "L")):
+            self.assertGreater(area(halved[diagonal]), area(ranked[diagonal]) * 1.1, diagonal)  # 대각선은 덜 깎이고
+            self.assertLess(area(halved[upright]), area(ranked[upright]), upright)  # 가운데 세로가 그만큼 내줍니다
+            # 가르는 직선: 가운데 세로의 옆 변과 대각선의 긴 변이 만나는 점을 지납니다. 양쪽이 틈의 절반씩 물러납니다.
+            low, high = sorted((names.index(diagonal), names.index(upright)))
+            x, y, nx, ny = segments._half_line(SEGMENT_LINES[names[low]], 9, SEGMENT_LINES[names[high]], 9)
+            for name, side in ((names[low], 1), (names[high], -1)):
+                reach = [side * ((px - x) * nx + (py - y) * ny) for px, py in halved[name]]
+                self.assertAlmostEqual(min(reach), 0.75, msg=name)
+        self.assertGreater(area(halved["I"]), 0.8 * area(ranked["I"]))  # 가운데 세로는 조금만 내줍니다(가운데 쪽으로 갈수록 좁아집니다)
+        self.assertEqual({name for name in names if halved[name] != ranked[name]}, set("HIJKLM"))
+        # 좌우 · 위아래가 같은 모양입니다.
+        flip = lambda outline, across, down: sorted((round(100 - x if across else x, 9), round(172 - y if down else y, 9)) for x, y in outline)  # noqa: E731
+        self.assertEqual(flip(halved["J"], True, False), flip(halved["H"], False, False))
+        self.assertEqual(flip(halved["K"], False, True), flip(halved["H"], False, False))
+        self.assertEqual(flip(halved["M"], True, True), flip(halved["H"], False, False))
+        self.assertEqual(flip(halved["I"], True, False), flip(halved["I"], False, False))
+        self.assertEqual(flip(halved["L"], False, True), flip(halved["I"], False, False))
+        # 가늘어서 겹치지 않으면 아무것도 나누지 않습니다.
+        thin = segments.segment_shapes(8.0)
+        self.assertEqual(segments.trim_outlines(thin, 1.5), [segments.bar_corners(shape["line"], 8.0) for shape in thin])
+        # 폰트의 윤곽도 같은 계산에서 나옵니다.
+        style = SegmentStyle()
+        self.assertEqual(style.outline("H"), segments.clockwise(segments._tidy([style.to_font(px, py) for px, py in halved["H"]])))
 
     def test_very_thick_frame_segments_still_overlap(self):
         # 순서가 같은 세그먼트끼리는 깎지 않습니다. 아주 굵으면 8자 테두리의 모서리가 겹칩니다.
@@ -302,10 +367,13 @@ class GeometryTest(unittest.TestCase):
         whole = {case["label"]: whole_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
         self.assertEqual(len(results), len(TRIM_CASES))  # 이름이 겹치지 않습니다
         self.assertEqual({label for label in results if results[label] == whole[label]}, UNCUT_CASES)
-        self.assertEqual(len(TRIM_CASES) - len(UNCUT_CASES), 29)  # 나머지는 깎입니다
+        self.assertEqual(len(TRIM_CASES) - len(UNCUT_CASES), 39)  # 나머지는 깎입니다
         self.assertEqual(
             [label for label in results if [] in results[label]],
-            ["깎고 나면 남지 않는 막대", "남지 않은 뒤에 또 겹치는 상대", "물러나면 남지 않는 막대", "물러나면 남지 않는, 깎이는 쪽의 막대", "실오라기만 남는 막대"],
+            [
+                "깎고 나면 남지 않는 막대", "남지 않은 뒤에 또 겹치는 상대", "물러나면 남지 않는 막대", "물러나면 남지 않는, 깎이는 쪽의 막대",
+                "실오라기만 남는 막대", "반씩 나누는 상대가 남지 않은 막대",
+            ],  # fmt: skip
         )
         self.assertTrue(any(None in outlines for outlines in results.values()))
         # 세 순서가 이어진 경우: 가운데 순서도, 마지막 순서도 깎입니다.
@@ -469,6 +537,107 @@ class GeometryTest(unittest.TestCase):
         self.assertAlmostEqual((nose[0] + nose[1]) / 2, 86)
         self.assertLess(nose[1] - nose[0], 1.5)
 
+    def test_half_pairs_split_the_overlap_between_them(self):
+        results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
+        cases = {case["label"]: case for case in TRIM_CASES}
+        gap = 1.5
+
+        def unit(x, y):
+            size = math.hypot(x, y)
+            return (x / size, y / size)
+
+        # 세로 막대(중심선 x = 50, 두께 18)의 왼쪽 변은 x = 41. 대각선 (24,26)–(39,70)의 오른쪽 변과 만나는 점을 지나고,
+        # 두 변의 안쪽 법선의 차에 수직인 직선이 둘을 가릅니다. 대각선은 그 왼쪽, 세로 막대는 오른쪽이 남습니다.
+        dx, dy = unit(39 - 24, 70 - 26)
+        edge = (24 + dy * 9, 26 - dx * 9)  # 대각선의 오른쪽 변 위의 한 점
+        meet = (41, edge[1] + (41 - edge[0]) / dx * dy)
+        normal = unit(-dy - 1, dx - 0)  # (대각선의 안쪽 법선) − (세로 막대의 안쪽 법선 (1, 0)): 대각선 쪽을 가리킵니다
+        along = lambda point: (point[0] - meet[0]) * normal[0] + (point[1] - meet[1]) * normal[1]  # noqa: E731
+        upright, diagonal = results["반씩 나누는 세로와 대각선"]
+        whole = whole_outlines(cases["반씩 나누는 세로와 대각선"]["shapes"], gap)
+        for outline, before, side in ((diagonal, whole[1], 1), (upright, whole[0], -1)):
+            self.assertLess(half_area(outline), half_area(before))  # 둘 다 내줍니다
+            reach = [side * along(point) for point in outline]
+            self.assertAlmostEqual(min(reach), gap / 2)  # 가르는 직선에서 틈의 절반만큼
+            self.assertEqual(sum(1 for value in reach if abs(value - gap / 2) < 1e-9), 2)  # 잘린 변 하나
+        self.assertEqual(len(upright), 7)  # 육각형에서 한쪽 옆이 비스듬히 빠집니다
+        # 두 잘린 변 사이가 꼭 틈입니다. 깎임 순서대로였다면 세로 막대는 그대로이고 대각선만 x ≤ 41 − 1.5로 잘렸을 것입니다.
+        self.assertGreater(max(x for x, _ in diagonal), 41 - gap)
+        self.assertGreater(min(x for x, y in upright if y > 60), 41)
+        ranked = segments.trim_outlines([dict(shape, half=[]) for shape in cases["반씩 나누는 세로와 대각선"]["shapes"]], gap)
+        self.assertEqual(ranked[0], whole[0])
+        self.assertAlmostEqual(max(x for x, _ in ranked[1]), 41 - gap)
+        self.assertEqual(results["반씩 나누는 상대의 자리 번호가 없는 자리인 막대"], ranked)  # 없는 자리 번호는 없는 것으로 봅니다
+        whole_index = dict(cases["반씩 나누는 세로와 대각선"]["shapes"][1], half=[0.0])  # 2.0처럼 적힌 정수는 정수입니다
+        self.assertEqual(segments.trim_outlines([cases["반씩 나누는 세로와 대각선"]["shapes"][0], whole_index], gap), [upright, diagonal])
+        self.assertEqual([segments._is_index(value, 3) for value in (0, 2, 3, -1, 1.0, 1.5, True, "1", None)], [True, True, False, False, True, False, False, False, False])
+        self.assertGreater(half_area(diagonal), half_area(ranked[1]))  # 대각선은 덜 깎입니다
+        # 대각선이 양쪽에서 오면 세로 막대는 양쪽을 내줍니다. 좌우가 같은 모양입니다.
+        left, middle, right = results["반씩 나누는 세로와 두 대각선"]
+        self.assertEqual(len(middle), 8)
+        mirror = lambda outline: sorted((round(100 - x, 9), round(y, 9)) for x, y in outline)  # noqa: E731
+        plain = lambda outline: sorted((round(x, 9), round(y, 9)) for x, y in outline)  # noqa: E731
+        self.assertEqual(mirror(middle), plain(middle))
+        self.assertEqual(mirror(right), plain(left))
+        self.assertEqual(plain(left), plain(diagonal))
+        # 깎임 순서와 무관합니다: 순서가 같아도, 0이어도, 어느 쪽에 적어도, 양쪽에 다 적어도 같은 직선으로 나뉩니다.
+        once, twice, zero = results["순서가 같아도 반씩 나누는 두 막대"], results["양쪽에 다 적은 반씩 쌍"], results["순서가 0이어도 반씩 나누는 두 막대"]
+        self.assertEqual(once, [upright, diagonal])
+        self.assertEqual(twice, [upright, diagonal])
+        self.assertEqual(zero, segments.trim_outlines(cases["반씩 나누는 세로와 대각선"]["shapes"], 2))  # 틈만 다릅니다
+        self.assertNotEqual(zero, once)
+        # 나눌 수 없는 배치는 깎임 순서대로: 겹치지 않거나 가로질러 놓였으면 그대로, 나란히 겹쳤으면 긴 변에 나란히.
+        for label in ("겹치지 않는 반씩 쌍", "가로질러 놓인 반씩 쌍", "한쪽의 가운데가 상대의 띠의 가장자리 위에 놓인 반씩 쌍"):
+            self.assertEqual(results[label], whole_outlines(cases[label]["shapes"], gap), label)
+        # (가장자리를 조금이라도 벗어나면 반씩 나눕니다.)
+        edge = cases["한쪽의 가운데가 상대의 띠의 가장자리 위에 놓인 반씩 쌍"]["shapes"]
+        nudged = segments.trim_outlines([edge[0], _bar(20, -10.5, 40, 29.5, 6, 2)], gap)
+        self.assertNotEqual(nudged, whole_outlines([edge[0], _bar(20, -10.5, 40, 29.5, 6, 2)], gap))
+        level, leaning = results["한쪽의 가운데가 상대의 띠 안에 있는 반씩 쌍"]
+        self.assertEqual(level, segments.bar_corners(((0, 0), (40, 0)), 18))
+        self.assertEqual([level, leaning], results["순서가 다른 두 막대"])  # 반씩이라고 적지 않은 것과 같습니다
+        base, beside = results["나란히 겹친 반씩 쌍"]
+        self.assertEqual(base, segments.bar_corners(((0, 0), (40, 0)), 18))
+        self.assertAlmostEqual(min(y for _, y in beside), 9 + gap)
+        # 상대가 점이면 점은 점대로(순서대로) 깎고, 자기 자신은 상대가 아닙니다. 남지 않은 막대와는 나누지 않습니다.
+        self.assertEqual(results["반씩 나누는 상대가 점인 막대"], segments.trim_outlines([_bar(0, 0, 40, 0, 18, 1), _dot(44, 0, 18, 0)], gap))
+        self.assertEqual(results["반씩 나누는 상대가 남지 않은 막대"], [[], segments.bar_corners(((-10, 2), (10, 4)), 4)])
+        # 반씩 나누는 것과 순서대로 깎이는 것은 따로따로 적용됩니다: 대각선은 위아래 가로에는 깎이고, 세로 막대와는 나눕니다.
+        top, bar, slanted, bottom = results["반씩 나누고 또 깎이는 대각선"]
+        self.assertEqual((top, bottom), (segments.bar_corners(((22, 12), (78, 12)), 18), segments.bar_corners(((22, 86), (78, 86)), 18)))
+        self.assertAlmostEqual(min(y for _, y in slanted), 12 + 9 + gap)
+        self.assertAlmostEqual(max(y for _, y in slanted), 86 - 9 - gap)
+        self.assertAlmostEqual(min(side for side in (along(point) for point in slanted)), gap / 2)
+        self.assertAlmostEqual(min(y for _, y in bar), 12 + 9 + gap)  # 세로 막대도 위아래 가로에 깎이고
+        self.assertAlmostEqual(max(-along(point) for point in bar if point[0] < 50 and 30 < point[1] < 75), max(-along(point) for point in bar if point[0] < 50 and 30 < point[1] < 75))
+        self.assertAlmostEqual(min(-along(point) for point in bar), gap / 2)  # 대각선과는 나눕니다
+
+    def test_the_line_between_a_half_pair(self):
+        # 마주 보는 두 긴 변이 만나는 점과, 첫 막대 쪽을 가리키는 법선. 두 막대를 바꿔 넣으면 같은 점에 반대 법선입니다.
+        upright, diagonal = ((50, 22), (50, 75)), ((24, 26), (39, 70))
+        x, y, nx, ny = segments._half_line(upright, 9, diagonal, 9)
+        bx, by, mx, my = segments._half_line(diagonal, 9, upright, 9)
+        self.assertAlmostEqual(x, 41)
+        self.assertTrue(40 < y < 60)
+        for ours, theirs in ((x, bx), (y, by), (nx, -mx), (ny, -my)):
+            self.assertAlmostEqual(ours, theirs)
+        self.assertAlmostEqual(math.hypot(nx, ny), 1)
+        self.assertGreater(nx, 0)  # 세로 막대(오른쪽)를 가리킵니다
+        # 두께가 다르면 변의 자리가 달라집니다.
+        self.assertAlmostEqual(segments._half_line(upright, 5, diagonal, 9)[0], 45)
+        # 가운데가 상대의 띠 안이면(가로질러 놓인 배치) 나눌 수 없습니다. 띠의 가장자리 위도 "안"입니다.
+        self.assertIsNone(segments._half_line(((0, 0), (40, 0)), 9, ((20, -30), (20, 30)), 3))
+        self.assertIsNone(segments._half_line(((0, 0), (40, 0)), 9, ((0, 9), (40, 9)), 3))
+        self.assertIsNone(segments._half_line(((0, 0), (40, 0)), 9, ((30, -4), (60, 6)), 3))  # 둘째 막대의 가운데 (45, 1)이 첫 막대의 띠 안
+        self.assertIsNone(segments._half_line(((30, -4), (60, 6)), 3, ((0, 0), (40, 0)), 9))
+        # 나란한 두 막대는 나눌 직선이 없습니다.
+        self.assertIsNone(segments._half_line(((0, 0), (40, 0)), 9, ((10, 12), (60, 12)), 5))
+        self.assertIsNotNone(segments._half_line(((0, 0), (40, 0)), 9, ((10, 12), (60, 12.5)), 5))
+        # 마주 보는 변: 그 점이 있는 쪽의 긴 변과, 막대 안쪽을 가리키는 법선.
+        self.assertEqual(segments._facing_edge(((0, 0), (40, 0)), 9, (20, 30)), (0, 9, 1, 0, 0, -1))
+        self.assertEqual(segments._facing_edge(((0, 0), (40, 0)), 9, (20, -30)), (0, -9, 1, 0, 0, 1))
+        self.assertIsNone(segments._facing_edge(((0, 0), (40, 0)), 9, (20, 9)))
+
     def test_flat_ends_step_back_half_the_gap(self):
         line = ((0, 0), (40, 0))
         self.assertIs(segments._set_back(line, segments.POINTED, 1.5), line)  # 뾰족한 끝은 그대로입니다
@@ -508,7 +677,10 @@ class GeometryTest(unittest.TestCase):
             shapes = case["shapes"]
             straight = segments.trim_outlines(shapes, case["gap"])
             for order in itertools.permutations(range(len(shapes))):
-                mixed = segments.trim_outlines([shapes[index] for index in order], case["gap"])
+                # 반씩 나누는 상대는 자리 번호로 적으므로, 뒤섞을 때 새 자리 번호로 옮겨 적습니다(없는 자리 번호는 그대로 둡니다).
+                place = lambda other: order.index(int(other)) if segments._is_index(other, len(shapes)) else other  # noqa: E731
+                moved = [dict(shapes[index], half=[place(other) for other in shapes[index]["half"]]) if "half" in shapes[index] else shapes[index] for index in order]
+                mixed = segments.trim_outlines(moved, case["gap"])
                 self.assertEqual([key(item) for item in mixed], [key(straight[index]) for index in order], (case["label"], order))
                 checked += 1
         self.assertGreater(checked, 50)
@@ -585,15 +757,19 @@ class GeometryTest(unittest.TestCase):
 
     def test_styles_that_trim_a_segment_away_are_refused(self):
         # 틈이나 두께가 커서, 겹치는 쪽을 깎고 나면 대각선이 거의 남지 않는 값입니다.
-        worn = ({"gap": 9}, {"gap": 9.5}, {"gap": 10}, {"gap": 20}, {"stroke": 32, "advance": 1000}, {"stroke": 34.5, "advance": 1000}, {"stroke": 35, "advance": 1000})
+        worn = ({"gap": 11.5}, {"gap": 12}, {"gap": 15}, {"gap": 20}, {"stroke": 34.75, "advance": 1000}, {"stroke": 35, "advance": 1000}, {"stroke": 36.5, "advance": 1000})
         for values in worn:
             with self.assertRaises(ValueError, msg=str(values)) as caught:
                 SegmentStyle(**values)
             self.assertIn("남지 않습니다", str(caught.exception), values)
-        for values in ({"gap": 8}, {"gap": 8.5}, {"stroke": 30, "advance": 1000}, {"stroke": 30.25, "advance": 1000}, {"stroke": 24, "advance": 700}):
+        for values in ({"gap": 8}, {"gap": 11}, {"gap": 11.25}, {"stroke": 30, "advance": 1000}, {"stroke": 34.5, "advance": 1000}, {"stroke": 24, "advance": 700}):
             self.assertTrue(accepted(**values), values)
-        for values in ({"gap": 8.75}, {"stroke": 30.5, "advance": 1000}):  # 거절이 시작되는 값
+        for values in ({"gap": 11.5}, {"stroke": 34.75, "advance": 1000}):  # 거절이 시작되는 값
             self.assertFalse(accepted(**values), values)
+        # 굵기 34.75부터는 가운데 세로의 가운데가 대각선의 띠 안에 들어가 반씩 나눌 수 없습니다. 깎임 순서대로 깎이면
+        # 대각선이 거의 남지 않습니다.
+        self.assertIsNotNone(segments._half_line(SEGMENT_LINES["H"], 34.5 / 2, SEGMENT_LINES["I"], 34.5 / 2))
+        self.assertIsNone(segments._half_line(SEGMENT_LINES["H"], 34.75 / 2, SEGMENT_LINES["I"], 34.75 / 2))
         self.assertEqual(segments.MIN_KEPT, 0.1)
 
     def test_styles_that_still_overlap_after_trimming_are_refused(self):
@@ -609,11 +785,11 @@ class GeometryTest(unittest.TestCase):
         # 굵기를 키워 가다 한 번 거절되면, 그보다 굵은 값은 모두 거절됩니다(다시 받아들이는 구간이 없습니다).
         verdicts = [accepted(stroke=step / 4, advance=1000) for step in range(8, 4 * 64 + 1)]
         first = verdicts.index(False)
-        self.assertEqual(8 / 4 + first / 4, 30.5)
+        self.assertEqual(8 / 4 + first / 4, 34.75)
         self.assertTrue(all(verdicts[:first]))
         self.assertFalse(any(verdicts[first:]))
         gaps = [accepted(gap=step / 4) for step in range(0, 4 * 20 + 1)]
-        self.assertEqual(gaps.index(False) / 4, 8.75)
+        self.assertEqual(gaps.index(False) / 4, 11.5)
         self.assertFalse(any(gaps[gaps.index(False) :]))
 
     def test_accepted_styles_keep_every_segment_visible_and_apart(self):
@@ -629,7 +805,13 @@ class GeometryTest(unittest.TestCase):
                     full = abs(signed_area(untrimmed(style, name)))
                     self.assertGreaterEqual(abs(signed_area(style.outline(name))), 0.08 * full, (stroke, gap, name))
                 pairs = style.overlapping_pairs()
-                self.assertTrue(all(segments.SEGMENT_RANK[a] == segments.SEGMENT_RANK[b] for a, b in pairs), (stroke, gap, pairs))
+                # 반씩 나누는 쌍은 비스듬한 직선 하나를 사이에 두고 맞닿습니다. 틈이 없으면(0), 폰트 좌표로 옮기며 반올림한 두 변이
+                # 한 단위쯤 겹칠 수 있습니다 — 그런 글리프에는 "윤곽이 겹친다"는 표시가 붙습니다. 틈이 있으면 겹치지 않습니다.
+                halves = {frozenset((name, other)) for name, others in segments.SEGMENT_HALF.items() for other in others}
+                meeting = [pair for pair in pairs if frozenset(pair) in halves]
+                self.assertTrue(all(segments.SEGMENT_RANK[a] == segments.SEGMENT_RANK[b] for a, b in pairs if frozenset((a, b)) not in halves), (stroke, gap, pairs))
+                if gap:
+                    self.assertEqual(meeting, [], (stroke, gap))
                 checked += 1
         self.assertGreater(checked, 60)
 
@@ -700,7 +882,7 @@ class GeometryTest(unittest.TestCase):
             "세로 치수를 넘는 두께": {"stroke": 60, "advance": 2000},
             "음수 디센더": {"descent": -10},
             "깎고 나면 대각선이 남지 않는 틈": {"gap": 12},
-            "깎고 나면 대각선이 남지 않는 두께": {"stroke": 34, "advance": 1000},
+            "깎고 나면 대각선이 남지 않는 두께": {"stroke": 35, "advance": 1000},
         }.items():
             with self.subTest(label):
                 with self.assertRaises(ValueError):
@@ -756,6 +938,7 @@ class StylePageTest(unittest.TestCase):
         self.assertEqual(data["box"], {"left": segments.BOX_LEFT, "right": segments.BOX_RIGHT, "top": segments.BOX_TOP, "bottom": segments.BOX_BOTTOM})
         self.assertEqual(data["limits"], {"maxStroke": segments.MAX_STROKE, "maxAdvance": segments.MAX_ADVANCE, "maxScale": segments.MAX_SCALE, "maxGap": segments.MAX_GAP, "minKept": segments.MIN_KEPT})
         self.assertEqual(data["rank"], segments.SEGMENT_RANK)
+        self.assertEqual(data["half"], {name: list(others) for name, others in segments.SEGMENT_HALF.items()})  # 반씩 나누는 쌍
         self.assertEqual(data["defaults"], {"stroke": style.stroke, "advance": style.advance, "scale": style.scale, "ascent": style.ascent, "descent": style.descent, "gap": style.gap})
         self.assertEqual(data["jamo"]["compound"], dict(jamo.COMPOUND_FINALS))
         self.assertEqual((data["jamo"]["choseong"], data["jamo"]["jungseong"], data["jamo"]["jongseong"]), (jamo.CHOSEONG, jamo.JUNGSEONG, jamo.JONGSEONG))

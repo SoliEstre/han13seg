@@ -132,7 +132,7 @@ function shapes(segs, cls, outlines) {
   }).join('');
   return (bars ? `<path class="${cls}" d="${bars}"/>` : '') + segs.filter(seg => seg.kind === 'dot').map(seg => shape(seg, cls, '', outlines)).join('');
 }
-function outlineMap(segments) { return outlinesOf(segments, STYLE.stroke, STYLE.gap); }
+function outlineMap(segments) { return outlinesOf(segments, STYLE.stroke, STYLE.gap, doc.system); }
 function hangulRoots() {
   return Array.from(HANGUL.bits).map(letter => doc.system.segments.find(seg => seg.id === letter && seg.parent == null));
 }
@@ -297,7 +297,7 @@ function renderDesign() {
 function renderCanvas() {
   const visible = frontier(doc.system, view.level, view.extra);
   const outlines = outlineMap(visible);
-  const worn = wornOut(frontier(doc.system, view.level, true), STYLE.stroke, STYLE.gap, STYLE.minKept); // 폰트처럼 추가 묶음을 넣고 봅니다
+  const worn = wornOut(frontier(doc.system, view.level, true), STYLE.stroke, STYLE.gap, STYLE.minKept, doc.system); // 폰트처럼 추가 묶음을 넣고 봅니다
   $('designNote').textContent = worn.length
     ? `겹치는 쪽을 깎고 나면 거의 남지 않는 세그먼트: ${worn.join(' · ')} — 이 단계는 폰트로 만들 수 없습니다. 자리나 깎임 순서를 고쳐 주세요.`
     : '';
@@ -352,6 +352,9 @@ function propsMarkup(seg, hosts) {
   html += field('깎임 순서', 'rank', seg.kind === 'bar'
     ? 'type="number" min="0" max="9" step="1" title="겹치는 세그먼트끼리는 이 숫자가 큰 쪽이 깎입니다. 0은 깎이지 않습니다"'
     : 'type="number" min="0" max="9" step="1" title="점은 깎이지 않습니다. 이 숫자보다 큰 막대가 이 점에 겹치면 그 막대가 깎입니다"');
+  if (seg.kind === 'bar') {
+    html += field('반씩 나누는 상대', 'half', 'size="14" spellcheck="false" placeholder="없음" title="겹치는 자리를 한쪽만 깎지 않고 둘 사이에서 가를 막대의 이름들(띄어 적습니다). 깎임 순서와 무관합니다. 이 세그먼트의 조각에도 걸리고, 적은 세그먼트의 조각에도 걸립니다"');
+  }
   if (seg.parent == null) {
     html += '<label><input type="checkbox" data-prop="extra"> 추가(+) 묶음</label>';
     html += `<label>나타나는 단계 <select data-prop="from">${levels(0)}</select></label>`;
@@ -389,7 +392,7 @@ function renderProps() {
     const again = focused ? box.querySelector(`[data-prop="${focused}"]`) : null; // focused는 위에서 만든 칸의 이름입니다
     if (again) again.focus();
   }
-  const values = {name: seg.id, weight: seg.weight || 1, rank: seg.rank || 0, flat: seg.flat || 'none', from: seg.from || 0, split: seg.split};
+  const values = {name: seg.id, weight: seg.weight || 1, rank: seg.rank || 0, flat: seg.flat || 'none', from: seg.from || 0, split: seg.split, half: (seg.half || []).join(' ')};
   if (seg.kind === 'bar') Object.assign(values, {x1: seg.line[0][0], y1: seg.line[0][1], x2: seg.line[1][0], y2: seg.line[1][1]});
   else Object.assign(values, {x: seg.at[0], y: seg.at[1]});
   for (const input of box.querySelectorAll('[data-prop]')) {
@@ -566,6 +569,7 @@ $('props').addEventListener('change', event => {
     weight: () => updateSegment(doc, id, {weight: numberIn(target)}),
     rank: () => updateSegment(doc, id, {rank: numberIn(target)}),
     flat: () => updateSegment(doc, id, {flat: target.value}),
+    half: () => updateSegment(doc, id, {half: target.value.split(/[\s,·]+/).filter(Boolean)}),
     extra: () => { if (target.checked) view.extra = true; return updateSegment(doc, id, {extra: target.checked}); },
     from: () => updateSegment(doc, id, {from: numberIn(target)}),
     split: () => updateSegment(doc, id, {split: numberIn(target)}),

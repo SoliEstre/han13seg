@@ -62,6 +62,7 @@ _ID = re.compile(r"[A-Za-z][A-Za-z0-9]{0,5}\Z")
 # 깎임 순서(`rank`)가 생기기 전에 내보낸 파일 — 세그먼트 어디에도 `rank`가 적혀 있지 않은 파일 — 에 주는 순서.
 # 그때의 처음 체계를 지금 그리는 값입니다: 가운데 세로는 1, 대각선은 2, 나머지는 0. 막대에만 주고,
 # 조각은 뿌리의 값을 따릅니다. 작업대는 이제 `rank`를 언제나 적으므로(0도), 새 파일에는 해당하지 않습니다.
+MAX_HALF = 8  # 세그먼트 하나에 적을 수 있는, 반씩 나누는 상대의 수
 LEGACY_RANKS = {"H": 2, "I": 1, "J": 2, "K": 2, "L": 1, "M": 2}
 
 
@@ -106,6 +107,9 @@ class Segment:
     split: int | None = None  # 이 단계부터 조각으로 보입니다
     extra: bool = False  # 추가(+) 묶음
     start: int = 0  # 이 단계부터 나타납니다 (파일의 `from`)
+    # 겹치는 자리를 반씩 나누는 상대(막대)의 이름들. 이 세그먼트의 조각 모두에 걸리고, 적힌 이름은 그 세그먼트와 그 조각
+    # 모두를 가리킵니다. 깎임 순서와 무관합니다(`segments.trim_outlines`).
+    half: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -139,6 +143,31 @@ class SegmentSystem:
     def atoms(self) -> list[str]:
         parents = {item.parent for item in self.segments if item.parent is not None}
         return [item.id for item in self.segments if item.id not in parents]
+
+    def lineage(self, name: str) -> list[str]:
+        """세그먼트와 그 어미들의 이름 (자기 자신부터 뿌리까지)."""
+        out, item = [], self.segment(name)
+        while True:
+            out.append(item.id)
+            if item.parent is None:
+                return out
+            item = self.segment(item.parent)
+
+    def half_indices(self, visible: list[Segment]) -> list[list[int]]:
+        """함께 보이는 세그먼트들 사이의 "반씩 나누는 쌍": 세그먼트마다, 그 상대들이 `visible`에서 놓인 자리 번호.
+
+        세그먼트나 그 어미에 적힌 이름이 상대나 그 어미의 이름이면 쌍입니다. 한쪽에만 적혀 있어도 양쪽에 적힙니다.
+        """
+        names = [set(self.lineage(item.id)) for item in visible]
+        wanted = [{other for name in self.lineage(item.id) for other in self.segment(name).half} for item in visible]
+        return [
+            [
+                other
+                for other in range(len(visible))
+                if other != index and item.kind == "bar" and visible[other].kind == "bar" and (names[other] & wanted[index] or names[index] & wanted[other])
+            ]
+            for index, item in enumerate(visible)
+        ]
 
     def frontier(self, level: int, *, extra: bool = True) -> list[Segment]:
         """어떤 단계에서 보이는 세그먼트들. `extra`가 거짓이면 추가(+) 묶음을 뺍니다."""
@@ -275,10 +304,22 @@ def parse_system(data) -> SegmentSystem:
             split = _whole(split)
             if split is None or not 0 <= split < levels:
                 raise ValueError(f"{name}: 절단 단계가 범위를 벗어납니다")
+        half: tuple[str, ...] = ()
+        if "half" in raw:  # 반씩 나누는 상대: 깎임 순서와 무관하게, 겹치는 자리를 둘 사이에서 가릅니다
+            listed = raw["half"]
+            if (
+                raw["kind"] != "bar"
+                or not isinstance(listed, list)
+                or not 1 <= len(listed) <= MAX_HALF
+                or not all(isinstance(other, str) for other in listed)
+                or len(set(listed)) != len(listed)
+            ):
+                raise ValueError(f"{name}: 반씩 나누는 상대는 막대에만, 서로 다른 세그먼트 이름 {MAX_HALF}개까지의 목록으로 적습니다")
+            half = tuple(listed)
         roots[name] = name if parent is None else roots[parent]
         if legacy and raw["kind"] == "bar":
             rank = LEGACY_RANKS.get(roots[name], 0)
-        seen[name] = Segment(name, raw["kind"], shape.get("line"), shape.get("at"), weight, rank, flat, parent, split, bool(extra), start or 0)
+        seen[name] = Segment(name, raw["kind"], shape.get("line"), shape.get("at"), weight, rank, flat, parent, split, bool(extra), start or 0, half)
     parents = {item.parent for item in seen.values() if item.parent is not None}
     for item in seen.values():
         if (item.id in parents) != (item.split is not None):
@@ -288,7 +329,14 @@ def parse_system(data) -> SegmentSystem:
             if item.split < floor:
                 raise ValueError(f"{item.id}: 절단 단계가 그 세그먼트가 나타나는 단계보다 앞설 수 없습니다")
     name = data.get("name")
-    return SegmentSystem(name[:MAX_NAME] if isinstance(name, str) else "", levels, tuple(seen.values()))
+    system = SegmentSystem(name[:MAX_NAME] if isinstance(name, str) else "", levels, tuple(seen.values()))
+    for item in seen.values():
+        for other in item.half:  # 상대는 뒤에 적힌 세그먼트여도 됩니다
+            if other not in seen or seen[other].kind != "bar":
+                raise ValueError(f"{item.id}: 반씩 나누는 상대 {other}는 이 체계의 막대가 아닙니다")
+            if other in system.lineage(item.id) or item.id in system.lineage(other):
+                raise ValueError(f"{item.id}: 자기 자신이나 자기의 어미 · 조각({other})과는 반씩 나눌 수 없습니다")
+    return system
 
 
 def parse(data) -> SegmentGlyphs:
