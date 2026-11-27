@@ -89,15 +89,13 @@ def _font(args: argparse.Namespace) -> int:
     except ValueError as error:
         print(f"이 값으로는 폰트를 만들 수 없습니다: {error}", file=sys.stderr)
         return 2
-    chosen = [bool(args.ghost or args.ghost_alpha is not None), args.ghost_outline is not None, bool(args.ghost_fill)]
+    chosen = [bool(args.ghost or args.ghost_alpha is not None), args.ghost_outline is not None]
     if sum(chosen) > 1:
-        print("--ghost(--ghost-alpha) · --ghost-outline · --ghost-fill은 하나만 고릅니다 (폰트 하나에 방법 하나)", file=sys.stderr)
+        print("--ghost(--ghost-alpha)와 --ghost-outline은 하나만 고릅니다 (폰트 하나에 방법 하나)", file=sys.stderr)
         return 2
     try:
         if args.ghost_outline is not None:
             ghost = font.GhostOutline(args.ghost_outline)
-        elif args.ghost_fill:
-            ghost = font.GhostFill()
         else:
             ghost = font.GhostLayer(alpha=args.ghost_alpha) if args.ghost_alpha is not None else font.GhostLayer() if args.ghost else None
     except ValueError as error:
@@ -205,7 +203,6 @@ def main(argv: list[str] | None = None) -> int:
     font.add_argument("--ghost", action="store_true", help="꺼진 세그먼트가 옅게 보이는 폰트를 만듭니다 (Han13Seg Ghost)")
     font.add_argument("--ghost-alpha", type=float, metavar="0-1", help="옅은 층의 진하기. 주면 --ghost도 켜집니다 (기본 0.25)")
     font.add_argument("--ghost-outline", type=int, metavar="N", help="꺼진 세그먼트를 굵기 N의 가는 테두리로 그린 폰트를 만듭니다 (폰트 단위. 2나 3. Han13Seg OutlineN)")
-    font.add_argument("--ghost-fill", action="store_true", help="모든 칸에 세그먼트 전부를 그린 폰트를 만듭니다 — 보통 폰트 아래에 옅게 깔아 겹쳐 쓰는 폰트 (Han13Seg All)")
     font.add_argument("--ascii", metavar="FILE", help="한글이 아닌 글자(ASCII)의 글리프를 이 파일에서 읽습니다 (세그먼트 작업대가 내보낸 파일). 기본은 패키지에 든 표")
     font.add_argument("--ascii-level", type=int, metavar="N", help="ASCII를 몇 세그먼트로 그릴지 (13 · 14 · 16). 기본은 16. 파일을 줬을 때의 기본은 그 파일의 가장 세밀한 단계")
     font.add_argument("--ascii-no-extra", action="store_true", help="ASCII를 추가(+) 묶음 없이 그립니다. 마침표 · 쉼표는 그때의 모양을 따로 정해 둔 것으로 그려집니다")

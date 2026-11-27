@@ -139,6 +139,17 @@ TRIM_CASES = [
     # 적은 순서를 뒤집은 것: 결과는 같아야 합니다.
     {"label": "세 순서가 이어진 막대 (거꾸로 적은 것)", "gap": 1, "shapes": [_bar(34, 8, 60, 30, 8, 3), _bar(30, -20, 30, 40, 10, 1), _BASE]},
 ]
+# 반올림한 윤곽의 정리(`_tidy`)를 Python과 조정 도구에서 맞춰 보는 경우들: 같은 점 · 가시(A, B, A) · 한 직선 위에서 되돌아감 ·
+# 나아가는 점 · 처음과 끝이 같은 점 · 넓이 없는 것.
+TIDY_CASES = [
+    [[0, 0], [0, 0], [10, 0], [10, 10], [0, 0]],
+    [[332, 708], [332, 677], [290, 423], [290, 422], [290, 423], [248, 677], [248, 708]],
+    [[290, 397], [332, 143], [332, 112], [248, 112], [248, 143], [290, 397], [290, 398]],
+    [[0, 0], [10, 0], [4, 0], [4, 8]],
+    [[0, 0], [5, 0], [10, 0], [10, 10]],
+    [[1, 1], [2, 2], [1, 1]],
+    [],
+]
 UNCUT_CASES = {
     "가운데가 뾰족한 끝 안에 있는 막대", "가로질러 놓인 막대", "순서가 같은 두 막대", "막대의 가운데를 덮은 점", "순서가 높은 점은 깎지 않습니다",
     "물러나면 남지 않는 막대", "물러나면 남지 않는, 깎이는 쪽의 막대",  # 물러나서 없어진 것이지, 깎인 것이 아닙니다
@@ -822,6 +833,25 @@ class GeometryTest(unittest.TestCase):
         with self.assertRaises(AttributeError):
             thin.stroke = 5  # 값을 바꾸려면 새로 만듭니다
 
+    def test_rounded_outlines_lose_spikes_and_repeated_points(self):
+        # 반올림하면 같은 점을 오가는 가시(A, B, A)나 한 직선 위에서 되돌아가는 꼭짓점이 남을 수 있습니다. 없앱니다.
+        tidy = segments._tidy
+        self.assertEqual(tidy([(0, 0), (0, 0), (10, 0), (10, 10), (0, 0)]), [(0, 0), (10, 0), (10, 10)])
+        self.assertEqual(tidy([(0, 10), (5, 0), (5, -1), (5, 0), (10, 10)]), [(0, 10), (5, 0), (10, 10)])  # 가시
+        self.assertEqual(tidy([(0, 0), (10, 0), (4, 0), (4, 8)]), [(0, 0), (4, 0), (4, 8)])  # 한 직선 위에서 되돌아감
+        self.assertEqual(tidy([(0, 0), (5, 0), (10, 0), (10, 10)]), [(0, 0), (5, 0), (10, 0), (10, 10)])  # 나아가는 점은 둡니다
+        self.assertEqual(tidy([(1, 1), (2, 2), (1, 1)]), [(1, 1), (2, 2)])  # 넓이가 없는 것: 더 줄지 않습니다(호출하는 쪽이 거릅니다)
+        # 한글의 윤곽에는 그런 것이 없습니다(받는 굵기 · 틈을 성기게 훑어서). 있으면 정리 전후가 다릅니다.
+        for stroke in (8, 13.75, 18, 21.5, 24.75):
+            for gap in (0, 0.75, 1.5, 5, 6):
+                try:
+                    style = segments.SegmentStyle(stroke=stroke, gap=gap)
+                except ValueError:
+                    continue
+                for name in SEGMENT_LINES:
+                    points = style.outline(name)
+                    self.assertEqual(len(points), len(set(points)), (stroke, gap, name))
+
     def test_line_thickness_is_half_a_segment(self):
         self.assertEqual(SegmentStyle(stroke=8).line_thickness, 20)
         self.assertEqual(SegmentStyle(stroke=12).line_thickness, 30)
@@ -1003,10 +1033,13 @@ class StylePageScriptTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "input.json"
             payload = {"styles": cls.STYLES, "texts": cls.TEXTS, "values": cls.VALUES, "saved": cls.SAVED, "fallback": cls.FALLBACK, "trims": TRIM_CASES,
-                       "pathStrokes": cls.PATH_STROKES}
+                       "tidies": TIDY_CASES, "pathStrokes": cls.PATH_STROKES}
             path.write_text(json.dumps(payload), encoding="utf-8")
             done = subprocess.run([NODE, str(PARITY_SCRIPT), str(PAGE), str(path)], capture_output=True, text=True, encoding="utf-8", check=True)
         cls.result = json.loads(done.stdout)
+
+    def test_rounded_outlines_are_tidied_like_the_python_side(self):
+        self.assertEqual(self.result["tidies"], [[list(point) for point in segments._tidy([tuple(point) for point in case])] for case in TIDY_CASES])
 
     def test_outlines_and_validity_match_the_font_builder(self):
         results = self.result["styles"]

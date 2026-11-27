@@ -29,15 +29,10 @@ fontTools와 brotli가 있어야 합니다: `pip install "han13seg[font]"`.
 
     python -m han13seg font --ghost --out build/font
 
-꺼진 세그먼트를 보이는 방법은 둘 더 있습니다. 둘 다 색 테이블이 없는 보통의 폰트이고, 글리프의 순서와 치환
-규칙이 보통 폰트와 같습니다.
-
-- `GhostOutline(width)`: 꺼진 세그먼트를 가는 테두리로 그립니다. 폰트 하나로 되고, 테두리가 글자색을 따릅니다.
-- `GhostFill()`: 모든 칸에 세그먼트 전부를 그립니다. 같은 글을 두 겹으로 놓을 때 아래에 옅은 색으로 까는 폰트입니다
-  (위에는 보통 폰트). 어느 엔진에서나 준 색 그대로입니다.
+꺼진 세그먼트를 보이는 방법이 하나 더 있습니다: `GhostOutline(width)` — 꺼진 세그먼트를 가는 테두리로 그립니다.
+색 테이블이 없는 보통의 폰트이고(글리프의 순서와 치환 규칙이 보통 폰트와 같습니다), 테두리가 글자색을 따릅니다.
 
     python -m han13seg font --ghost-outline 2 --out build/font
-    python -m han13seg font --ghost-fill --out build/font
 """
 
 from __future__ import annotations
@@ -68,7 +63,6 @@ __all__ = [
     "FontNames",
     "GhostLayer",
     "GhostOutline",
-    "GhostFill",
     "AsciiGlyphs",
     "DEFAULT_ASCII",
     "ascii_glyph_name",
@@ -153,7 +147,6 @@ class GhostLayer:
 
 
 OUTLINE_FAMILY = "Han13Seg Outline"  # 꺼진 세그먼트를 가는 테두리로 그리는 폰트의 잠정 이름. 뒤에 굵기가 붙습니다(Han13Seg Outline2)
-FILL_FAMILY = "Han13Seg All"  # 모든 칸에 세그먼트 전부를 그리는 폰트의 잠정 이름
 MAX_OUTLINE = 20  # 테두리의 굵기의 상한 (폰트 단위)
 
 
@@ -172,24 +165,12 @@ class GhostOutline:
             raise ValueError(f"테두리의 굵기는 1에서 {MAX_OUTLINE} 사이의 정수입니다 (폰트 단위): {self.width!r}")
 
 
-@dataclass(frozen=True)
-class GhostFill:
-    """모든 칸에 **세그먼트 전부**를 그리는 구성 — 겹쳐 쓰는 폰트입니다.
-
-    같은 글을 두 겹으로 놓습니다: 아래에 이 폰트를 옅은 색으로, 위에 보통의 폰트를 글자색으로. 글리프의 순서와
-    치환 규칙이 보통의 폰트와 같아서 칸이 꼭 맞습니다. 색 테이블이 없어 어느 엔진에서나 준 색 그대로입니다.
-    빈 칸에도 세그먼트 13개가 모두 그려집니다.
-    """
-
-
 def _default_family(ghost) -> str:
     """구성에 따른 잠정 이름."""
     if isinstance(ghost, GhostLayer):
         return GHOST_FAMILY
     if isinstance(ghost, GhostOutline):
         return f"{OUTLINE_FAMILY}{ghost.width}"
-    if isinstance(ghost, GhostFill):
-        return FILL_FAMILY
     return FontNames().family
 
 
@@ -317,14 +298,39 @@ def _cell_contours(mask: int, style: SegmentStyle) -> list[list[Point]]:
     return [style.outline(segment) for bit, segment in enumerate(SEGMENT_LINES) if mask >> bit & 1]
 
 
-def _inset(outline: list[Point], width: float) -> list[Point]:
-    """시계 방향의 볼록한 윤곽(폰트 좌표)을 안쪽으로 `width`만큼 들인 윤곽. 들일 자리가 없으면 `ValueError`.
+def _hull(points: list[Point]) -> list[Point]:
+    """점들의 볼록 껍질(시계 방향, 한 직선 위의 점은 뺍니다)."""
+    ordered = sorted(set(points))
+    if len(ordered) < 3:
+        return ordered
 
-    변마다 안쪽으로 `width`만큼 옮긴 직선으로 차례로 잘라 냅니다. 짧은 변이 사라지는 도형(깎여서 모서리가 생긴
-    세그먼트)에서도 볼록한 채로 남습니다.
+    def turn(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower: list[Point] = []
+    upper: list[Point] = []
+    for point in ordered:
+        while len(lower) >= 2 and turn(lower[-2], lower[-1], point) <= 0:
+            lower.pop()
+        lower.append(point)
+    for point in reversed(ordered):
+        while len(upper) >= 2 and turn(upper[-2], upper[-1], point) <= 0:
+            upper.pop()
+        upper.append(point)
+    return (lower[:-1] + upper[:-1])[::-1]  # 위의 계산은 반시계 방향(위가 +)입니다
+
+
+def _inset(outline: list[Point], width: float) -> list[Point]:
+    """시계 방향의 윤곽(폰트 좌표)을 안쪽으로 `width`만큼 들인 윤곽. 들일 자리가 없으면 `ValueError`.
+
+    윤곽의 볼록 껍질에서, 변마다 안쪽으로 `width`만큼 옮긴 직선으로 차례로 잘라 냅니다. 깎은 세그먼트의 윤곽은
+    볼록하지만, 좌표를 정수로 반올림하면 짧은 변이 1단위쯤 거꾸로 꺾이거나 같은 점을 오가는 가시가 생깁니다.
+    그런 변으로 자르면 안쪽 윤곽이 크게 잘려 테두리가 속까지 칠해지므로, 껍질을 씁니다(껍질과 윤곽의 차이는
+    반올림의 1단위 안입니다).
     """
-    polygon = [(float(x), float(y)) for x, y in outline]
-    for (x0, y0), (x1, y1) in zip(outline, outline[1:] + outline[:1]):
+    hull = _hull(outline)
+    polygon = [(float(x), float(y)) for x, y in hull]
+    for (x0, y0), (x1, y1) in zip(hull, hull[1:] + hull[:1]):
         dx, dy = x1 - x0, y1 - y0
         length = math.hypot(dx, dy)
         if length == 0:
@@ -339,13 +345,7 @@ def _inset(outline: list[Point], width: float) -> list[Point]:
 
 
 def _unlit(contour, ghost) -> list:
-    """꺼진 세그먼트 하나를 그리는 윤곽들.
-
-    테두리 구성(`GhostOutline`)에서는 바깥 윤곽과, 방향을 뒤집은 안쪽 윤곽(구멍)입니다. 세그먼트 전부를 그리는
-    구성(`GhostFill`)에서는 윤곽 그대로입니다.
-    """
-    if isinstance(ghost, GhostFill):
-        return [contour]
+    """꺼진 세그먼트 하나를 그리는 윤곽들: 바깥 윤곽과, 방향을 뒤집은 안쪽 윤곽(구멍)."""
     if isinstance(contour, _Dot):
         if contour.r <= ghost.width:
             raise ValueError(f"테두리(굵기 {ghost.width})가 점보다 굵어서 꺼진 점을 테두리로 그릴 수 없습니다")
@@ -356,7 +356,7 @@ def _unlit(contour, ghost) -> list:
 def _cell_shapes(mask: int, style: SegmentStyle, ghost=None) -> list:
     """칸 하나를 그리는 윤곽들: 켜진 세그먼트, 그리고 구성에 따라 꺼진 세그먼트(테두리 또는 전부)."""
     lit = _cell_contours(mask, style)
-    if not isinstance(ghost, (GhostOutline, GhostFill)):
+    if not isinstance(ghost, GhostOutline):
         return lit
     rest = [style.outline(segment) for bit, segment in enumerate(SEGMENT_LINES) if not mask >> bit & 1]
     return lit + [part for contour in rest for part in _unlit(contour, ghost)]
@@ -478,7 +478,7 @@ def _ascii_parts(ascii_set: AsciiGlyphs, style: SegmentStyle, ghost=None) -> _As
     }
     shown = _ascii_shown(ascii_set)
     glyphs: dict[str, object] = {}
-    unlit = ghost if isinstance(ghost, (GhostOutline, GhostFill)) else None
+    unlit = ghost if isinstance(ghost, GhostOutline) else None
     for code, lit in shown.items():
         overlap = any(frozenset((a, b)) in overlapping for index, a in enumerate(lit) for b in lit[index + 1 :])
         contours = [outlines[name] for name in lit]
@@ -702,21 +702,21 @@ def build_font(
     style: SegmentStyle | None = None,
     names: FontNames | None = None,
     *,
-    ghost: GhostLayer | GhostOutline | GhostFill | None = None,
+    ghost: GhostLayer | GhostOutline | None = None,
     ascii: AsciiGlyphs | None = DEFAULT_ASCII,
 ) -> TTFont:
     """폰트를 만들어 `TTFont`로 돌려줍니다. 파일로 쓰려면 `write_font`를 씁니다.
 
     `ascii`를 주지 않으면 패키지에 든 ASCII 글리프의 기본 단계가 들어갑니다. `None`이면 한글과 공백만 듭니다.
-    `ghost`는 꺼진 세그먼트를 보이는 방법입니다: `GhostLayer`(옅은 색 층) · `GhostOutline`(가는 테두리) ·
-    `GhostFill`(세그먼트 전부 — 겹쳐 쓰는 폰트). 주지 않으면 켜진 세그먼트만 그립니다.
+    `ghost`는 꺼진 세그먼트를 보이는 방법입니다: `GhostLayer`(옅은 색 층) · `GhostOutline`(가는 테두리).
+    주지 않으면 켜진 세그먼트만 그립니다.
     """
-    if ghost is not None and not isinstance(ghost, (GhostLayer, GhostOutline, GhostFill)):
-        raise ValueError(f"ghost는 GhostLayer · GhostOutline · GhostFill 가운데 하나입니다: {ghost!r}")
+    if ghost is not None and not isinstance(ghost, (GhostLayer, GhostOutline)):
+        raise ValueError(f"ghost는 GhostLayer · GhostOutline 가운데 하나입니다: {ghost!r}")
     style = style or SegmentStyle()
     names = names or FontNames(family=_default_family(ghost))
-    # 색 층은 글리프를 더 가집니다. 테두리와 "전부"는 글리프의 순서가 보통 폰트와 같고, 칸의 윤곽만 다릅니다.
-    unlit = ghost if isinstance(ghost, (GhostOutline, GhostFill)) else None
+    # 색 층은 글리프를 더 가집니다. 테두리는 글리프의 순서가 보통 폰트와 같고, 칸의 윤곽만 다릅니다.
+    unlit = ghost if isinstance(ghost, GhostOutline) else None
     ghost = ghost if isinstance(ghost, GhostLayer) else None
     order = glyph_order(ghost=ghost is not None, ascii=ascii)
     zero_width = {UNDER_GLYPH, ASCII_UNDER_GLYPH}  # 폭이 없는 글리프
@@ -865,13 +865,13 @@ def write_font(
     *,
     style: SegmentStyle | None = None,
     names: FontNames | None = None,
-    ghost: GhostLayer | GhostOutline | GhostFill | None = None,
+    ghost: GhostLayer | GhostOutline | None = None,
     ascii: AsciiGlyphs | None = DEFAULT_ASCII,
 ) -> dict[str, Path]:
     """폰트를 TrueType(.ttf)과 WOFF2(.woff2)로 씁니다. `{"ttf": 경로, "woff2": 경로}`를 돌려줍니다.
 
     `ghost`를 주면 꺼진 세그먼트가 보이는 폰트를 씁니다. 이름을 주지 않으면 구성에 따라 `Han13Seg Ghost`(옅은 색 층) ·
-    `Han13Seg Outline2`(가는 테두리, 뒤의 수는 굵기) · `Han13Seg All`(세그먼트 전부 — 겹쳐 쓰는 폰트)입니다.
+    `Han13Seg Outline2`(가는 테두리, 뒤의 수는 굵기)입니다.
     `ascii`는 한글이 아닌 글자(인쇄되는 ASCII)의 글리프입니다. 주지 않으면 패키지에 든 표의 기본 단계(16세그먼트),
     `None`이면 넣지 않습니다.
     WOFF2에는 `brotli` 패키지가 필요합니다. 없으면 아무것도 쓰지 않고 `ImportError`를 냅니다.

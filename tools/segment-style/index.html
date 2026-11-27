@@ -409,14 +409,31 @@ function layout(style) {
   }
   return layoutCache.get(key);
 }
-// 이웃한 같은 점을 하나로 합칩니다.
+// 반올림한 윤곽을 정리합니다: 이웃한 같은 점을 하나로 합치고, 한 직선 위에서 되돌아가는 꼭짓점(같은 점을 오가는 가시)을
+// 없앱니다. segments.py의 _tidy와 같습니다.
 function tidy(points) {
-  const out = [];
-  for (const point of points) {
-    const last = out[out.length - 1];
-    if (!last || last[0] !== point[0] || last[1] !== point[1]) out.push(point);
+  function merged(items) {
+    const out = [];
+    for (const point of items) {
+      const last = out[out.length - 1];
+      if (!last || last[0] !== point[0] || last[1] !== point[1]) out.push(point);
+    }
+    while (out.length > 1 && out[0][0] === out[out.length - 1][0] && out[0][1] === out[out.length - 1][1]) out.pop();
+    return out;
   }
-  if (out.length > 1 && out[0][0] === out[out.length - 1][0] && out[0][1] === out[out.length - 1][1]) out.pop();
+  let out = merged(points), changed = true;
+  while (changed && out.length >= 3) {
+    changed = false;
+    for (let index = 0; index < out.length; index++) {
+      const a = out[(index - 1 + out.length) % out.length], b = out[index], c = out[(index + 1) % out.length];
+      const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
+      if (ux * vy - uy * vx === 0 && ux * vx + uy * vy < 0) {
+        out = merged(out.slice(0, index).concat(out.slice(index + 1)));
+        changed = true;
+        break;
+      }
+    }
+  }
   return out;
 }
 // 세그먼트 하나의 윤곽(폰트 좌표, 시계 방향). SegmentStyle.outline과 같습니다.

@@ -394,13 +394,34 @@ def _shoelace(contour) -> float:
 
 
 def _tidy(points: list[Point]) -> list[Point]:
-    """이웃한 같은 점을 하나로 합칩니다."""
-    out: list[Point] = []
-    for point in points:
-        if not out or point != out[-1]:
-            out.append(point)
-    if len(out) > 1 and out[0] == out[-1]:
-        out.pop()
+    """반올림한 윤곽을 정리합니다: 이웃한 같은 점을 하나로 합치고, 한 직선 위에서 되돌아가는 꼭짓점을 없앱니다.
+
+    볼록한 윤곽도 좌표를 정수로 반올림하면, 두 자르는 선이 거의 한 점에서 만나는 자리(반씩 나눈 두 대각선이 가운데
+    세로의 뾰족한 끝에서 만나는 자리 같은 것)에 같은 점을 오가는 1단위의 가시가 남을 수 있습니다(A, B, A).
+    넓이가 없는 가시라 그려지지는 않지만, 윤곽이 볼록하지 않게 되어 그 위의 계산(가는 테두리 등)을 흐트러뜨립니다.
+    조정 도구(tools/segment-style/template.html)의 `tidy`가 같은 일을 합니다.
+    """
+
+    def merged(items: list[Point]) -> list[Point]:
+        out: list[Point] = []
+        for point in items:
+            if not out or point != out[-1]:
+                out.append(point)
+        while len(out) > 1 and out[0] == out[-1]:
+            out.pop()
+        return out
+
+    out = merged(points)
+    changed = True
+    while changed and len(out) >= 3:
+        changed = False
+        for index in range(len(out)):
+            (ax, ay), (bx, by), (cx, cy) = out[index - 1], out[index], out[(index + 1) % len(out)]
+            ux, uy, vx, vy = bx - ax, by - ay, cx - bx, cy - by
+            if ux * vy - uy * vx == 0 and ux * vx + uy * vy < 0:  # 한 직선 위에서 되돌아갑니다
+                out = merged(out[:index] + out[index + 1 :])
+                changed = True
+                break
     return out
 
 
