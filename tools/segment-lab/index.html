@@ -709,9 +709,12 @@ function tidyHalf(segments) {
   const lineage = seg => { const out = new Set(); for (let item = seg, turns = 0; item && turns < 99; item = item.parent != null ? map.get(item.parent) : null, turns += 1) out.add(item.id); return out; };
   for (const seg of segments) {
     if (!seg || seg.half === undefined || !Array.isArray(seg.half)) continue;
-    const mine = lineage(seg);
-    const kept = seg.kind !== 'bar' ? [] : seg.half.filter((id, index) => typeof id === 'string' && seg.half.indexOf(id) === index
-      && map.has(id) && map.get(id).kind === 'bar' && !mine.has(id) && !lineage(map.get(id)).has(seg.id));
+    const mine = lineage(seg), seen = new Set(); // 겹쳐 적은 이름은 한 번에 걸러 냅니다(목록이 길어도 한 번 훑기)
+    const kept = seg.kind !== 'bar' ? [] : seg.half.filter(id => {
+      if (typeof id !== 'string' || seen.has(id)) return false;
+      seen.add(id);
+      return map.has(id) && map.get(id).kind === 'bar' && !mine.has(id) && !lineage(map.get(id)).has(seg.id);
+    });
     if (kept.length) seg.half = kept; else delete seg.half;
   }
 }
@@ -734,7 +737,11 @@ function normalizeSystem(raw) {
       if (item.from !== undefined && item.from !== 0) seg.from = item.from;
     }
     if (item.split !== undefined && item.split !== null) seg.split = item.split;
-    if (item.half !== undefined && item.half !== null) seg.half = Array.isArray(item.half) ? item.half.slice() : item.half;
+    if (item.half !== undefined && item.half !== null) {
+      // 다듬기 전에 길이를 봅니다: 서로 다른 상대는 세그먼트의 수보다 많을 수 없으니, 그보다 긴 목록은 다듬지 않고 거절합니다.
+      if (Array.isArray(item.half) && item.half.length > LIMITS.segments) fail(`${clipName(String(item.id))}: 반씩 나누는 상대의 목록이 너무 깁니다`);
+      seg.half = Array.isArray(item.half) ? item.half.slice() : item.half;
+    }
     return seg;
   });
   tidyHalf(segments); // 없는 세그먼트 · 점 · 제 어미나 조각을 가리키는 것은 빼고 받습니다

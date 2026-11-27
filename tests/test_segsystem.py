@@ -70,6 +70,15 @@ class SystemTest(unittest.TestCase):
         self.assertEqual({name: others for name, others in segments.SEGMENT_HALF.items()}, {item.id: item.half for item in system.segments if item.half})
         self.assertEqual((system.lineage("A1"), system.lineage("B")), (["A1", "A"], ["B"]))
         self.assertEqual(segsystem.MAX_HALF, 8)
+        # 경계: 서로 다른 상대 여덟은 받고(작업대도 여덟까지 받아 내보냅니다), 아홉은 받지 않습니다.
+        for count, accepted in ((segsystem.MAX_HALF, True), (segsystem.MAX_HALF + 1, False)):
+            data = sample()
+            next(item for item in data["system"]["segments"] if item["id"] == "H")["half"] = ["I", "A", "B", "C", "D", "E", "F", "G", "J"][:count]
+            if accepted:
+                self.assertEqual(len(segsystem.parse(data).system.segment("H").half), count)
+            else:
+                with self.assertRaises(ValueError):
+                    segsystem.parse(data)
 
         def pairs(system, level, extra=True):
             visible = system.frontier(level, extra=extra)

@@ -873,6 +873,33 @@ check('반씩 나누는 상대: 깎임 순서와 무관하게, 겹치는 자리�
     throws(() => C.checkSystem(Object.assign({}, start.system, {segments: start.system.segments.map(seg => (seg.id === 'H' ? Object.assign({}, seg, {half: ['I', 'I']}) : seg))})), '반씩 나누는 상대'),
   );
 });
+check('반씩 나누는 상대의 경계: 여덟까지 · 제 조각은 안 됨 · 긴 목록은 다듬기 전에 거절', () => {
+  const start = fresh();
+  const withHalf = (id, half) => Object.assign({}, start.system, {segments: start.system.segments.map(seg => (seg.id === id ? Object.assign({}, seg, {half}) : seg))});
+  const eight = ['I', 'A', 'B', 'C', 'D', 'E', 'F', 'G'];
+  const raw = (id, half) => ({name: 'x', levels: start.system.levels, segments: start.system.segments.map(seg => (seg.id === id ? Object.assign({}, seg, {half}) : seg))});
+  // 다듬기는 목록을 한 번만 훑습니다: 긴 목록이어도 곧 끝납니다(예전에는 겹친 이름을 찾느라 목록 길이의 제곱만큼 걸렸습니다).
+  const many = Array.from({length: 47}, (_, n) => 'N' + n); // 둘씩 적어도 세그먼트의 수(96)를 넘지 않게
+  const began = Date.now();
+  const tidied = C.segmentMap(C.normalizeSystem(raw('H', [...many, ...many, 'I']))).get('H').half;
+  const spent = Date.now() - began;
+  return all(
+    eq((C.checkSystem(withHalf('H', eight)), 'ok'), 'ok'), // 여덟은 받습니다(오류가 나면 이 검사가 실패합니다)
+    eq(C.segmentMap(C.updateSegment(start, 'H', {half: eight}).system).get('H').half, eight),
+    throws(() => C.checkSystem(withHalf('H', [...eight, 'J'])), '8개까지'),
+    throws(() => C.checkSystem(withHalf('A', ['A1'])), '자기 자신'), // 어미가 제 조각을 적음
+    eq(C.segmentMap(C.normalizeSystem(raw('A', ['A2']))).get('A').half, undefined), // 불러올 때는 다듬어 뺍니다
+    eq(C.segmentMap(C.normalizeSystem(raw('A1', ['A2']))).get('A1').half, ['A2']), // 형제 조각은 됩니다
+    eq(tidied, ['I']), eq(spent < 1000, true),
+    throws(() => C.normalizeSystem(raw('H', Array.from({length: 97}, (_, n) => 'N' + n))), '너무 깁니다'),
+    throws(() => C.importText(JSON.stringify(Object.assign({format: C.SYSTEM_FORMAT}, raw('H', Array.from({length: 60000}, (_, n) => 'N' + n)))), start), '너무 깁니다'),
+  );
+});
+check('남는 것은 적힌 그대로의 도형에 대어 잽니다(물러난 도형이 아니라)', () => {
+  // 평평한 두 끝이 물러나면 물러난 도형의 거의 다가 남지만, 적힌 도형에 대면 7.5%만 남습니다 — 남지 않은 것입니다.
+  const stub = [{id: 'S', kind: 'bar', line: [[0, 0], [2, 0]], flat: 'both'}];
+  return all(eq(C.wornOut(stub, 18, 1.85, 0.1), ['S']), eq(C.wornOut(stub, 18, 0, 0.1), []));
+});
 check('점도 깎임 순서를 가지고, 고칠 수 있습니다', () => {
   let doc = C.toDot(fresh(), 'H'); // 대각선(순서 3)을 점으로 바꾸면 순서를 그대로 가집니다
   const kept = C.segmentMap(doc.system).get('H').rank;
