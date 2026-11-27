@@ -136,6 +136,25 @@ TRIM_CASES = [
     # 반씩 나누는 쌍과 순서대로 깎는 상대가 함께 있을 때: 둘 다 적용됩니다.
     {"label": "반씩 나누고 또 깎이는 대각선", "gap": 1.5,
      "shapes": [_bar(22, 12, 78, 12, 18, 0), _bar(50, 22, 50, 75, 18, 1), _bar(24, 26, 39, 70, 18, 3, half=[1]), _bar(22, 86, 78, 86, 18, 0)]},
+    # 경계에 꼭 놓였는데 계산의 마지막 자리가 흔들리는 자리(독립 검토에서 찾은 것): 비스듬한 막대의 평평한 두 끝이 물러난
+    # 가운데가 상대의 변 위 · 깎이는 막대의 가운데가 상대의 뾰족한 끝 위(상대의 평평한 끝이 물러남). 틈과 무관하게 깎지 않습니다.
+    {"label": "물러난 가운데가 상대의 변 위에 놓인 비스듬한 막대", "gap": 1,
+     "shapes": [_bar(60, 19, 27, 19, 9, 0), _bar(43, -25, 15, 72, 12, 2, (True, True))]},
+    {"label": "가운데가 물러난 상대의 뾰족한 끝 위에 놓인 막대", "gap": 1,
+     "shapes": [_bar(5, -4.5, 3.5, -2.5, 10, 2, (True, False)), _bar(1, 2.5, 0, 0.5, 2.5, 3)]},
+    {"label": "물러난 가운데가 상대의 변 위에 놓인 반씩 쌍", "gap": 1,
+     "shapes": [_bar(60, 19, 27, 19, 9, 0), _bar(43, -25, 15, 72, 12, 2, (True, True), half=[0])]},
+    # 꼭 같은 넓이가 남는 두 후보: 앞의 것(긴 변에 나란히 · 끝에서 수직)을 고릅니다.
+    {"label": "긴 변에 나란한 쪽과 끝에서 수직인 쪽이 꼭 같이 남는 막대", "gap": 8,
+     "shapes": [_bar(18.5, 22, 1, 22, 2, 1, (True, True)), _bar(17, 9.5, 17, 38.5, 16.5, 3, (True, True))]},
+    {"label": "끝에서 수직인 쪽과 비스듬한 쪽이 꼭 같이 남는 막대", "gap": 1.5,
+     "shapes": [_BASE, _bar(48.65224093497742, -0.14404652117053374, 107.78053101569978, 24.347693150195212, 4, 1)]},
+    # 반씩 나누는 쌍의 한쪽 끝이 평평한 것: 물러난 중심선으로 마주 보는 변을 찾습니다(적힌 가운데는 상대의 띠의 가장자리 위,
+    # 물러난 가운데는 그 밖 — 반씩 나눕니다).
+    {"label": "평평한 끝이 물러나 반씩 나누게 되는 쌍", "gap": 1.5, "shapes": [_BASE, _bar(30, 0, 45, 18, 4, 1, (True, False), half=[0])]},
+    # 거의 나란한 반씩 쌍: 두 변의 기울기 차이가 1e-9보다 작으면 나란한 것(순서대로), 크면 반씩.
+    {"label": "나란하다고 보는 반씩 쌍", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 0, half=[1]), _bar(10, 13, 60, 13.000000005, 10, 1)]},
+    {"label": "거의 나란하지만 반씩 나누는 쌍", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 0, half=[1]), _bar(10, 13, 60, 13.005, 10, 1)]},
     # 적은 순서를 뒤집은 것: 결과는 같아야 합니다.
     {"label": "세 순서가 이어진 막대 (거꾸로 적은 것)", "gap": 1, "shapes": [_bar(34, 8, 60, 30, 8, 3), _bar(30, -20, 30, 40, 10, 1), _BASE]},
 ]
@@ -156,6 +175,7 @@ UNCUT_CASES = {
     "겹치지 않는 반씩 쌍", "가로질러 놓인 반씩 쌍", "반씩 나누는 상대가 남지 않은 막대", "한쪽의 가운데가 상대의 띠의 가장자리 위에 놓인 반씩 쌍",
     "가운데가 띠의 가장자리 위에 놓인 막대", "가운데가 평평한 끝 위에 놓인 막대", "가운데가 뾰족한 끝의 변 위에 놓인 막대",
     "가운데가 평평한 둘째 끝 위에 놓인 막대", "가운데가 점의 가장자리 위에 놓인 막대",
+    "물러난 가운데가 상대의 변 위에 놓인 비스듬한 막대", "가운데가 물러난 상대의 뾰족한 끝 위에 놓인 막대", "물러난 가운데가 상대의 변 위에 놓인 반씩 쌍",
 }  # fmt: skip
 
 
@@ -378,7 +398,7 @@ class GeometryTest(unittest.TestCase):
         whole = {case["label"]: whole_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
         self.assertEqual(len(results), len(TRIM_CASES))  # 이름이 겹치지 않습니다
         self.assertEqual({label for label in results if results[label] == whole[label]}, UNCUT_CASES)
-        self.assertEqual(len(TRIM_CASES) - len(UNCUT_CASES), 39)  # 나머지는 깎입니다
+        self.assertEqual(len(TRIM_CASES) - len(UNCUT_CASES), 44)  # 나머지는 깎입니다
         self.assertEqual(
             [label for label in results if [] in results[label]],
             [
@@ -453,6 +473,38 @@ class GeometryTest(unittest.TestCase):
         self.assertEqual([(round(x, 6), round(y, 6)) for x, y in cut], [(round(x, 6), round(y, 6)) for x, y in segments._clip(whole, *along_edge)])
         self.assertNotEqual([(round(x, 6), round(y, 6)) for x, y in cut], [(round(x, 6), round(y, 6)) for x, y in segments._clip(whole, *at_end)])
         self.assertEqual(segments.CLEARLY_MORE, 1 + 1e-9)
+
+    def test_exact_ties_go_to_the_earlier_candidate(self):
+        results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
+        # 가로 막대(y 22, 틈 8)에 나란히 자르면 y ≥ 31이 남고, 끝(x 18.5)에서 수직으로 자르면 x ≥ 22.5가 남습니다. 넓이가 꼭 같습니다.
+        kept = results["긴 변에 나란한 쪽과 끝에서 수직인 쪽이 꼭 같이 남는 막대"][1]
+        self.assertAlmostEqual(min(y for _, y in kept), 31, places=9)
+        self.assertLess(min(x for x, _ in kept), 22.5)
+        # 끝(x 40, 뾰족한 끝 49)에서 수직으로 자르면 x ≥ 50.5가 남습니다. 비스듬한 쪽도 같은 넓이지만 x 49쯤까지 남깁니다.
+        kept = results["끝에서 수직인 쪽과 비스듬한 쪽이 꼭 같이 남는 막대"][1]
+        self.assertAlmostEqual(min(x for x, _ in kept), 50.5, places=9)
+
+    def test_exact_boundaries_hold_whatever_the_gap(self):
+        # 경계 위의 판정이 틈에 따라 뒤집히지 않습니다(물러난 좌표의 마지막 자리가 틈마다 다르게 흔들려도).
+        cases = {case["label"]: case for case in TRIM_CASES}
+        labels = ("물러난 가운데가 상대의 변 위에 놓인 비스듬한 막대", "가운데가 물러난 상대의 뾰족한 끝 위에 놓인 막대", "물러난 가운데가 상대의 변 위에 놓인 반씩 쌍")
+        for label in labels:
+            for gap in (0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3):
+                shapes = cases[label]["shapes"]
+                self.assertEqual(segments.trim_outlines(shapes, gap), whole_outlines(shapes, gap), (label, gap))
+
+    def test_which_rule_cut_a_half_pair(self):
+        # 반씩 나눴으면 깎임 순서가 0인 막대도 깎이고, 나눌 수 없어 순서대로였으면 순서 0인 막대는 그대로입니다.
+        results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
+        cases = {case["label"]: case for case in TRIM_CASES}
+
+        def frame_cut(label):
+            return results[label][0] != whole_outlines(cases[label]["shapes"], cases[label]["gap"])[0]
+
+        self.assertTrue(frame_cut("평평한 끝이 물러나 반씩 나누게 되는 쌍"))  # 물러난 가운데로 마주 보는 변을 찾습니다
+        self.assertTrue(frame_cut("거의 나란하지만 반씩 나누는 쌍"))  # 기울기의 차이 1e-4
+        self.assertFalse(frame_cut("나란하다고 보는 반씩 쌍"))  # 기울기의 차이 1e-10: 나란한 것
+        self.assertFalse(frame_cut("나란히 겹친 반씩 쌍"))
 
     def test_areas_are_added_in_order(self):
         # 넓이는 앞에서부터 차례로 더합니다(JavaScript와 같은 순서). 보정해서 더하는 sum()과는 마지막 자리가 다를 수 있습니다.

@@ -119,6 +119,9 @@ POINTED = (False, False)  # 막대의 두 끝(중심선의 첫 점 쪽, 둘째 �
 # 자리만 다르면) 긴 변에 나란한 쪽입니다 — 그런 자리에서 결과가 계산의 잡음에 따라 갈리지 않게 합니다.
 CLEARLY_MORE = 1 + 1e-9
 ROOT_HALF = math.sqrt(0.5)  # 뾰족한 끝의 비스듬한 변은 중심선과 45°를 이룹니다
+# 경계에 꼭 놓인 자리("가운데가 상대의 변 위" 등)를 가를 때의 여유. 평평한 끝이 물러난 중심선이나 비스듬한 막대의
+# 좌표는 계산의 마지막 자리가 흔들려, 적힌 대로는 변 위인데 1e-15쯤 밖으로 나가 결과가 뒤집힐 수 있습니다.
+BOUNDARY = 1e-9
 
 
 def _length(dx: float, dy: float) -> float:
@@ -176,7 +179,7 @@ def _facing_edge(line, half: float, toward):
     ux, uy = (x1 - x0) / length, (y1 - y0) / length
     nx, ny = -uy, ux
     side = (toward[0] - x0) * nx + (toward[1] - y0) * ny
-    if abs(side) <= half:
+    if abs(side) <= half + BOUNDARY:
         return None
     sign = 1 if side > 0 else -1
     return (x0 + sign * nx * half, y0 + sign * ny * half, ux, uy, -sign * nx, -sign * ny)
@@ -329,25 +332,27 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
                 side = (mx - ox) * nx + (my - oy) * ny
                 along = (mx - ox) * ux + (my - oy) * uy
                 start_flat, end_flat = flats[other_index]
-                if abs(side) <= half:
+                inside = abs(side) <= half + BOUNDARY  # 가운데가 상대의 띠 안(변 위 포함)
+                beyond_start, beyond_end = along < -BOUNDARY, along > length + BOUNDARY
+                if inside:
                     # 가운데가 상대의 띠 안에 있습니다. 뾰족한 끝은 이 옆자리에서 끝점 너머로 (half − |side|)만큼 나갑니다.
-                    before = 0 if start_flat else half - abs(side)
-                    after = 0 if end_flat else half - abs(side)
-                    if -before <= along <= length + after:
+                    before = 0 if start_flat else max(0.0, half - abs(side))
+                    after = 0 if end_flat else max(0.0, half - abs(side))
+                    if -before - BOUNDARY <= along <= length + after + BOUNDARY:
                         continue  # 상대의 도형 안: 가로질러 놓인 배치
                 candidates = []
                 sign = 1 if side > 0 else -1
-                if abs(side) > half:
+                if not inside:
                     candidates.append((ox, oy, sign * nx, sign * ny, half + gap))
-                if along < 0:
+                if beyond_start:
                     candidates.append((ox, oy, -ux, -uy, (0 if start_flat else half) + gap))
-                if along > length:
+                if beyond_end:
                     candidates.append((px, py, ux, uy, (0 if end_flat else half) + gap))
-                if abs(side) > half:
+                if not inside:
                     # 띠 밖이면서 뾰족한 끝 너머: 그 끝의 비스듬한 변(막대가 있는 쪽의 것)에 나란히. 뾰족한 끝의 꼭짓점을 지납니다.
-                    if along < 0 and not start_flat:
+                    if beyond_start and not start_flat:
                         candidates.append((ox - ux * half, oy - uy * half, (sign * nx - ux) * ROOT_HALF, (sign * ny - uy) * ROOT_HALF, gap))
-                    if along > length and not end_flat:
+                    if beyond_end and not end_flat:
                         candidates.append((px + ux * half, py + uy * half, (sign * nx + ux) * ROOT_HALF, (sign * ny + uy) * ROOT_HALF, gap))
                 best = candidates[0]
                 for candidate in candidates[1:]:
@@ -359,7 +364,7 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
                 if not _touches_circle(polygon, ox, oy, half):
                     continue
                 distance = _length(mx - ox, my - oy)
-                if distance <= half:
+                if distance <= half + BOUNDARY:
                     continue
                 cuts.append((ox, oy, (mx - ox) / distance, (my - oy) / distance, half + gap))
         for cut in cuts:
