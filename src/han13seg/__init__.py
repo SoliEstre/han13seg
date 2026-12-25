@@ -25,7 +25,7 @@ from .cells import (
 )
 from .jamo import JAMO_KEYS, Role, Token, decompose, recompose, tokenize
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
 
 __all__ = [
     "BLANK",

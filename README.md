@@ -2,7 +2,9 @@
 
 한글 13세그먼트 표기 체계 — 규격, 변환 코어, 전용 폰트, 하드웨어 연계.
 
-> **상태: 준비 중.** 글리프 40종은 확정됐고, 폰트는 개발 빌드가 나옵니다. 영문 · 숫자 · 기호(ASCII)의 글리프도 정해져 폰트에 듭니다. 세그먼트의 끝 모양과 이진 포맷은 아직 정해지지 않았습니다. 공개 API와 파일 형식이 바뀔 수 있습니다.
+[English summary](#english-summary)
+
+> **상태: 0.1.0.** 글리프 40종과 폰트(영문 · 숫자 · 기호 포함)를 쓸 수 있습니다. 규격 문서와 이진 포맷, 하드웨어 연계는 아직 없습니다. 공개 API와 파일 형식이 바뀔 수 있습니다.
 
 ## 무엇인가
 
@@ -32,7 +34,7 @@
 | `spec/glyphs/hangul-13seg-glyphs.json` | 글리프 정의. 모든 파생물의 단일 공급원 | 확정 |
 | `spec/glyphs/ascii-13seg-glyphs.json` · `ascii-14seg-glyphs.json` · `ascii-16seg-glyphs.json` | 영문 · 숫자 · 기호(인쇄되는 ASCII 94자)의 글리프 정의. 세그먼트의 수마다 파일 하나 | |
 | `src/han13seg/` | 글리프 검증기와 변환 코어 (Python) | 개발 중 |
-| `src/han13seg/font.py` | 폰트 빌더 (TrueType · WOFF2) | 개발 빌드 |
+| `src/han13seg/font.py` | 폰트 빌더 (TrueType · WOFF2) | 0.1.0 |
 | `src/han13seg/segments.py` | 세그먼트의 위치와 생김새 (폰트와 조정 도구가 함께 씁니다) | |
 | `src/han13seg/segsystem.py` | 세그먼트 작업대가 내보낸 파일(세그먼트 체계 · 글리프)을 읽고 검사합니다 | 시험판 |
 | `src/han13seg/asciitable.py` | 패키지에 든 ASCII 글리프 표 (세그먼트의 수 13 · 14 · 16마다) | 시험판 |
@@ -41,6 +43,7 @@
 | `tools/gen_glyph_table.py` | 글리프 정의에서 코드가 쓰는 표를 만드는 스크립트 | |
 | `tools/gen_ascii_table.py` | ASCII 글리프 정의에서 코드가 쓰는 표를 만드는 스크립트 | |
 | `tools/glyph-editor/index.html` | 글리프 에디터. 브라우저에서 바로 엽니다 | v0.1 |
+| `tools/build_release.py` | 배포용 폰트 묶음(zip)을 만드는 스크립트 | |
 | `tests/` | 테스트 | |
 | 렌더러 · 펌웨어 · 규격 문서 | — | 예정 |
 
@@ -350,3 +353,29 @@ python tools/build_release.py            # 배포 묶음: 기본 폰트와 변�
 
 - **코드와 그 밖의 파일**: [Apache License 2.0](LICENSE). 저작권 표기는 [NOTICE](NOTICE)에 있습니다.
 - **만들어진 폰트 파일**(`.ttf` · `.woff2`): [SIL Open Font License 1.1](OFL.txt). 예약한 폰트 이름(Reserved Font Name)은 없습니다. 폰트를 다시 배포할 때는 `OFL.txt`를 함께 넣어 주세요. 폰트로 만든 문서나 그림에는 이 라이선스가 걸리지 않습니다.
+
+## English summary
+
+**han13seg** is a way to write Korean on 13-segment displays, with a font that does it for ordinary text. (A 13-segment cell is a 14-segment cell whose middle bar is not split.)
+
+- **One letter per cell.** Hangul syllables are written out as a row of letters (*jamo*) instead of being stacked into blocks. There are 40 glyphs: 19 consonants and 21 vowels. The 11 consonant clusters that can end a syllable take two cells.
+- **The font** (TrueType, WOFF2) breaks syllables into cells by itself, using OpenType substitution. The text stays normal Unicode, so copying and searching still work. Latin letters, digits and symbols (printable ASCII) are drawn with 14 or 16 segments. There are five styles of diagonal strokes, and versions that also show the unlit segments.
+- **The Python package** converts text to 16-bit cell values and back. It needs Python 3.11 or later and has no required dependencies.
+
+Build the font:
+
+```sh
+pip install -e ".[font]"
+python -m han13seg font --out build/font     # Han13Seg-Regular.ttf, .woff2
+python tools/build_release.py                # every variant, in one zip
+```
+
+Convert text:
+
+```python
+import han13seg
+cells = han13seg.encode("값이 싸다")
+han13seg.decode(cells)                       # '값이 싸다'
+```
+
+The rest of the documentation is in Korean. Code and other files are licensed under the [Apache License 2.0](LICENSE); the built font files are licensed under the [SIL Open Font License 1.1](OFL.txt).
