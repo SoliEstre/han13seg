@@ -22,7 +22,7 @@ from han13seg import cells, jamo, segments, segsystem
 from han13seg.segments import SEGMENT_LINES, SegmentStyle
 
 from . import GLYPH_FILE, ROOT
-from .test_segments import TRIM_CASES, assert_same_outlines
+from .test_segments import BLANKS, FILLERS, TRIM_CASES, assert_same_outlines
 
 LAB = ROOT / "tools" / "segment-lab"
 PAGE, TEMPLATE, CORE, UI = LAB / "index.html", LAB / "template.html", LAB / "core.js", LAB / "ui.js"
@@ -339,6 +339,7 @@ class CoreScriptTest(unittest.TestCase):
         # 작업대의 처음 체계를 Python의 판독 모듈로 읽어 단계마다 깎아 봅니다. 끝 모양(flat) · 깎임 순서 · 굵기 배율이
         # 양쪽에서 같은 뜻으로 읽혀야 같은 윤곽이 나옵니다. 폰트 빌더는 이 판독 결과로 글리프를 그립니다.
         system, style = segsystem.parse_system(page_data()["system"]), SegmentStyle()
+        self.assertEqual(self.result["facts"]["blanks"], sorted([[code, 1] for code in BLANKS] + [[code, 0] for code in FILLERS]))  # 폰트와 같은 글자들
         for variant, by_level in self.result["facts"]["variants"].items():
             own = segsystem.parse_system(page_data()["variants"][variant])
             for level, theirs in enumerate(by_level):

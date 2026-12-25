@@ -9,7 +9,7 @@ description = "한글 13세그먼트 표기 체계 — 글리프 검증기와 �
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
-license-files = ["LICENSE", "NOTICE"]
+license-files = ["LICENSE", "NOTICE", "OFL.txt"]
 dependencies = []
 
 [project.optional-dependencies]

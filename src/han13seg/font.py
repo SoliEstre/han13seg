@@ -67,6 +67,7 @@ __all__ = [
     "GhostOutline",
     "variant_family",
     "variant_kinds",
+    "check_variant",
     "write_variant",
     "AsciiGlyphs",
     "DEFAULT_ASCII",
@@ -233,7 +234,7 @@ class AsciiGlyphs:
         세그먼트의 도형은 처음 체계(`basesystem`)의 기본 변형 것입니다 — 한글의 기본 모양과 같은 변형입니다. 표를 만든 파일에
         적힌 체계의 도형으로 그리려면 `from_file`로 읽습니다.
         """
-        return cls._packaged(DEFAULT_VARIANT, segments, extras, "")
+        return cls._packaged(DEFAULT_VARIANT, segments, extras)
 
     @classmethod
     def for_variant(cls, variant: str, segments: int = asciitable.DEFAULT_SEGMENTS, *, extras: bool = True) -> AsciiGlyphs:
@@ -241,17 +242,17 @@ class AsciiGlyphs:
 
         어느 세그먼트를 켜는지는 표 그대로이고, 세그먼트의 자리와 깎는 방식만 처음 체계(`basesystem`)의 그 변형 것입니다.
         """
-        return cls._packaged(variant, segments, extras, f" {variant}")
+        return cls._packaged(variant, segments, extras)
 
     @classmethod
-    def _packaged(cls, variant: str, segments: int, extras: bool, suffix: str) -> AsciiGlyphs:
+    def _packaged(cls, variant: str, segments: int, extras: bool) -> AsciiGlyphs:
         table = asciitable.table(segments)
         system = segsystem.parse_system(basesystem.default_system(variant))
         if system.atoms() != table.glyphs.system.atoms():
             raise ValueError("패키지에 든 표의 조각이 처음 체계의 것과 다릅니다")  # 이름이 다르면 글리프를 옮길 수 없습니다
         level = [plain for plain, _ in system.counts()].index(segments)
         glyphs = dataclasses.replace(table.glyphs, system=system)
-        return cls(glyphs, level, f"{_source_label(glyphs, level, extras, table.sha256)}{suffix}", extras)
+        return cls(glyphs, level, f"{_source_label(glyphs, level, extras, table.sha256)} {variant}", extras)
 
     @classmethod
     def from_file(cls, path: str | Path, level: int | None = None, *, extras: bool = True) -> AsciiGlyphs:
@@ -290,6 +291,17 @@ def variant_kinds() -> list[tuple[int, str, bool]]:
     """
     kinds = [(13, name, False) for name in VARIANTS if name != "casket"]
     return kinds + [(count, name, extras) for count in (14, 16) for extras in (False, True) for name in VARIANTS]
+
+
+def check_variant(
+    variant: str, segments: int = 16, *, style: SegmentStyle | None = None, ghost: GhostLayer | GhostOutline | None = None, extras: bool = True
+) -> None:
+    """이 값으로 변형 폰트를 만들 수 있는지 도형만 그려 봅니다. 만들 수 없으면 `ValueError`를 냅니다. 파일은 쓰지 않습니다."""
+    style = dataclasses.replace(style or SegmentStyle(), variant=variant)
+    unlit = ghost if isinstance(ghost, GhostOutline) else None
+    _cell_shapes(0, style, unlit)
+    if segments != 13:
+        _ascii_parts(AsciiGlyphs.for_variant(variant, segments, extras=extras), style, unlit)
 
 
 def write_variant(

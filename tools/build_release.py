@@ -71,7 +71,7 @@ def make(folder: str, kind: tuple[int, str, bool] | None, out: str) -> list[str]
 def pack(folder: Path, archive: Path) -> None:
     """폴더를 zip으로. 차례와 시각을 고정해서 같은 내용이면 같은 바이트가 나옵니다."""
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
-        for path in sorted(folder.rglob("*")):
+        for path in sorted(folder.rglob("*"), key=lambda path: path.relative_to(folder).as_posix()):  # 운영체제마다 다른 경로의 차례를 쓰지 않습니다
             if path.is_file():
                 entry = zipfile.ZipInfo(f"{folder.name}/{path.relative_to(folder).as_posix()}", (1980, 1, 1, 0, 0, 0))
                 entry.compress_type, entry.create_system, entry.external_attr = zipfile.ZIP_DEFLATED, 3, 0o644 << 16

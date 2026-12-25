@@ -144,12 +144,13 @@ python -m han13seg font --out build/font
 | 영문 · 숫자 · 기호 (인쇄되는 ASCII) | 칸 글리프에 바로 대응합니다. 마침표 · 쉼표는 앞 칸에 붙을 수 있으면 붙습니다 (아래 "영문 · 숫자 · 기호") |
 | 그 밖의 글자 | 폰트에 없습니다. 다른 폰트로 넘어갑니다 |
 
+- 칸 폭을 550보다 좁히면(`--advance`) 앞 칸에 붙은 점이 다음 칸의 세그먼트에 닿을 수 있습니다. 점의 자리는 기본 칸 폭에 맞춰져 있습니다.
 - 모든 칸의 폭이 같습니다(0.58em). 앞 칸에 붙은 마침표 · 쉼표만 폭이 없습니다.
 - 완성형 음절에서 나온 칸들은 한 덩어리로 다뤄집니다. `letter-spacing`을 주면 간격이 칸마다가 아니라 음절마다 들어갑니다. 이미 분해된 텍스트에서는 브라우저마다 다릅니다(Chrome · Firefox는 음절마다, Safari는 칸마다).
 - `font-feature-settings`로 `ccmp`를 끄면 음절이 풀리지 않고, 음절마다 작은 마름모가 보입니다.
-- 같은 글리프 정의와 같은 설정으로 만들면 같은 파일이 나옵니다. 버전 문자열에 글리프 정의(한글 · ASCII)의 해시 앞자리가 들어갑니다(ASCII는 세그먼트의 수와 함께 — `ascii16+2 1a2b3c4d`. `+2`는 추가 묶음의 수이고, 추가 묶음 없이 만들면 `-noextra`입니다).
+- 같은 글리프 정의와 같은 설정으로 만들면 같은 파일이 나옵니다. 버전 문자열에 글리프 정의(한글 · ASCII)의 해시 앞자리가 들어갑니다(ASCII는 세그먼트의 수와, 패키지에 든 표이면 변형의 이름과 함께 — `ascii16+2 1a2b3c4d casket`. `+2`는 추가 묶음의 수이고, 추가 묶음 없이 만들면 `-noextra`입니다).
 - 세그먼트의 생김새(두께 · 끝 모양 · 칸 폭)는 `han13seg.segments.SegmentStyle`, 폰트의 이름은 `han13seg.font.FontNames`로 바꿉니다. 세그먼트의 두께와 칸 폭은 정해진 값이고(두께 18 · 칸 폭 580), 끝 모양 · 틈은 잠정값입니다.
-- 이 두께에서는 안쪽 세그먼트(가운데 세로 · 대각선)가 8자 테두리와 겹칩니다. **겹치는 쪽을 깎아** 그립니다: 8자 테두리(A–G)는 그대로 두고, 가운데 세로(I · L)와 대각선(H · J · K · M)은 테두리에 닿는 쪽을 깎습니다(`han13seg.segments.SEGMENT_RANK`). **대각선과 가운데 세로는 겹치는 자리를 반씩 나눕니다**(`SEGMENT_HALF`): 두 세그먼트의 마주 보는 변 사이를 가르는 직선에서 양쪽이 틈의 절반씩 물러납니다. 한쪽만 깎으면 대각선이 가운데에서 가늘어지거나 가운데 세로가 뾰족해지기 때문입니다. 깎은 자리에는 틈(`SegmentStyle.gap`, 기본 1.5)을 둡니다. 깎는 직선은 상대의 긴 변에 나란하거나(옆에서 겹칠 때), 상대의 끝에서 수직이거나(끝과 끝이 마주 볼 때), 상대의 뾰족한 끝의 비스듬한 변에 나란합니다(그 끝의 옆 모서리에 걸쳤을 때 — 모서리만 비스듬히 빠집니다). 여럿이 되는 자리에서는 가장 덜 깎이는 쪽입니다(거의 같게 남으면 앞에 적은 쪽). 겹치지 않는 굵기에서는 아무것도 깎이지 않습니다. 아주 굵어서 8자 테두리끼리 겹칠 때는 깎지 않고(순서가 같은 세그먼트끼리는 깎지 않습니다), 그런 글리프에 윤곽이 겹친다는 표시(OVERLAP_SIMPLE)를 답니다. 틈이나 두께가 커서 **깎고 나면 원래 넓이의 10분의 1도 남지 않는 세그먼트**가 생기는 값은 받지 않습니다(기본 두께에서는 틈 11.5쯤부터, 기본 틈에서는 두께 34.75쯤부터) — 켜진 것과 꺼진 것을 가려 볼 수 없게 되기 때문입니다. 그보다 굵은 값도 모두 받지 않습니다: 더 굵어지면(두께 37쯤부터) 대각선의 가운데가 가운데 세로의 도형 안에 들어가, 깎아도 겹침이 남고 대각선이 가려집니다.
+- 이 두께에서는 안쪽 세그먼트(가운데 세로 · 대각선)가 8자 테두리와 겹칩니다. **겹치는 쪽을 깎아** 그립니다: 8자 테두리(A–G)는 그대로 두고, 가운데 세로(I · L)와 대각선(H · J · K · M)은 테두리에 닿는 쪽을 깎습니다(`han13seg.segments.SEGMENT_RANK`). **대각선과 가운데 세로는 겹치는 자리를 반씩 나눕니다**(`SEGMENT_HALF`): 두 세그먼트의 마주 보는 변 사이를 가르는 직선에서 양쪽이 틈의 절반씩 물러납니다. 한쪽만 깎으면 대각선이 가운데에서 가늘어지거나 가운데 세로가 뾰족해지기 때문입니다. 깎은 자리에는 틈(`SegmentStyle.gap`, 기본 1.5)을 둡니다. 깎는 직선은 상대의 긴 변에 나란하거나(옆에서 겹칠 때), 상대의 끝에서 수직이거나(끝과 끝이 마주 볼 때), 상대의 뾰족한 끝의 비스듬한 변에 나란합니다(그 끝의 옆 모서리에 걸쳤을 때 — 모서리만 비스듬히 빠집니다). 여럿이 되는 자리에서는 가장 덜 깎이는 쪽입니다(거의 같게 남으면 앞에 적은 쪽). 겹치지 않는 굵기에서는 아무것도 깎이지 않습니다. 아주 굵어서 8자 테두리끼리 겹칠 때는 깎지 않고(순서가 같은 세그먼트끼리는 깎지 않습니다), 그런 글리프에 윤곽이 겹친다는 표시(OVERLAP_SIMPLE)를 답니다. 틈이나 두께가 커서 **깎고 나면 원래 넓이의 10분의 1도 남지 않는 세그먼트**가 생기는 값은 받지 않습니다(기본 두께에서는 틈 11.5쯤부터, 기본 틈에서는 한글은 두께 34.75쯤부터, 14 · 16세그먼트의 ASCII까지 넣는 기본 폰트는 28.75쯤부터) — 켜진 것과 꺼진 것을 가려 볼 수 없게 되기 때문입니다. 그보다 굵은 값도 모두 받지 않습니다: 더 굵어지면(두께 37쯤부터) 대각선의 가운데가 가운데 세로의 도형 안에 들어가, 깎아도 겹침이 남고 대각선이 가려집니다.
 - 공백 문자는 본디의 폭과 관계없이 모두 칸 하나입니다. Firefox는 "빈 글자"(U+3164 · U+FFA0)를 폰트와 관계없이 폭 없이 숨기므로, 거기서는 빈 칸이 보이지 않습니다. 변환 코어(`encode`)는 아직 보통의 공백(U+0020)만 빈 셀로 받습니다.
 - 폰트 파일의 라이선스는 SIL OFL 1.1입니다([라이선스](#라이선스)). 설치와 문서 내장에 제한을 두지 않습니다.
 
@@ -279,7 +280,7 @@ python -m han13seg font --stroke 9 --advance 640 --out build/font
 python -m han13seg font --gap 3 --out build/font     # 깎은 자리의 틈을 바꿔서
 ```
 
-폰트 빌더가 받지 않는 값(칸보다 좁은 폭, 깎고 나면 거의 남지 않는 세그먼트가 생기는 두께 등)은 페이지가 바로 알려 줍니다. 이 페이지는 생성물입니다. 틀(`tools/segment-style/template.html`)이나 `SegmentStyle`의 기본값을 바꾸면 `python tools/gen_segment_style_page.py`로 다시 만듭니다. 글리프 JSON을 바꿨다면 `python tools/gen_glyph_table.py`를 먼저 돌립니다.
+폰트 빌더가 받지 않는 값(칸보다 좁은 폭, 깎고 나면 거의 남지 않는 세그먼트가 생기는 두께 등)은 페이지가 바로 알려 줍니다. 다만 한글의 세그먼트만 보므로, ASCII까지 넣을 때 더 일찍 걸리는 두께(기본 틈에서 28.75쯤부터)는 만들 때 알려 줍니다 — 그럴 때는 `--no-ascii`나 `--ascii-level 13`을 씁니다. 이 페이지는 생성물입니다. 틀(`tools/segment-style/template.html`)이나 `SegmentStyle`의 기본값을 바꾸면 `python tools/gen_segment_style_page.py`로 다시 만듭니다. 글리프 JSON을 바꿨다면 `python tools/gen_glyph_table.py`를 먼저 돌립니다.
 
 ### 세그먼트 작업대 — 영문 · 숫자 · 기호의 글리프 에디터와 세그먼트 디자이너
 
@@ -360,7 +361,7 @@ python tools/build_release.py            # 배포 묶음: 기본 폰트와 변�
 
 - **One letter per cell.** Hangul syllables are written out as a row of letters (*jamo*) instead of being stacked into blocks. There are 40 glyphs: 19 consonants and 21 vowels. The 11 consonant clusters that can end a syllable take two cells.
 - **The font** (TrueType, WOFF2) breaks syllables into cells by itself, using OpenType substitution. The text stays normal Unicode, so copying and searching still work. Latin letters, digits and symbols (printable ASCII) are drawn with 14 or 16 segments. There are five styles of diagonal strokes, and versions that also show the unlit segments.
-- **The Python package** converts text to 16-bit cell values and back. It needs Python 3.11 or later and has no required dependencies.
+- **The Python package** converts Hangul text and spaces to 16-bit cell values and back. It does not handle Latin letters, digits or symbols yet: `encode` raises an error for them unless you pass `errors="replace"` or `errors="ignore"`. It needs Python 3.11 or later and has no required dependencies.
 
 Build the font:
 

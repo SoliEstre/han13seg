@@ -1,10 +1,13 @@
 """배포 묶음 도구(tools/build_release.py). 폰트 자체는 test_font가 봅니다. 여기서는 무엇을 어디에 담는지를 봅니다."""
 
+import contextlib
 import importlib.util
+import io
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from . import ROOT
 
@@ -37,6 +40,40 @@ class ReleaseTest(unittest.TestCase):
             made = release.make("plain", (13, "jack", False), out)
             self.assertEqual(sorted(made), ["plain/ttf/Han13Seg13Jack-Regular.ttf", "plain/woff2/Han13Seg13Jack-Regular.woff2"])
             self.assertTrue(all((Path(out) / path).is_file() for path in made))
+
+    def test_each_font_is_built_the_way_its_folder_says(self):
+        for folder, kind in release.jobs():
+            ghost = release.GHOSTS[folder]
+            with mock.patch.object(font, "write_font", return_value={}) as plain, mock.patch.object(font, "write_variant", return_value={}) as variant:
+                release.make(folder, kind, "unused")
+            if kind is None:
+                plain.assert_called_once_with(Path("unused") / folder, ghost=ghost)
+            else:
+                variant.assert_called_once_with(Path("unused") / folder, kind[1], kind[0], ghost=ghost, extras=kind[2])
+
+    def test_the_bundle_carries_the_license_and_every_font(self):
+        class Inline:  # 다른 프로세스를 띄우지 않습니다
+            def __init__(self, count): ...
+            def __enter__(self): return self
+            def __exit__(self, *error): ...
+            map = staticmethod(map)
+
+        def fake(folder, kind, out):
+            path = Path(out) / folder / f"{kind}.ttf"
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"font")
+            return [f"{folder}/{kind}.ttf", f"{folder}/{kind}.woff2"]
+
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(release, "ProcessPoolExecutor", Inline), mock.patch.object(release, "make", fake):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(release.main(["--out", out]), 0)
+            (archive,) = Path(out).glob("*.zip")
+            with zipfile.ZipFile(archive) as bundle:
+                names = bundle.namelist()
+                self.assertEqual(bundle.read(f"{archive.stem}/OFL.txt"), (ROOT / "OFL.txt").read_bytes())
+                self.assertIn(release.__version__, bundle.read(f"{archive.stem}/README.txt").decode("utf-8"))
+        self.assertEqual(len(names), len(release.jobs()) + 2)
+        self.assertEqual(names, sorted(names))  # 대문자로 시작하는 파일이 앞입니다: 운영체제와 관계없는 차례
 
     def test_the_archive_does_not_depend_on_when_it_is_made(self):
         with tempfile.TemporaryDirectory() as out:

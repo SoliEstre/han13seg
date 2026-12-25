@@ -251,6 +251,9 @@ class GlyphTest(unittest.TestCase):
             self.assertLess(ttf["hmtx"].metrics[name][1], 0, name)
         self.assertEqual(ttf["hmtx"].metrics[font.SPACE_GONE_GLYPH], (0, 0))  # 자리를 내준 빈 칸: 폭도 윤곽도 없습니다
         self.assertEqual(contours_of(ttf, font.SPACE_GONE_GLYPH), [])
+        ring = font.build_font(ghost=font.GhostOutline(2), ascii=None)  # 전각 공백의 빈 칸은 어느 구성에서나 보통 공백의 것과 같습니다
+        self.assertTrue(contours_of(ring, "space"))
+        self.assertEqual(ring["glyf"][font.WIDE_SPACE_GLYPH], ring["glyf"]["space"])
         self.assertEqual({width for name, (width, _) in built_hangul()["hmtx"].metrics.items() if name != font.FILLER_GLYPH}, {advance})
 
 
@@ -364,13 +367,13 @@ class MetadataTest(unittest.TestCase):
         self.assertIsNotNone(number, version)
         self.assertEqual(round(ttf["head"].fontRevision, 3), float(number[1]))
         self.assertIn(cells.GLYPH_SOURCE_SHA256[:8], version)
-        # ASCII 글리프의 출처도 적힙니다: 세그먼트의 수와 그 파일의 해시 앞자리.
+        # ASCII 글리프의 출처도 적힙니다: 세그먼트의 수와 그 파일의 해시 앞자리, 도형의 변형.
         table = asciitable.table()
-        self.assertTrue(version.endswith(f"; glyphs {cells.GLYPH_SOURCE_SHA256[:8]}; ascii{table.segments}+2 {table.sha256[:8]}"), version)
+        self.assertTrue(version.endswith(f"; glyphs {cells.GLYPH_SOURCE_SHA256[:8]}; ascii{table.segments}+2 {table.sha256[:8]} casket"), version)
         plain = windows_names(built_hangul())[5]
         self.assertTrue(plain.endswith(f"; glyphs {cells.GLYPH_SOURCE_SHA256[:8]}"), plain)
         coarse = font._version("0.1.0", font.AsciiGlyphs.builtin(13))[1]
-        self.assertTrue(coarse.endswith(f"; ascii13+2 {asciitable.table(13).sha256[:8]}"), coarse)
+        self.assertTrue(coarse.endswith(f"; ascii13+2 {asciitable.table(13).sha256[:8]} casket"), coarse)
 
     def test_version_mapping(self):
         cases = {"0.1.0": 0.010, "0.1.0.dev0": 0.010, "0.1.2": 0.012, "0.10.0": 0.100, "1.0.0": 1.000, "1.12.3": 1.123, "2.5": 2.050}
@@ -982,7 +985,12 @@ class DiagonalVariantTest(unittest.TestCase):
         self.assertEqual(asked("--variant", "jail", "--ascii-no-extra")[1], [(16, "jail", False)])
         self.assertEqual(asked("--variant", "all")[1], font.variant_kinds())
         self.assertEqual(asked("--variant", "all", "--ascii-no-extra")[1], [kind for kind in font.variant_kinds() if not kind[2]])
-        self.assertEqual(asked("--variant", "all", "--ghost-outline", "20")[0], 0)
+        self.assertEqual(asked("--variant", "all", "--ghost-outline", "2")[:2], (0, font.variant_kinds()))
+        thin = asked("--variant", "all", "--stroke", "12")
+        self.assertEqual(thin[2], [font.SegmentStyle(stroke=12, variant=variant) for _, variant, _ in thin[1]])
+        # 한글은 되지만 16세그먼트의 ASCII가 안 되는 두께: 13세그먼트 폰트도 쓰지 않습니다.
+        self.assertEqual(asked("--variant", "all", "--stroke", "29")[:2], (2, []))
+        self.assertEqual(asked("--variant", "all", "--ascii-level", "13", "--stroke", "29")[0], 0)
         self.assertEqual(asked("--variant", "cage", "--stroke", "12", "--gap", "2", "--advance", "640")[2], [font.SegmentStyle(stroke=12, gap=2, advance=640, variant="cage")])
         # 받을 수 있는 틈은 변형마다 다릅니다: 기본 변형이 못 받는 값도 그 변형이 받으면 만듭니다. all이면 하나라도 안 될 때 아무것도 쓰지 않습니다.
         self.assertEqual(asked("--variant", "cage", "--ascii-level", "13", "--gap", "12")[:2], (0, [(13, "cage", True)]))
@@ -1381,7 +1389,7 @@ class AsciiTest(unittest.TestCase):
         self.assertEqual(ghost["glyf"][font.ASCII_GHOST_GLYPH].numberOfContours, 16)
         # 출처 표시와 값의 형
         table = asciitable.table()
-        self.assertEqual(font.AsciiGlyphs.builtin(extras=False).source, f"ascii{table.segments}-noextra {table.sha256[:8]}")
+        self.assertEqual(font.AsciiGlyphs.builtin(extras=False).source, f"ascii{table.segments}-noextra {table.sha256[:8]} casket")
         self.assertFalse(font.AsciiGlyphs.builtin(13, extras=False).extras)
         for value in ("no", 0, None):
             with self.assertRaises(ValueError, msg=repr(value)):
@@ -1409,7 +1417,7 @@ class AsciiTest(unittest.TestCase):
             drawn = font.AsciiGlyphs.for_variant(style.variant, count)
             self.assertEqual((ascii_set.glyphs, ascii_set.level), (drawn.glyphs, drawn.level))
             self.assertEqual(ascii_set.glyphs.glyphs, table.glyphs.glyphs)
-            self.assertEqual(ascii_set.source, f"ascii{count}+2 {table.sha256[:8]}")
+            self.assertEqual(ascii_set.source, f"ascii{count}+2 {table.sha256[:8]} casket")  # 도형이 다르면 표시도 다릅니다
             ttf = font.build_font(ascii=ascii_set)
             outlines = font._ascii_outlines(ascii_set, style)
             self.assertEqual(len(outlines), count + 2)
@@ -1787,6 +1795,7 @@ class AsciiShapingTest(unittest.TestCase):
             self.assertEqual(shape_with(self.ttf, self.order, "A" + hidden + ",")[-1], own_comma, hex(code))
             # 빈 칸과 마침표 사이에 있을 때: 빈 칸은 자리를 내주지 않습니다(둘 다 제 칸).
             self.assertEqual([item for item in shape_with(self.ttf, self.order, " " + hidden + ".") if item[1]], [("space", self.advance), own_dot], hex(code))
+            self.assertEqual([item for item in shape_with(self.ttf, self.order, chr(0x3000) + hidden + ".") if item[1]], [(font.WIDE_SPACE_GLYPH, self.advance), own_dot], hex(code))
         # 폰트에 없는 보통의 글자 뒤에서도 붙지 않습니다. Python의 규칙과 같습니다.
         for text in (OUTSIDE + ".", "A" + OUTSIDE + ".", chr(0x4E2D) + ",", OUTSIDE + " ."):
             names = [name for name, _ in shape_with(self.ttf, self.order, text)]

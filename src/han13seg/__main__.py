@@ -113,7 +113,9 @@ def _font(args: argparse.Namespace) -> int:
         try:
             if not kinds:
                 raise ValueError(f"{args.ascii_level}세그먼트 변형 폰트는 없습니다 (13 · 14 · 16)")
-            styles = {variant: font.SegmentStyle(**values, variant=variant) for _, variant, _ in kinds}  # 하나라도 안 되면 아무것도 쓰지 않습니다
+            styles = {variant: font.SegmentStyle(**values, variant=variant) for _, variant, _ in kinds}
+            for count, variant, extras in kinds:  # 하나라도 안 되면 아무것도 쓰지 않습니다
+                font.check_variant(variant, count, style=styles[variant], ghost=ghost, extras=extras)
             for count, variant, extras in kinds:
                 for path in font.write_variant(args.out, variant, count, style=styles[variant], ghost=ghost, extras=extras).values():
                     print(f"{path} ({path.stat().st_size:,} bytes)")
