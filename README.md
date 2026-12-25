@@ -339,6 +339,7 @@ python tools/gen_glyph_table.py          # 글리프 JSON이 바뀌면 코드용
 python tools/gen_glyph_table.py --check  # 표가 글리프 JSON과 같은지 확인합니다
 python tools/gen_segment_style_page.py   # 조정 도구 페이지를 다시 만듭니다 (--check로 확인만)
 python tools/gen_segment_lab_page.py     # 세그먼트 작업대 페이지를 다시 만듭니다 (--check로 확인만)
+python tools/build_release.py            # 배포 묶음: 기본 폰트와 변형 24종 × (보통 · 옅은 층 · 테두리 2 · 3)을 zip 하나로 (build/release/)
 ```
 
 글리프 JSON을 바꾸고 표와 두 페이지(조정 도구 · 세그먼트 작업대)를 다시 만들지 않으면 테스트가 실패합니다. `SegmentStyle`의 기본값을 바꿨을 때도 두 페이지를 다시 만듭니다. Node.js가 있으면, 조정 도구의 JavaScript가 폰트 빌더와 같은 도형을 내는지도 테스트가 직접 돌려 봅니다.
