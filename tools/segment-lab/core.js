@@ -658,6 +658,10 @@ function splitInto(next, seg, pieces, level) {
     piece.parent = seg.id;
     if (seg.weight !== undefined) piece.weight = seg.weight;
     if (seg.rank !== undefined) piece.rank = seg.rank; // 조각은 어미의 깎임 순서를 물려받습니다
+    if (piece.kind === 'bar') { // 자르는 선과 겨누는 점도 물려받습니다(점에는 쓰지 않습니다)
+      if (seg.aim) piece.aim = clone(seg.aim);
+      if (seg.slice) piece.slice = clone(seg.slice);
+    }
   }
   seg.split = level;
   system.segments.splice(system.segments.indexOf(seg) + 1, 0, ...pieces);
@@ -696,7 +700,7 @@ function cut(doc, id, t, level, style) {
       {id: second, kind: 'bar', line: [along(seg.line, b), seg.line[1].slice()]},
     ];
     const ends = [flatValue(startFlat, blunt), flatValue(blunt, endFlat)];
-    pieces.forEach((piece, index) => { if (ends[index] !== undefined) piece.flat = ends[index]; if (seg.slice) piece.slice = clone(seg.slice); });
+    pieces.forEach((piece, index) => { if (ends[index] !== undefined) piece.flat = ends[index]; });
     splitInto(next, seg, pieces, level);
   });
 }
@@ -798,9 +802,10 @@ function updateSegment(doc, id, patch) {
     if (patch.line !== undefined) {
       if (seg.kind !== 'bar') fail('막대가 아닙니다');
       const line = patch.line.map(point), pieces = descendantsOf(system, id);
-      if (pieces.length) {
+      if (pieces.length || seg.aim || seg.slice) {
         // 나뉜 막대의 끝점을 옮기면 조각도 같은 비율로 따라옵니다: 옛 선 위에서의 자리(비율)와
         // 선에서 벗어난 거리를 새 선에 그대로 옮깁니다. 거친 단계와 세밀한 단계가 같은 자리에 그려집니다.
+        // 겨누는 점과 자르는 선은 그 막대 자신의 것까지 함께 옮깁니다.
         const from = measure(seg.line), to = measure(line);
         if (!(to.length >= LIMITS.minLength)) fail(`${seg.id}: 막대가 너무 짧습니다`);
         const carry = p => {
@@ -811,6 +816,10 @@ function updateSegment(doc, id, patch) {
         for (const item of pieces) {
           if (item.kind === 'bar') item.line = item.line.map(carry);
           else item.at = carry(item.at);
+        }
+        for (const item of [seg, ...pieces]) {
+          if (item.aim) item.aim = carry(item.aim);
+          if (item.slice) item.slice = item.slice.map(carry);
         }
       }
       seg.line = line;
@@ -922,6 +931,7 @@ function hangulKeys(char, jamo) {
 //   보이는 모습은 "빈 칸의 점이 켜진 것"과 같습니다(" .5"는 두 칸). 폰트가 빈 칸의 폭을 없애고 글자에 제 칸을 주는
 //   방식이라서 이렇게 맞춥니다 — 브라우저가 줄의 처음과 끝에서 공백을 없애도 글자가 줄 밖으로 나가지 않습니다.
 //   폰트(blank_mark · mark_attach)와 같은 규칙입니다.
+//   마침표 · 쉼표에 추가 묶음의 조각과 다른 조각이 함께 켜져 있으면 추가 묶음의 조각만 보입니다(폰트의 _ascii_shown과 같은 규칙).
 function layout(doc, text, mode, attach, hangul) {
   const cells = [];
   const extraRoots = new Set(doc.system.segments.filter(seg => seg.parent == null && seg.extra).map(seg => seg.id));
@@ -931,7 +941,8 @@ function layout(doc, text, mode, attach, hangul) {
     if (char === '\n') { cells.push({type: 'break', marks: []}); continue; }
     if (code === 0x20 || code === 0xA0) { cells.push({type: 'blank', marks: []}); continue; }
     if (code >= FIRST_CODE && code <= LAST_CODE) {
-      const ids = shownIds(doc, code, mode);
+      const lit = shownIds(doc, code, mode);
+      const ids = (code === 0x2C || code === 0x2E) && lit.some(isExtra) ? lit.filter(isExtra) : lit;
       const prev = cells[cells.length - 1];
       const mark = attach && ids.length > 0 && ids.every(isExtra);
       // 빈 칸 바로 뒤: 그 빈 칸의 자리에 놓입니다.

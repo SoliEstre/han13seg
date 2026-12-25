@@ -85,7 +85,8 @@ def _font(args: argparse.Namespace) -> int:
         return 2
     values = {name: getattr(args, name) for name in ("stroke", "advance", "gap") if getattr(args, name) is not None}
     try:
-        style = font.SegmentStyle(**values)
+        # 변형마다 만들 수 있는 두께 · 틈이 다릅니다. 변형을 골랐으면 아래에서 그 변형으로 따집니다.
+        style = font.SegmentStyle(**values) if args.variant is None else None
     except ValueError as error:
         print(f"이 값으로는 폰트를 만들 수 없습니다: {error}", file=sys.stderr)
         return 2
@@ -112,8 +113,9 @@ def _font(args: argparse.Namespace) -> int:
         try:
             if not kinds:
                 raise ValueError(f"{args.ascii_level}세그먼트 변형 폰트는 없습니다 (13 · 14 · 16)")
+            styles = {variant: font.SegmentStyle(**values, variant=variant) for _, variant, _ in kinds}  # 하나라도 안 되면 아무것도 쓰지 않습니다
             for count, variant, extras in kinds:
-                for path in font.write_variant(args.out, variant, count, style=style, ghost=ghost, extras=extras).values():
+                for path in font.write_variant(args.out, variant, count, style=styles[variant], ghost=ghost, extras=extras).values():
                     print(f"{path} ({path.stat().st_size:,} bytes)")
         except ValueError as error:
             print(f"이 값으로는 폰트를 만들 수 없습니다: {error}", file=sys.stderr)

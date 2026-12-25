@@ -908,8 +908,15 @@ check('자르는 선과 겨누는 점: 내보내기 · 불러오기 · 옮기기
     eq([get(moved, 'CM').slice, get(moved, 'G1').aim], [[[107.06, 171.24], [102.36, 201.01]], [48, 87]]),
     eq([get(C.toDot(start, 'CM'), 'CM').slice, get(C.toDot(start, 'G1'), 'G1').aim], [undefined, undefined]),
     eq(get(C.cut(C.setInset(start, 1), 'CM', 0.5, 2), 'CM1').slice, get(start, 'CM').slice),
+    // 자르거나 점을 떼어 내도 조각이 자르는 선과 겨누는 점을 물려받습니다(점은 갖지 않습니다).
+    eq(C.childrenOf(C.cut(start, 'G1', 0.3, 2, 'flat').system, 'G1').map(seg => seg.aim), [[48, 86], [48, 86]]),
+    eq(C.childrenOf(C.carve(C.setInset(start, 0), 'CM', 0.3, 2, 8).system, 'CM').map(seg => [seg.kind, seg.slice]),
+      [['bar', get(start, 'CM').slice], ['dot', undefined], ['bar', get(start, 'CM').slice]]),
+    // 끝점을 고쳐 옮긴 것은 통째로 옮긴 것과 같습니다: 조각의 겨누는 점도, 자기의 자르는 선도 따라옵니다.
+    eq(C.updateSegment(start, 'G', {line: get(start, 'G').line.map(p => [p[0], p[1] + 10])}).system, C.updateSegment(start, 'G', {moveBy: [0, 10]}).system),
+    eq(C.updateSegment(start, 'CM', {line: get(start, 'CM').line.map(p => [p[0] + 3, p[1]])}).system, C.updateSegment(start, 'CM', {moveBy: [3, 0]}).system),
     throws(() => C.checkSystem(wrong('DP', {slice: [[0, 0], [0, 9]]})), '자르는 선'), throws(() => C.checkSystem(wrong('A', {slice: [[0, 0], [0, 1]]})), '자르는 선'),
-    throws(() => C.normalizeSystem(wrong('A', {slice: 'x'})), '자르는 선'), throws(() => C.checkSystem(wrong('DP', {aim: [1, 1]})), '겨누는 점'),
+    throws(() => C.normalizeSystem(wrong('A', {slice: 'x'})), '자르는 선'), throws(() => C.checkSystem(wrong('A', {slice: [[0, 0], [0, 9], [5, 5]]})), '자르는 선'), throws(() => C.checkSystem(wrong('DP', {aim: [1, 1]})), '겨누는 점'),
     throws(() => C.normalizeSystem(wrong('A', {aim: [1]})), '겨누는 점'),
   );
 });
@@ -1109,6 +1116,11 @@ const facts = {
   trimCases: TRIM_CASES.map(item => C.trimOutlines(item.shapes, item.gap)),
   // 처음 체계의 단계마다(추가 묶음 포함), 보이는 세그먼트의 이름과 깎은 윤곽 — 폰트가 같은 파일을 읽어 같은 도형을 내야 합니다
   levels: [0, 1, 2].map(level => Array.from(C.outlinesOf(C.frontier(system, level, true), DATA.style.stroke, DATA.style.gap, system))),
+  // 변형마다의 처음 체계에서도 같은 것
+  variants: Object.fromEntries(Object.entries(DATA.variants).map(([name, raw]) => {
+    const own = C.normalizeSystem(raw);
+    return [name, [0, 1, 2].map(level => Array.from(C.outlinesOf(C.frontier(own, level, true), DATA.style.stroke, DATA.style.gap, own)))];
+  })),
   // 반씩 나누는 쌍을 어미까지 따라가 찾는 일: 대각선과 가운데 세로를 자르고, 바깥 세로 하나에도 상대를 적은 체계에서
   // (Python의 판독 모듈이 같은 쌍을 찾고, 같은 윤곽을 내야 합니다)
   halves: (() => {

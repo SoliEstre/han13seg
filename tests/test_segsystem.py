@@ -73,6 +73,7 @@ class SystemTest(unittest.TestCase):
         for name, key, value in (
             ("DP", "aim", [1, 1]), ("DP", "slice", line), ("A", "aim", None), ("A", "aim", [1]), ("A", "aim", [1, 999]), ("A", "aim", "1,1"),
             ("A", "slice", None), ("A", "slice", [[0, 0]]), ("A", "slice", [[0, 0], [0, 1]]), ("A", "slice", [[0, 0], [0, True]]), ("A", "slice", "ab"),
+            ("A", "slice", [[0, 0], [0, 9], [5, 5]]),
         ):  # fmt: skip
             data = sample()
             next(item for item in data["system"]["segments"] if item["id"] == name)[key] = value

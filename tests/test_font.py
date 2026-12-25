@@ -8,6 +8,7 @@ fontTools나 brotli가 없으면 통째로 건너뜁니다. 셰이핑 검증에�
 
 import calendar
 import contextlib
+import dataclasses
 import hashlib
 import functools
 import io
@@ -21,6 +22,7 @@ import tempfile
 import time
 import unicodedata
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from han13seg import asciitable, cells, jamo, segments
@@ -898,6 +900,44 @@ class DiagonalVariantTest(unittest.TestCase):
         # 다른 글자는 섞어 켜도 그대로입니다.
         mixed = made_up_ascii([{"char": c, "code": ord(c), "atoms": ["E", "DP"]} for c in "!."])
         self.assertEqual({chr(code): names for code, names in font._ascii_shown(mixed).items()}, {"!": ["E", "DP"], ".": ["DP"]})
+        comma = made_up_ascii([{"char": ",", "code": 0x2C, "atoms": ["E", "DP", "CM"]}])
+        self.assertEqual(font._ascii_shown(comma), {0x2C: ["DP", "CM"]})
+        # 추가 묶음의 조각을 더 나눈 체계에서도 그렇습니다(묶음인지는 뿌리에 적혀 있습니다).
+        from han13seg import segsystem
+
+        from .test_segsystem import sample
+
+        data = sample(glyphs=[{"char": ",", "code": 0x2C, "atoms": ["E", "CM1", "CM2"]}])
+        tail = next(item for item in data["system"]["segments"] if item["id"] == "CM")
+        tail["split"] = 2
+        (x0, y0), (x1, y1) = tail["line"]
+        middle = [(x0 + x1) / 2, (y0 + y1) / 2]
+        data["system"]["segments"] += [{"id": name, "kind": "bar", "line": line, "parent": "CM"} for name, line in (("CM1", [[x0, y0], middle]), ("CM2", [middle, [x1, y1]]))]
+        self.assertEqual(font._ascii_shown(font.AsciiGlyphs(segsystem.parse(data))), {0x2C: ["CM1", "CM2"]})
+
+    def test_what_a_variant_font_is_built_from(self):
+        # 폰트를 만들지 않고, 만드는 함수에 넘기는 것을 봅니다: 한글의 도형 · ASCII의 도형과 단계 · 추가 묶음 · 두께.
+        given = font.SegmentStyle(stroke=12, gap=2)
+        for count, variant, extras in font.variant_kinds():
+            for style in (None, given):
+                with mock.patch.object(font, "write_font") as write:
+                    font.write_variant("unused", variant, count, style=style, extras=extras)
+                used, label = write.call_args.kwargs, (count, variant, extras)
+                self.assertEqual(used["style"], dataclasses.replace(style or font.SegmentStyle(), variant=variant), label)
+                if count == 13:
+                    self.assertIsNone(used["ascii"], label)
+                    continue
+                table, ascii_set = font.asciitable.table(count), used["ascii"]
+                self.assertEqual(ascii_set.glyphs.system, segsystem_of(variant), label)
+                self.assertEqual((ascii_set.glyphs.glyphs, ascii_set.extras), (table.glyphs.glyphs, extras), label)
+                self.assertEqual(ascii_set.glyphs.system.counts()[ascii_set.resolved_level][0], count, label)
+                self.assertEqual(ascii_set.source, f"ascii{count}{'+2' if extras else '-noextra'} {table.sha256[:8]} {variant}", label)
+
+    def test_the_comma_in_the_font_has_the_sliced_tail(self):
+        style = font.SegmentStyle()
+        ascii_set = font.AsciiGlyphs.for_variant("casket")
+        self.assertIsNotNone(ascii_set.glyphs.system.segment("CM").slice)
+        self.assertEqual(font._ascii_outlines(ascii_set, style)["CM"], drawn_outlines(ascii_set, style)["CM"])
 
     def test_the_center_fills_without_overlap(self):
         # 14 · 16세그먼트에서 보이는 세그먼트끼리 겹치지 않고, 조각이 칸의 가운데에 틈의 몇 배 안까지 모입니다.
@@ -913,6 +953,26 @@ class DiagonalVariantTest(unittest.TestCase):
         for variant in ("jail", "cage", "crack"):
             self.assertTrue(all(value <= 25 for value in reach[variant, 16]), reach[variant, 16])
         self.assertGreater(reach["casket", 16][1], 40)  # 늘리지 않은 대각선은 가운데까지 오지 않습니다
+
+    def test_command_line_passes_the_choices_on(self):
+        def asked(*argv):
+            with mock.patch.object(font, "write_variant", return_value={}) as write, contextlib.redirect_stderr(io.StringIO()):
+                code = main(["font", "--out", "unused", *argv])
+            return code, [(call.args[2], call.args[1], call.kwargs["extras"]) for call in write.call_args_list], [call.kwargs["style"] for call in write.call_args_list]
+
+        self.assertEqual(asked("--variant", "jail")[1], [(16, "jail", True)])
+        self.assertEqual(asked("--variant", "jail", "--ascii-no-extra")[1], [(16, "jail", False)])
+        self.assertEqual(asked("--variant", "all")[1], font.variant_kinds())
+        self.assertEqual(asked("--variant", "all", "--ascii-no-extra")[1], [kind for kind in font.variant_kinds() if not kind[2]])
+        self.assertEqual(asked("--variant", "all", "--ghost-outline", "20")[0], 0)
+        self.assertEqual(asked("--variant", "cage", "--stroke", "12", "--gap", "2", "--advance", "640")[2], [font.SegmentStyle(stroke=12, gap=2, advance=640, variant="cage")])
+        # 받을 수 있는 틈은 변형마다 다릅니다: 기본 변형이 못 받는 값도 그 변형이 받으면 만듭니다. all이면 하나라도 안 될 때 아무것도 쓰지 않습니다.
+        self.assertEqual(asked("--variant", "cage", "--ascii-level", "13", "--gap", "12")[:2], (0, [(13, "cage", True)]))
+        for refused in (("--variant", "casket"), ("--variant", "all"), ()):
+            self.assertEqual(asked(*refused, "--gap", "12")[:2], (2, []), refused)
+        # 테두리 폰트의 이름까지 모두 쓸 수 있는 이름입니다.
+        for count, variant, extras in font.variant_kinds():
+            font.FontNames(family=font.variant_family(variant, count, font.GhostOutline(font.MAX_OUTLINE), extras=extras))
 
     def test_command_line(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -950,6 +1010,12 @@ def assert_thin_ring(test, outer, inner, width, label) -> None:
     around = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(outer, outer[1:] + outer[:1]))
     ink = (abs(signed_area(outer)) - abs(signed_area(inner))) / 2
     test.assertTrue(around * (width - 1) < ink < around * (width + 0.8), (label, ink, around))
+
+
+def segsystem_of(variant):
+    from han13seg import basesystem, segsystem
+
+    return segsystem.parse_system(basesystem.default_system(variant))
 
 
 def drawn_outlines(ascii_set, style) -> dict:
@@ -1609,7 +1675,7 @@ def preview_cells(text: str, ascii_set) -> list[list]:
     level, laid = ascii_set.resolved_level, []
     for name in font.glyph_names_for(text, ascii=ascii_set):
         if name.startswith("attached"):
-            laid[-1][2] = ascii_set.glyphs.shown(int(name[len("attached") :], 16), level)
+            laid[-1][2] = font._ascii_shown(ascii_set)[int(name[len("attached") :], 16)]
         elif name == font.SPACE_GONE_GLYPH:
             continue  # 자리를 내준 빈 칸: 미리보기에서도 칸이 없습니다(뒤의 글자가 그 자리에 놓입니다)
         elif name == ".notdef":
@@ -1765,6 +1831,8 @@ class AsciiShapingTest(unittest.TestCase):
         sets = [
             (first, texts, 2, True), (first, texts, 1, True), (first, texts, 0, True), (first, texts, 2, False),
             (MARK_GLYPHS, others, 2, True), (MARK_GLYPHS, others, 0, True), (MARK_GLYPHS, others, 1, False),
+            # 마침표 · 쉼표에 추가 묶음의 조각과 다른 조각이 섞인 것
+            ([{**item, "atoms": ["E", *item["atoms"]]} if item["char"] in ".," else item for item in first], texts, 2, True),
         ]  # fmt: skip
         asked = [
             {"glyphs": [{"code": item["code"], "atoms": item["atoms"]} for item in glyphs], "texts": lines, "level": level, "extra": extras}

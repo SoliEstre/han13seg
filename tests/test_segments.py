@@ -164,6 +164,11 @@ TRIM_CASES = [
      "shapes": [_bar(50, 22, 50, 75, 18, 1) | {"aim": [50, 86]}, _bar(24, 26, 39, 70, 18, 3, half=[0]) | {"aim": [48, 86]}]},
     {"label": "겨누는 점이 두 막대를 가르지 못하면 보통의 반씩", "gap": 1.5,
      "shapes": [_bar(50, 22, 50, 75, 18, 1) | {"aim": [90, 50]}, _bar(24, 26, 39, 70, 18, 3, half=[0])]},
+    {"label": "겨누는 점이 있는, 상대보다 가는 막대", "gap": 2, "shapes": [_bar(8, 36, 4, 16, 10, 0) | {"aim": [13, 6]}, _bar(7, 31, 28, 30, 18, 1, half=[0])]},
+    {"label": "겨누는 점이 있는, 상대보다 가는 막대 (거꾸로)", "gap": 2, "shapes": [_bar(14, 22, 14, 14, 18, 1, half=[1]), _bar(14, 28, 31, 35, 10, 0) | {"aim": [18, 1]}]},
+    {"label": "가운데가 겨누는 직선의 상대 쪽에 놓인 막대", "gap": 2, "shapes": [_bar(33, 23, 28, 23, 18, 1, half=[1]), _bar(20, 9, 20, 40, 10, 0) | {"aim": [27, 35]}]},
+    {"label": "겨누는 점이 두 변의 만나는 점과 같은 막대", "gap": 2, "shapes": [_bar(40, 12, 25, 12, 18, 1, half=[1]), _bar(30, 2, 34, 5, 10, 0) | {"aim": [23, 3]}]},
+    {"label": "겨누는 막대의 가운데가 상대의 축 위에 놓인 쌍", "gap": 2, "shapes": [_bar(24, 17, 40, 17, 6, 1, half=[1]), _bar(27, 21, 14, 13, 10, 0) | {"aim": [36, 22]}]},
     # 자르는 선(slice): 첫 점 → 둘째 점의 왼쪽(위에서 아래로 그으면 화면의 오른쪽)이 남습니다. 깎임 순서가 0이어도 잘립니다.
     {"label": "자르는 선이 있는 막대", "gap": 1.5, "shapes": [_bar(10, 10, 4, 24, 6, 0) | {"slice": [[7, 5], [5, 25]]}]},
     {"label": "점에 깎이고 자르는 선에도 잘리는 꼬리", "gap": 1.5,
@@ -413,7 +418,7 @@ class GeometryTest(unittest.TestCase):
         whole = {case["label"]: whole_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
         self.assertEqual(len(results), len(TRIM_CASES))  # 이름이 겹치지 않습니다
         self.assertEqual({label for label in results if results[label] == whole[label]}, UNCUT_CASES)
-        self.assertEqual(len(TRIM_CASES) - len(UNCUT_CASES), 51)  # 나머지는 깎입니다
+        self.assertEqual(len(TRIM_CASES) - len(UNCUT_CASES), 56)  # 나머지는 깎입니다
         self.assertEqual(
             [label for label in results if [] in results[label]],
             [
@@ -538,6 +543,25 @@ class GeometryTest(unittest.TestCase):
         for wrong in ("Jail", "", None, 3, ["jail"]):
             with self.assertRaises(ValueError, msg=repr(wrong)):
                 SegmentStyle(variant=wrong)
+
+    def test_aimed_pairs_use_each_bars_own_thickness_and_fall_back(self):
+        results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
+        rounded = {label: [[(round(x, 2), round(y, 2)) for x, y in outline or ()] for outline in outlines] for label, outlines in results.items()}
+        self.assertIn((9.72, 19.11), rounded["겨누는 점이 있는, 상대보다 가는 막대"][0])
+        self.assertNotIn((14, 31), rounded["겨누는 점이 있는, 상대보다 가는 막대 (거꾸로)"][0])
+        # 겨누는 직선으로 나눌 수 없으면 겨누는 점이 없는 것과 같습니다.
+        for label in ("가운데가 겨누는 직선의 상대 쪽에 놓인 막대", "겨누는 점이 두 변의 만나는 점과 같은 막대", "겨누는 막대의 가운데가 상대의 축 위에 놓인 쌍"):
+            case = next(case for case in TRIM_CASES if case["label"] == label)
+            plain = [{key: value for key, value in shape.items() if key != "aim"} for shape in case["shapes"]]
+            self.assertEqual(results[label], segments.trim_outlines(plain, case["gap"]), label)
+
+    def test_each_variant_has_its_own_limits(self):
+        # 두께 · 틈을 받을지는 고른 변형의 선과 도형으로 따집니다.
+        for variant, gap, accepted, refused in (("jail", 1.5, 34, 34.5), ("jack", 1.5, 30, 30.5), ("jail", 4, 32, 33)):
+            SegmentStyle(stroke=accepted, gap=gap, variant=variant, advance=900)
+            with self.assertRaises(ValueError, msg=(variant, gap, refused)):
+                SegmentStyle(stroke=refused, gap=gap, variant=variant, advance=900)
+        SegmentStyle(stroke=34, gap=4, variant="cage", advance=900)
 
     def test_exact_ties_go_to_the_earlier_candidate(self):
         results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}

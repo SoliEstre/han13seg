@@ -339,6 +339,12 @@ class CoreScriptTest(unittest.TestCase):
         # 작업대의 처음 체계를 Python의 판독 모듈로 읽어 단계마다 깎아 봅니다. 끝 모양(flat) · 깎임 순서 · 굵기 배율이
         # 양쪽에서 같은 뜻으로 읽혀야 같은 윤곽이 나옵니다. 폰트 빌더는 이 판독 결과로 글리프를 그립니다.
         system, style = segsystem.parse_system(page_data()["system"]), SegmentStyle()
+        for variant, by_level in self.result["facts"]["variants"].items():
+            own = segsystem.parse_system(page_data()["variants"][variant])
+            for level, theirs in enumerate(by_level):
+                visible = own.frontier(level, extra=True)
+                assert_same_outlines(self, [outline for _, outline in theirs], segments.trim_outlines(shapes_of(own, visible, style), style.gap), (variant, level))
+        self.assertEqual(list(self.result["facts"]["variants"]), list(segments.VARIANTS))
         levels = self.result["facts"]["levels"]
         self.assertEqual(len(levels), system.levels)
         flat_seen = []
