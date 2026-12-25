@@ -93,7 +93,7 @@ _POSTSCRIPT_FORBIDDEN = set("[](){}<>/%")
 
 @dataclass(frozen=True)
 class FontNames:
-    """폰트의 이름과 표기. 정식 명칭과 폰트의 라이선스가 정해질 때까지의 잠정값입니다.
+    """폰트의 이름과 표기. 폰트 파일의 라이선스는 SIL OFL 1.1입니다(전문은 레포의 `OFL.txt`. 예약한 폰트 이름은 없습니다).
 
     `family`와 `style`은 ASCII로 적습니다(파일 이름과 PostScript 이름이 여기서 나옵니다).
     한글 이름은 `family_ko`에 적으면 한국어 이름 레코드로 함께 들어갑니다.
@@ -103,8 +103,11 @@ class FontNames:
     style: str = "Regular"
     family_ko: str | None = None
     copyright: str = "Copyright 2026 SoliEstre"
-    license: str = "Licensed under the Apache License, Version 2.0"
-    license_url: str = "https://www.apache.org/licenses/LICENSE-2.0"
+    license: str = (
+        "This Font Software is licensed under the SIL Open Font License, Version 1.1. "
+        "This license is available with a FAQ at: https://openfontlicense.org"
+    )
+    license_url: str = "https://openfontlicense.org"
 
     def __post_init__(self) -> None:
         for label, value in (("family", self.family), ("style", self.style)):
@@ -122,7 +125,7 @@ class FontNames:
         return f"{self.family}-{self.style}".replace(" ", "")
 
 
-GHOST_FAMILY = "Han13Seg Ghost"  # 꺼진 세그먼트가 보이는 폰트의 잠정 이름
+GHOST_FAMILY = "Han13Seg Ghost"  # 꺼진 세그먼트가 보이는 폰트의 이름
 GHOST_GLYPH = "ghost"  # 세그먼트 13개가 모두 든 글리프. 옅은 층의 도형입니다
 UNDER_GLYPH = "under"  # 칸 글리프 앞에 놓이는, 폭도 윤곽도 없는 글리프. 옅은 층만 가집니다
 
@@ -150,7 +153,7 @@ class GhostLayer:
             raise ValueError("alpha가 0이면 옅은 층이 보이지 않습니다")
 
 
-OUTLINE_FAMILY = "Han13Seg Outline"  # 꺼진 세그먼트를 가는 테두리로 그리는 폰트의 잠정 이름. 뒤에 굵기가 붙습니다(Han13Seg Outline2)
+OUTLINE_FAMILY = "Han13Seg Outline"  # 꺼진 세그먼트를 가는 테두리로 그리는 폰트의 이름. 뒤에 굵기가 붙습니다(Han13Seg Outline2)
 MAX_OUTLINE = 20  # 테두리의 굵기의 상한 (폰트 단위)
 
 
@@ -170,7 +173,7 @@ class GhostOutline:
 
 
 def _default_family(ghost) -> str:
-    """구성에 따른 잠정 이름."""
+    """구성에 따른 이름."""
     if isinstance(ghost, GhostLayer):
         return GHOST_FAMILY
     if isinstance(ghost, GhostOutline):
@@ -259,7 +262,7 @@ class AsciiGlyphs:
 
 
 def variant_family(variant: str, segments: int, ghost: GhostLayer | GhostOutline | None = None, *, extras: bool = False) -> str:
-    """변형 폰트의 잠정 이름: `Han13Seg 16 Jail`. 추가(+) 묶음 둘이 있으면 세그먼트의 수 뒤에 `.2`가 붙고(`Han13Seg 16.2 Jail`), 꺼진 세그먼트를 보이면 ` Ghost`나 ` Outline2`가 붙습니다."""
+    """변형 폰트의 이름: `Han13Seg 16 Jail`. 추가(+) 묶음 둘이 있으면 세그먼트의 수 뒤에 `.2`가 붙고(`Han13Seg 16.2 Jail`), 꺼진 세그먼트를 보이면 ` Ghost`나 ` Outline2`가 붙습니다."""
     base = f"{FontNames().family} {segments}{'.2' if extras else ''} {variant.capitalize()}"
     if ghost is None:
         return base

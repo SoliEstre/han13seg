@@ -336,6 +336,13 @@ class MetadataTest(unittest.TestCase):
         self.assertEqual(names[6], default.postscript)
         self.assertEqual(names[13], default.license)
         self.assertEqual(names[14], default.license_url)
+        # 폰트 파일은 SIL OFL 1.1입니다. 폰트에 적힌 저작권 · 라이선스가 레포의 전문과 같은 것을 가리킵니다.
+        text = (ROOT / "OFL.txt").read_text(encoding="ascii")
+        self.assertEqual(text.splitlines()[0], default.copyright)
+        self.assertIn("SIL Open Font License, Version 1.1", names[13])
+        self.assertIn("SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007", text)
+        self.assertIn(default.license_url, text)
+        self.assertNotIn("with Reserved Font Name", text)
         self.assertRegex(names[6], r"^[!-~]{1,63}$")
         self.assertTrue(all(n.platformID == 3 for n in ttf["name"].names))
 
