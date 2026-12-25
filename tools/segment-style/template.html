@@ -526,9 +526,11 @@ function litSegments(mask) {
 }
 
 // 텍스트를 자모 키로 풉니다. 폰트가 하는 일과 같습니다: 한글은 변환 코어의 decompose와 같은 규칙으로
-// 풀고, 공백(U+0020 · U+00A0)은 빈 칸 하나, 폰트에 없는 글자는 세어 두고 건너뜁니다.
+// 풀고, 공백은 빈 칸 하나, 채움 문자는 없는 것으로, 폰트에 없는 글자는 세어 두고 건너뜁니다.
 const JAMO = {choseong: [...DATA.jamo.choseong], jungseong: [...DATA.jamo.jungseong], jongseong: [...DATA.jamo.jongseong]};
 function splitCompound(consonant) { return DATA.jamo.compound[consonant] || consonant; }
+// 빈 칸 하나로 그리는 글자들 (폰트의 BLANK_CODES와 같습니다).
+const BLANK_CODES = new Set([0x20, 0xA0, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200A, 0x202F, 0x205F, 0x3000, 0x3164, 0xFFA0]);
 function decompose(text) {
   const keys = [];
   let skipped = 0;
@@ -543,7 +545,8 @@ function decompose(text) {
     else if (code >= 0x1161 && code <= 0x1175) keys.push(JAMO.jungseong[code - 0x1161]);
     else if (code >= 0x11A8 && code <= 0x11C2) keys.push(...splitCompound(JAMO.jongseong[code - 0x11A8]));
     else if (code >= 0x3131 && code <= 0x3163) keys.push(...splitCompound(char));
-    else if (code === 0x20 || code === 0xA0) keys.push(' ');
+    else if (BLANK_CODES.has(code)) keys.push(' ');
+    else if (code === 0x115F || code === 0x1160) continue; // 채움 문자: 폭도 윤곽도 없습니다
     else skipped++;
   }
   return {keys, skipped};

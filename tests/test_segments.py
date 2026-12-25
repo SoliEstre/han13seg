@@ -27,6 +27,8 @@ PAGE = ROOT / "tools" / "segment-style" / "index.html"
 PARITY_SCRIPT = ROOT / "tests" / "data" / "segment_style_parity.mjs"
 NODE = shutil.which("node")
 NBSP = chr(0xA0)
+BLANKS = (0x20, 0xA0, *range(0x2000, 0x200B), 0x202F, 0x205F, 0x3000, 0x3164, 0xFFA0)  # 빈 칸 하나로 그리는 글자 (font.BLANK_CODES)
+FILLERS = (0x115F, 0x1160)  # 폭 없는 채움 문자 (font.FILLER_CODES)
 
 # 세그먼트가 칸의 가운데에서 어느 쪽에 있는지 (가로, 세로). -1 = 왼쪽/아래, 0 = 가운데, 1 = 오른쪽/위.
 # 세그먼트의 이름이 뜻하는 위치입니다: A 위 가로, B 오른쪽 위 세로, … M 오른쪽 아래 대각.
@@ -1154,6 +1156,7 @@ class StylePageScriptTest(unittest.TestCase):
         "".join(chr(c) for c in (*range(0x1100, 0x1113), *range(0x1161, 0x1176), *range(0x11A8, 0x11C3))),
         "".join(chr(code) for code in range(0x3131, 0x3164)),
         "값이 있다" + NBSP + "ㅋㅋ A1! " + chr(0x3000) + chr(0x1160) + "닭",
+        "".join(chr(code) + "가" for code in range(0x10000) if not 0xD800 <= code < 0xE000 and (code in BLANKS or code in FILLERS or chr(code).isspace() or 0x2000 <= code < 0x2070)),
         "",
     ]
     PATH_STROKES = [18, 35, 36, 36.5]  # 뒤의 셋: 기본 틈에서 대각선이 깎여 남지 않는 두께
@@ -1237,8 +1240,10 @@ class StylePageScriptTest(unittest.TestCase):
             for char in jamo.decompose(text):
                 if char in jamo.JAMO_KEYS:
                     expected.append(char)
-                elif char in (" ", NBSP):
+                elif ord(char) in BLANKS:
                     expected.append(" ")
+                elif ord(char) in FILLERS:
+                    continue
                 else:
                     skipped += 1
             self.assertEqual(result["keys"], expected, text[:12])

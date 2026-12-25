@@ -8,7 +8,8 @@
 | 완성형 음절 U+AC00–U+D7A3 | `ccmp`의 다중 치환으로 2–4칸으로 풉니다 |
 | 결합형 자모 U+1100 · U+1161 · U+11A8대 | 칸 글리프에 직접 매핑. 겹받침 종성은 두 칸으로 풉니다 |
 | 호환 자모 U+3131–U+3163 | 칸 글리프에 직접 매핑. 겹자음은 두 칸으로 풉니다 |
-| 공백 U+0020 · U+00A0 | 빈 칸 |
+| 공백 (U+0020 · U+00A0 · 전각 공백과 그 밖의 공백 · 빈 글자로 쓰이는 U+3164 · U+FFA0) | 빈 칸 하나 (`BLANK_CODES`) |
+| 결합형 채움 문자 U+115F · U+1160 | 폭도 윤곽도 없는 글리프 (`FILLER_CODES`) |
 | 인쇄되는 ASCII U+0021–U+007E | 세그먼트 작업대에서 정한 글리프를 그 단계의 세그먼트로 그립니다. 기본은 패키지에 든 16세그먼트 표입니다 |
 
 fontTools와 brotli가 있어야 합니다: `pip install "han13seg[font]"`.
@@ -71,6 +72,10 @@ __all__ = [
     "DEFAULT_ASCII",
     "ascii_glyph_name",
     "attached_glyph_name",
+    "BLANK_CODES",
+    "FILLER_CODES",
+    "FILLER_GLYPH",
+    "WIDE_SPACE_GLYPH",
     "GHOST_GLYPH",
     "UNDER_GLYPH",
     "ASCII_GHOST_GLYPH",
@@ -85,7 +90,11 @@ __all__ = [
 
 UNITS_PER_EM = 1000
 
-_NBSP = chr(0xA0)
+# 빈 칸 하나로 그리는 글자: 공백 · 줄바꿈 없는 공백 · 폭이 여러 가지인 공백(U+2000–U+200A) · 좁은 줄바꿈 없는 공백 · 수식 공백 ·
+# 전각 공백 · 한글 채움 문자(호환 · 반각 — "빈 글자"로 쓰입니다). 칸의 줄이 어긋나지 않도록 모두 칸 하나의 폭입니다.
+BLANK_CODES = (0x20, 0xA0, *range(0x2000, 0x200B), 0x202F, 0x205F, 0x3000, 0x3164, 0xFFA0)
+# 초성이나 중성의 빈자리를 채우는 결합형 문자(초성만 적을 때 뒤에 옵니다). 보이지 않고 폭도 없습니다.
+FILLER_CODES = (0x115F, 0x1160)
 
 
 _POSTSCRIPT_FORBIDDEN = set("[](){}<>/%")
@@ -125,6 +134,10 @@ class FontNames:
         return f"{self.family}-{self.style}".replace(" ", "")
 
 
+FILLER_GLYPH = "filler"  # 결합형 채움 문자의 글리프. 폭도 윤곽도 없고, 마침표 · 쉼표가 붙는 규칙이 건너뜁니다
+# 전각 공백(U+3000)의 빈 칸. 모양과 폭은 `space`와 같습니다. 보통 공백과 같은 글리프를 주면 Chrome · Edge가 폰트의 폭 대신
+# 글자 크기만큼(1em)을 써서 칸의 줄이 어긋나고, 꺼진 세그먼트도 그려지지 않습니다(글리프가 다르면 폰트의 것을 그대로 씁니다).
+WIDE_SPACE_GLYPH = "widespace"
 GHOST_FAMILY = "Han13Seg Ghost"  # 꺼진 세그먼트가 보이는 폰트의 이름
 GHOST_GLYPH = "ghost"  # 세그먼트 13개가 모두 든 글리프. 옅은 층의 도형입니다
 UNDER_GLYPH = "under"  # 칸 글리프 앞에 놓이는, 폭도 윤곽도 없는 글리프. 옅은 층만 가집니다
@@ -595,7 +608,8 @@ def glyph_order(*, ghost: bool = False, ascii: AsciiGlyphs | None = DEFAULT_ASCI
     """폰트의 글리프 순서. 글리프 번호는 이 목록의 색인입니다.
 
     `.notdef` · `space` · `unshaped`(풀리지 않음 표시) · 칸 글리프 40개(글리프 표의 순서) ·
-    겹받침 종성 11개 · 겹자음 호환 자모 11개 · 완성형 음절 11,172개.
+    겹받침 종성 11개 · 겹자음 호환 자모 11개 · 완성형 음절 11,172개 · `filler`(채움 문자) ·
+    `widespace`(전각 공백).
 
     ASCII 글리프(`ascii`)는 그 뒤에 붙습니다: 제 칸을 가진 모양이 글자 코드의 순서로, 이어서 앞 칸에 붙은
     모양(마침표 · 쉼표)이 코드의 순서로, 그런 글자가 있으면 끝에 `spacegone`(그 글자 앞에서 폭이 없어진 빈 칸).
@@ -612,6 +626,8 @@ def glyph_order(*, ghost: bool = False, ascii: AsciiGlyphs | None = DEFAULT_ASCI
         *(_final_name(code) for code in _COMPOUND_FINAL_CODES),
         *(_compat_name(code) for code in _COMPOUND_COMPAT_CODES),
         *(_syllable_name(code) for code in _SYLLABLE_CODES),
+        FILLER_GLYPH,
+        WIDE_SPACE_GLYPH,
     ]
     if ascii:
         marks = _ascii_marks(ascii)
@@ -630,15 +646,16 @@ def glyph_names_for(text: str, *, ascii: AsciiGlyphs | None = DEFAULT_ASCII) -> 
     """텍스트가 이 폰트에서 풀려야 하는 글리프 이름의 열.
 
     칸 하나에 이름 하나입니다. 앞 칸에 붙은 글자(`attached…`)와, 마침표 · 쉼표에 자리를 내준 빈 칸
-    (`spacegone`)만 제 칸이 없습니다.
+    (`spacegone`), 채움 문자(`filler`)만 제 칸이 없습니다.
 
-    한글과 U+0020에 대해서는 `cells.encode`와 같은 칸 열입니다. 공백(U+0020 · U+00A0)은
-    `space`, 폰트에 없는 글자는 `.notdef`로 적습니다. 실제 화면에서는 폰트에 없는 글자를
+    한글과 U+0020에 대해서는 `cells.encode`와 같은 칸 열입니다. 공백(`BLANK_CODES`)은
+    `space`(전각 공백은 모양이 같은 `widespace`), 폰트에 없는 글자는 `.notdef`로 적습니다. 실제 화면에서는 폰트에 없는 글자를
     텍스트 엔진이 다른 폰트로 넘기는 것이 보통입니다.
 
     마침표 · 쉼표처럼 추가(+) 묶음만 켠 글자는, 앞에 글자의 칸이 있고 그 칸에 아직 붙은 것이 없고 그 칸이
     같은 세그먼트를 켜고 있지 않으면 앞 칸에 붙습니다. 그렇지 않으면 제 칸을 가집니다. 빈 칸(공백) 바로
     뒤에서는 그 빈 칸의 자리에 놓입니다: 빈 칸은 `spacegone`(폭 없음)이 되고 그 글자가 제 칸을 가집니다.
+    채움 문자(`FILLER_CODES`)는 이 규칙에서 없는 것과 같습니다.
     """
     shown = _ascii_shown(ascii) if ascii else {}
     marks = set(_ascii_marks(ascii, shown)) if ascii else set()
@@ -650,10 +667,13 @@ def glyph_names_for(text: str, *, ascii: AsciiGlyphs | None = DEFAULT_ASCII) -> 
         if char in cells.GLYPH_MASKS:
             names.append(cell_glyph_name(char))
             host = set()
-        elif char in (" ", _NBSP):
+        elif code in FILLER_CODES:
+            names.append(FILLER_GLYPH)
+        elif code in BLANK_CODES:
             # 바로 뒤가 마침표 · 쉼표이면 빈 칸이 자리를 내줍니다. 그 글자는 붙지 않고 제 칸을 가집니다.
-            gives_way = index + 1 < len(chars) and ord(chars[index + 1]) in marks
-            names.append(SPACE_GONE_GLYPH if gives_way else "space")
+            after = next((ord(item) for item in chars[index + 1 :] if ord(item) not in FILLER_CODES), None)
+            gives_way = after in marks
+            names.append(SPACE_GONE_GLYPH if gives_way else WIDE_SPACE_GLYPH if code == 0x3000 else "space")
             host = None
         elif code in shown:
             lit = set(shown[code])
@@ -670,7 +690,7 @@ def glyph_names_for(text: str, *, ascii: AsciiGlyphs | None = DEFAULT_ASCII) -> 
 
 
 def _character_map() -> dict[int, str]:
-    cmap = {0x20: "space", 0xA0: "space"}
+    cmap = {**dict.fromkeys(BLANK_CODES, "space"), 0x3000: WIDE_SPACE_GLYPH, **dict.fromkeys(FILLER_CODES, FILLER_GLYPH)}
     for offset, key in enumerate(jamo.CHOSEONG):
         cmap[0x1100 + offset] = cell_glyph_name(key)
     for offset, key in enumerate(jamo.JUNGSEONG):
@@ -698,6 +718,8 @@ def _features(*, ghost: bool = False, ascii_cells: list[str] | None = None, atta
       보이지 않는 서식 문자(소프트 하이픈 U+00AD · 폭 없는 공백 U+200B 등)를 문맥에서 건너뛰는데, 그런 글자는
       줄이 바뀔 수 있는 자리이기도 해서, 건너뛰어 붙이면 Firefox에서 줄의 처음에 폭 없는 글자가 남습니다.
       규칙에 그 글자를 적어 두면 건너뛰지 않고 걸립니다.
+    - 채움 문자의 글리프(`filler`)는 건너뜁니다: GDEF에서 "표시(mark)"로 분류하고 두 룩업에 `IgnoreMarks`를 줍니다.
+      초성만 적은 글자(초성 + U+1160) 뒤의 마침표도 그 초성의 칸에 붙습니다.
     - `blank_mark`: 그런 글자 바로 앞의 빈 칸(공백)을 폭 없는 `spacegone`으로 바꿉니다. 글자는 제 칸을 가진
       모양 그대로이므로, 보이는 것은 "빈 칸의 점이 켜진 것"입니다. 빈 칸을 붙을 수 있는 칸으로 두지 않는 까닭:
       브라우저(Firefox)는 글을 다 풀어 놓은 뒤에 줄의 처음과 끝의 공백을 없애고 다시 풀지 않아서, 공백에 붙은
@@ -721,8 +743,8 @@ def _features(*, ghost: bool = False, ascii_cells: list[str] | None = None, atta
     if attach:
         plain = " ".join(map(cell_glyph_name, cells.GLYPH_MASKS))
         marks = " ".join(attach)
-        lookups["blank_mark"] = ["ignore sub space' .notdef;", f"sub space' [{marks}] by {SPACE_GONE_GLYPH};"]
-        lookups["mark_attach"] = [f"ignore sub .notdef [{marks}]';"] + [
+        lookups["blank_mark"] = ["lookupflag IgnoreMarks;", f"ignore sub [space {WIDE_SPACE_GLYPH}]' .notdef;", f"sub [space {WIDE_SPACE_GLYPH}]' [{marks}] by {SPACE_GONE_GLYPH};"]
+        lookups["mark_attach"] = ["lookupflag IgnoreMarks;", f"ignore sub .notdef [{marks}]';"] + [
             f"sub [{plain} {' '.join(hosts)}] {name}' by {attached};" if hosts else f"sub [{plain}] {name}' by {attached};"
             for name, (attached, hosts) in attach.items()
         ]
@@ -736,6 +758,8 @@ def _features(*, ghost: bool = False, ascii_cells: list[str] | None = None, atta
     parts = [f"languagesystem DFLT dflt;\n{latin}languagesystem hang dflt;\nlanguagesystem hang KOR;\n"]
     for name, rules in lookups.items():
         parts.append(f"lookup {name} {{\n  " + "\n  ".join(rules) + f"\n}} {name};\n")
+    if attach:
+        parts.append(f"table GDEF {{\n  GlyphClassDef , , [{FILLER_GLYPH}], ;\n}} GDEF;\n")
     parts.append("feature ccmp {\n" + "".join(f"  lookup {name};\n" for name in lookups) + "} ccmp;\n")
     return "".join(parts)
 
@@ -789,14 +813,16 @@ def build_font(
     unlit = ghost if isinstance(ghost, GhostOutline) else None
     ghost = ghost if isinstance(ghost, GhostLayer) else None
     order = glyph_order(ghost=ghost is not None, ascii=ascii)
-    zero_width = {UNDER_GLYPH, ASCII_UNDER_GLYPH}  # 폭이 없는 글리프
+    zero_width = {UNDER_GLYPH, ASCII_UNDER_GLYPH, FILLER_GLYPH}  # 폭이 없는 글리프
 
     overlapping = {frozenset(pair) for pair in style.overlapping_pairs()}
     glyphs = {
         ".notdef": _glyph(_notdef_contours(style)),
         "space": _glyph(_cell_shapes(0, style, unlit), overlapping=bool(unlit) and bool(overlapping)),  # 빈 칸: 꺼진 13개
         "unshaped": _glyph(_unshaped_contours(style)),
+        FILLER_GLYPH: _glyph([]),
     }
+    glyphs[WIDE_SPACE_GLYPH] = _glyph(_cell_shapes(0, style, unlit), overlapping=bool(unlit) and bool(overlapping))
     for key, mask in cells.GLYPH_MASKS.items():
         # 꺼진 세그먼트도 그리는 구성에서는 13개가 모두 들어가므로, 겹치는 쌍이 하나라도 있으면 표시를 답니다.
         overlap = bool(overlapping) if unlit else _cell_overlaps(mask, overlapping)
@@ -838,7 +864,7 @@ def build_font(
     glyf = builder.font["glyf"]
     # 모든 글리프의 폭이 같습니다(.notdef 포함). 고정폭 폰트로 표시하기 때문입니다.
     # 예외: 꺼진 세그먼트가 보이는 폰트의 `under`(뒤따르는 칸 글리프와 같은 자리에 그려집니다),
-    # 앞 칸에 붙은 모양의 ASCII 글자(마침표 · 쉼표), 그런 글자에 자리를 내준 빈 칸(`spacegone`)은 폭이 없습니다.
+    # 앞 칸에 붙은 모양의 ASCII 글자(마침표 · 쉼표), 그런 글자에 자리를 내준 빈 칸(`spacegone`), 채움 문자(`filler`)는 폭이 없습니다.
     builder.setupHorizontalMetrics(
         {
             name: (0 if name in zero_width else style.advance, glyf[name].xMin if glyf[name].numberOfContours else 0)
@@ -892,8 +918,9 @@ def build_font(
     )
     os2 = builder.font["OS/2"]
     os2.recalcUnicodeRanges(builder.font)
-    # 공백 두 글자 때문에 켜지는 "기본 라틴 · 라틴-1" 표시를 끕니다. ASCII 글리프가 있으면 "기본 라틴"은 둡니다.
-    os2.ulUnicodeRange1 &= ~(0b10 if ascii else 0b11)
+    # 공백 때문에 켜지는 표시를 끕니다: 기본 라틴(0. ASCII 글리프가 있으면 둡니다) · 라틴-1(1) · 문장 부호(31) ·
+    # 한중일 기호와 문장 부호(48) · 반각과 전각(68).
+    os2.setUnicodeRanges(os2.getUnicodeRanges() - ({1, 31, 48, 68} if ascii else {0, 1, 31, 48, 68}))
     os2.panose.bFamilyType = 2
     os2.panose.bProportion = 9  # 고정폭
     builder.setupPost(
@@ -906,10 +933,10 @@ def build_font(
     addOpenTypeFeaturesFromString(builder.font, _features(ghost=ghost is not None, ascii_cells=ascii_cells, attach=attach))
 
     if ghost:
-        # 색 층을 가진 글리프는 둘뿐입니다: 칸 앞에 놓이는 `under`와 빈 칸. 둘 다 옅은 13개만 그립니다.
+        # 색 층을 가진 글리프는 칸 앞에 놓이는 `under`와 빈 칸(전각 공백의 것까지 둘)뿐입니다. 모두 옅은 13개만 그립니다.
         # 켜진 세그먼트는 색 층에 넣지 않습니다 — 칸 글리프를 보통의 글리프로 두어야 어느 엔진에서나
         # 글자색으로 그려집니다(색 층의 "글자색" 칠을 검정으로 그리는 엔진이 있습니다).
-        layers = {UNDER_GLYPH: [(GHOST_GLYPH, 0)], "space": [(GHOST_GLYPH, 0)]}
+        layers = {UNDER_GLYPH: [(GHOST_GLYPH, 0)], "space": [(GHOST_GLYPH, 0)], WIDE_SPACE_GLYPH: [(GHOST_GLYPH, 0)]}
         if ascii:
             layers[ASCII_UNDER_GLYPH] = [(ASCII_GHOST_GLYPH, 0)]
         builder.setupCOLR(layers, version=0)

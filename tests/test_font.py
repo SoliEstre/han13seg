@@ -83,7 +83,7 @@ def attaching_codes() -> list[int]:
 
 def zero_width_names() -> set[str]:
     """기본 구성에서 폭이 없는 글리프: 앞 칸에 붙은 모양들과, 마침표 · 쉼표에 자리를 내준 빈 칸."""
-    return {font.attached_glyph_name(code) for code in attaching_codes()} | {font.SPACE_GONE_GLYPH}
+    return {font.FILLER_GLYPH} | {font.attached_glyph_name(code) for code in attaching_codes()} | {font.SPACE_GONE_GLYPH}
 
 
 @functools.lru_cache(maxsize=1)
@@ -132,10 +132,10 @@ class GlyphTest(unittest.TestCase):
         hangul = font.glyph_order(ascii=None)
         self.assertEqual(hangul[:3], [".notdef", "space", "unshaped"])
         self.assertEqual(hangul[3:43], [font.cell_glyph_name(key) for key in cells.GLYPH_MASKS])
-        self.assertEqual(len(hangul), 3 + 40 + 11 + 11 + 11172)
+        self.assertEqual(len(hangul), 3 + 40 + 11 + 11 + 11172 + 2)
         self.assertEqual(hangul[43], "final11AA")
         self.assertEqual(hangul[54], "compat3133")
-        self.assertEqual((hangul[65], hangul[-1]), ("syllableAC00", "syllableD7A3"))
+        self.assertEqual((hangul[65], hangul[-3:]), ("syllableAC00", ["syllableD7A3", font.FILLER_GLYPH, font.WIDE_SPACE_GLYPH]))
         # 기본 구성에는 그 뒤에 ASCII가 붙습니다: 제 칸을 가진 모양, 이어서 앞 칸에 붙은 모양.
         order = font.glyph_order()
         self.assertEqual(order[: len(hangul)], hangul)
@@ -247,19 +247,19 @@ class GlyphTest(unittest.TestCase):
             glyph = ttf["glyf"][name]
             self.assertEqual(width, 0 if name in narrow else advance, name)  # 폭 없는 것들만 빼고, .notdef까지 모두 칸 하나의 폭
             self.assertEqual(bearing, glyph.xMin if glyph.numberOfContours else 0, name)
-        for name in narrow - {font.SPACE_GONE_GLYPH}:  # 붙은 모양은 펜의 자리 앞뒤에 걸쳐 그려집니다
+        for name in narrow - {font.SPACE_GONE_GLYPH, font.FILLER_GLYPH}:  # 붙은 모양은 펜의 자리 앞뒤에 걸쳐 그려집니다
             self.assertLess(ttf["hmtx"].metrics[name][1], 0, name)
         self.assertEqual(ttf["hmtx"].metrics[font.SPACE_GONE_GLYPH], (0, 0))  # 자리를 내준 빈 칸: 폭도 윤곽도 없습니다
         self.assertEqual(contours_of(ttf, font.SPACE_GONE_GLYPH), [])
-        self.assertEqual({width for width, _ in built_hangul()["hmtx"].metrics.values()}, {advance})
+        self.assertEqual({width for name, (width, _) in built_hangul()["hmtx"].metrics.items() if name != font.FILLER_GLYPH}, {advance})
 
 
 @unittest.skipUnless(font, "fontTools 또는 brotli가 없습니다")
 class MappingTest(unittest.TestCase):
     def test_character_map_covers_exactly_the_intended_code_points(self):
         _, ttf = built()
-        hangul = {0x20, 0xA0, *map(ord, CONJOINING), *map(ord, COMPAT), *map(ord, SYLLABLES)}
-        self.assertEqual(len(hangul), 2 + 67 + 51 + 11172)
+        hangul = {*font.BLANK_CODES, *font.FILLER_CODES, *map(ord, CONJOINING), *map(ord, COMPAT), *map(ord, SYLLABLES)}
+        self.assertEqual(len(hangul), 18 + 2 + 67 + 51 + 11172)
         self.assertEqual(set(built_hangul().getBestCmap()), hangul)
         # 기본 구성에는 표에 있는 ASCII 글자가 더 들어갑니다. 글자마다 제 칸을 가진 모양에 대응합니다.
         cmap = ttf.getBestCmap()
@@ -268,9 +268,20 @@ class MappingTest(unittest.TestCase):
         self.assertEqual({code: cmap[code] for code in ascii_codes()}, {code: font.ascii_glyph_name(code) for code in ascii_codes()})
         self.assertEqual({code: name for code, name in cmap.items() if code in hangul}, built_hangul().getBestCmap())
 
-    def test_both_spaces_are_the_blank_cell(self):
-        cmap = built()[1].getBestCmap()
-        self.assertEqual((cmap[0x20], cmap[0xA0]), ("space", "space"))
+    def test_every_space_is_the_blank_cell(self):
+        # 공백으로 분류되는 글자(제어 문자 · 줄과 문단을 나누는 것 · 보이는 획이 있는 오검 공백은 빼고)와 "빈 글자"로 쓰이는 채움 문자 둘.
+        spaces = {code for code in range(0x10000) if unicodedata.category(chr(code)) == "Zs"} - {0x1680}
+        self.assertEqual(set(font.BLANK_CODES), spaces | {0x3164, 0xFFA0})
+        for ttf in (built()[1], built_hangul()):
+            cmap = ttf.getBestCmap()
+            self.assertEqual({cmap[code] for code in font.BLANK_CODES if code != 0x3000}, {"space"})
+            # 전각 공백만 글리프가 따로입니다(모양과 폭은 같습니다): 보통 공백과 같으면 Chrome · Edge가 폰트의 폭을 쓰지 않습니다.
+            self.assertEqual(cmap[0x3000], font.WIDE_SPACE_GLYPH)
+            self.assertEqual(ttf["hmtx"].metrics[font.WIDE_SPACE_GLYPH], ttf["hmtx"].metrics["space"])
+            self.assertEqual({cmap[code] for code in font.FILLER_CODES}, {font.FILLER_GLYPH})
+            self.assertEqual(ttf["hmtx"].metrics[font.FILLER_GLYPH], (0, 0))
+            self.assertEqual(contours_of(ttf, font.FILLER_GLYPH), [])
+            self.assertFalse(ttf["OS/2"].getUnicodeRanges() & {1, 31, 48, 68})  # 공백만으로 그 문자 묶음을 가졌다고 하지 않습니다
 
     def test_single_jamo_map_straight_to_cell_glyphs(self):
         cmap = built()[1].getBestCmap()
@@ -300,8 +311,8 @@ class MappingTest(unittest.TestCase):
         self.assertLessEqual(set(names), order)
         known = set(ascii_codes())
         letters = [font.ascii_glyph_name(ord(char)) if ord(char) in known else ".notdef" for char in "A1"]
-        self.assertEqual(names[2:], ["space", *letters, ".notdef", ".notdef", ".notdef"])
-        self.assertEqual(font.glyph_names_for(text, ascii=None)[2:], ["space"] + [".notdef"] * 5)
+        self.assertEqual(names[2:], ["space", *letters, font.WIDE_SPACE_GLYPH, font.FILLER_GLYPH, ".notdef"])
+        self.assertEqual(font.glyph_names_for(text, ascii=None)[2:], ["space", ".notdef", ".notdef", font.WIDE_SPACE_GLYPH, font.FILLER_GLYPH, ".notdef"])
 
     def test_ccmp_is_registered_for_default_and_hangul_scripts(self):
         gsub = built()[1]["GSUB"].table
@@ -532,7 +543,7 @@ class GhostTest(unittest.TestCase):
         colr = ttf["COLR"]
         self.assertEqual(colr.version, 0)
         layers = {name: [(layer.name, layer.colorID) for layer in records] for name, records in colr.ColorLayers.items()}
-        hangul = {font.UNDER_GLYPH: [(font.GHOST_GLYPH, 0)], "space": [(font.GHOST_GLYPH, 0)]}
+        hangul = {font.UNDER_GLYPH: [(font.GHOST_GLYPH, 0)], "space": [(font.GHOST_GLYPH, 0)], font.WIDE_SPACE_GLYPH: [(font.GHOST_GLYPH, 0)]}
         self.assertEqual(layers, dict(hangul, **{font.ASCII_UNDER_GLYPH: [(font.ASCII_GHOST_GLYPH, 0)]}))
         # 칸 글리프는 색 글리프가 아닙니다. 보통의 글리프라야 어느 엔진에서나 글자색으로 그려집니다
         # (색 층의 "글자색" 칠을 검정으로 그리는 엔진이 있습니다). ASCII의 글리프도 마찬가지입니다.
@@ -572,7 +583,7 @@ class GhostTest(unittest.TestCase):
         self.assertEqual(ghost["hmtx"].metrics | {}, dict(plain["hmtx"].metrics, **{name: ghost["hmtx"].metrics[name] for name in font.glyph_order(ghost=True)[len(font.glyph_order()) :]}))
         self.assertEqual(contours_of(ghost, "space"), [])
         self.assertEqual(ghost.getBestCmap(), plain.getBestCmap())
-        for name in hangul[43:]:
+        for name in hangul[43:-2]:  # 맨 끝의 둘은 채움 문자와 전각 공백의 글리프입니다
             glyph = ghost["glyf"][name]
             self.assertTrue(glyph.isComposite(), name)
             self.assertEqual([component.glyphName for component in glyph.components], ["unshaped"], name)
@@ -600,7 +611,7 @@ class GhostTest(unittest.TestCase):
         self.assertEqual(web.getTableData("COLR"), raw.getTableData("COLR"))
         self.assertEqual(web.getTableData("CPAL"), raw.getTableData("CPAL"))
         names = web.getGlyphOrder()  # 맨 끝의 넷: ghost · under · ghostascii · underascii
-        self.assertEqual(sorted(web["COLR"].ColorLayers), sorted(["space", names[-3], names[-1]]))
+        self.assertEqual(sorted(web["COLR"].ColorLayers), sorted(["space", web.getBestCmap()[0x3000], names[-3], names[-1]]))
 
     def test_colours_out_of_range_are_refused(self):
         for values in ({"alpha": 0}, {"alpha": 1.5}, {"red": -0.1}, {"blue": "0.5"}, {"green": True}, {"alpha": 0.001}):
@@ -1252,7 +1263,7 @@ class AsciiTest(unittest.TestCase):
         mixed = glyf["ascii0078"]
         mixed.recalcBounds(glyf)
         self.assertEqual(mixed.xMax, style.advance + dot.xMax)  # 제 칸의 오른쪽 경계에 걸칩니다
-        self.assertEqual({advance for name, (advance, _) in metrics.items() if not name.startswith(("ascii", "attached")) and name != font.SPACE_GONE_GLYPH}, {style.advance})
+        self.assertEqual({advance for name, (advance, _) in metrics.items() if not name.startswith(("ascii", "attached")) and name not in (font.SPACE_GONE_GLYPH, font.FILLER_GLYPH)}, {style.advance})
 
     def test_dots_are_round(self):
         ttf = font.build_font(ascii=sample_ascii())
@@ -1348,7 +1359,7 @@ class AsciiTest(unittest.TestCase):
         hangul = font.glyph_order(ascii=None)
         # 붙은 모양이 없습니다: 추가 묶음이 없으니 붙을 것도 없습니다.
         self.assertEqual(font.glyph_order(ascii=plain)[len(hangul) :], ["ascii002C", "ascii002E", "ascii0041", "ascii0078"])
-        self.assertEqual({advance for advance, _ in ttf["hmtx"].metrics.values()}, {style.advance})
+        self.assertEqual({advance for name, (advance, _) in ttf["hmtx"].metrics.items() if name != font.FILLER_GLYPH}, {style.advance})
 
         def hexagon(name):
             corners = segments.bar_corners(parsed.system.segment(name).line, style.stroke)
@@ -1480,7 +1491,7 @@ class AsciiTest(unittest.TestCase):
         self.assertEqual(order[-2:], [font.ASCII_GHOST_GLYPH, font.ASCII_UNDER_GLYPH])
         layers = {name: [(layer.name, layer.colorID) for layer in records] for name, records in ttf["COLR"].ColorLayers.items()}
         self.assertEqual(layers[font.ASCII_UNDER_GLYPH], [(font.ASCII_GHOST_GLYPH, 0)])
-        self.assertEqual(sorted(layers), sorted(["space", font.UNDER_GLYPH, font.ASCII_UNDER_GLYPH]))
+        self.assertEqual(sorted(layers), sorted(["space", font.WIDE_SPACE_GLYPH, font.UNDER_GLYPH, font.ASCII_UNDER_GLYPH]))
         # 옅은 층은 그 단계에서 보이는 세그먼트 전부(16 + 2)입니다.
         self.assertEqual(ttf["glyf"][font.ASCII_GHOST_GLYPH].numberOfContours, 18)
         self.assertEqual(ttf["hmtx"].metrics[font.ASCII_UNDER_GLYPH], (0, 0))
@@ -1646,6 +1657,7 @@ ATTACH_TEXTS = [
     "A.", "A...", ".A", "A.,", "A,.", "x.", "x,", ". .", "A. x.", " .", " ,", "..", ",,", ".,", ",.", "x", "", "A" + NBSP + ",",
     "가.", "가,.", "값.", "ㅋ.,", "A가.", "가A.", ".가", "x가.", "가 . ,", "A.A.A,", "xx..", ",x,",
     " .A", "A .", "  .", " ..", "A. .", "x ,", " , .", "가  ,", NBSP + ".", "." + NBSP + NBSP + ",",
+    chr(0x1100) + chr(0x1160) + ".,", chr(0x115F) + chr(0x1161) + ".", chr(0x3000) + ".", " " + chr(0x1160) + ".", OUTSIDE + chr(0x1160) + ".", chr(0x1160) + ".",
     OUTSIDE + ".", "A" + OUTSIDE + ",", OUTSIDE + " .", " " + OUTSIDE + ".", "가" + OUTSIDE + ".,", OUTSIDE + OUTSIDE + ".",
 ]  # fmt: skip
 
@@ -1683,11 +1695,11 @@ def preview_cells(text: str, ascii_set) -> list[list]:
     for name in font.glyph_names_for(text, ascii=ascii_set):
         if name.startswith("attached"):
             laid[-1][2] = font._ascii_shown(ascii_set)[int(name[len("attached") :], 16)]
-        elif name == font.SPACE_GONE_GLYPH:
-            continue  # 자리를 내준 빈 칸: 미리보기에서도 칸이 없습니다(뒤의 글자가 그 자리에 놓입니다)
+        elif name in (font.SPACE_GONE_GLYPH, font.FILLER_GLYPH):
+            continue  # 채움 문자, 그리고 자리를 내준 빈 칸: 미리보기에서도 칸이 없습니다(뒤의 글자가 그 자리에 놓입니다)
         elif name == ".notdef":
             laid.append(["unknown", None, []])  # 폰트에 없는 글자: 미리보기에서도 붙을 칸이 아닙니다
-        elif name == "space":
+        elif name in ("space", font.WIDE_SPACE_GLYPH):
             laid.append(["blank", None, []])
         elif name.startswith("cell"):
             laid.append(["hangul", chr(int(name[len("cell") :], 16)), []])
@@ -1697,8 +1709,8 @@ def preview_cells(text: str, ascii_set) -> list[list]:
 
 
 def widthless(name: str) -> bool:
-    """폭이 없는 글리프: 앞 칸에 붙은 모양과, 마침표 · 쉼표에 자리를 내준 빈 칸."""
-    return name.startswith("attached") or name == font.SPACE_GONE_GLYPH
+    """폭이 없는 글리프: 앞 칸에 붙은 모양과, 마침표 · 쉼표에 자리를 내준 빈 칸, 채움 문자."""
+    return name.startswith("attached") or name in (font.SPACE_GONE_GLYPH, font.FILLER_GLYPH)
 
 
 def cmap_names(ttf) -> set[str]:
@@ -1707,7 +1719,7 @@ def cmap_names(ttf) -> set[str]:
 
 def attach_texts() -> list[str]:
     rng = random.Random(1302)
-    pool = ["A", "x", ".", ",", ".", ",", " ", " ", "가", "ㅋ", OUTSIDE]
+    pool = ["A", "x", ".", ",", ".", ",", " ", chr(0x3000), chr(0x3164), "가", "ㅋ", chr(0x1100) + chr(0x1160), chr(0x115F), OUTSIDE]
     return ATTACH_TEXTS + ["".join(rng.choice(pool) for _ in range(rng.randint(1, 9))) for _ in range(400)]
 
 
@@ -1880,7 +1892,7 @@ class AsciiShapingTest(unittest.TestCase):
         for text, shaped in zip(texts, shape_with(ttf, order, texts)):
             expected, cells_count = [], 0
             for name in font.glyph_names_for(text, ascii=self.ascii_set):
-                if name in ("space", ".notdef") or widthless(name):  # 빈 칸 · 폰트에 없는 글자 · 폭 없는 것 앞에는 놓이지 않습니다
+                if name in ("space", font.WIDE_SPACE_GLYPH, ".notdef") or widthless(name):  # 빈 칸 · 폰트에 없는 글자 · 폭 없는 것 앞에는 놓이지 않습니다
                     expected.append(name)
                 elif name.startswith("ascii"):  # 제 칸을 가진 마침표 · 쉼표도 칸입니다
                     expected += [font.ASCII_UNDER_GLYPH, name]

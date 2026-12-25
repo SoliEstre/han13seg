@@ -924,6 +924,9 @@ function hangulKeys(char, jamo) {
   if (code >= 0x3131 && code <= 0x3163) return split(char);
   return null;
 }
+// 빈 칸 하나로 그리는 글자들과, 폭도 윤곽도 없는 채움 문자들 (폰트의 BLANK_CODES · FILLER_CODES와 같습니다).
+const BLANK_CODES = new Set([0x20, 0xA0, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200A, 0x202F, 0x205F, 0x3000, 0x3164, 0xFFA0]);
+const FILLER_CODES = new Set([0x115F, 0x1160]);
 // 미리보기 문장을 칸의 열로 풉니다.
 //   attach가 켜져 있으면, 켜진 자리가 모두 추가(+) 묶음인 글자(마침표 · 쉼표)는 새 칸을 차지하지 않고 앞 칸에 붙습니다.
 //   한 칸에는 하나만 붙고, 앞 칸이 같은 세그먼트를 이미 켜고 있으면 제 칸을 씁니다("..."은 점 셋으로 보입니다).
@@ -939,7 +942,8 @@ function layout(doc, text, mode, attach, hangul) {
   for (const char of text) {
     const code = char.codePointAt(0);
     if (char === '\n') { cells.push({type: 'break', marks: []}); continue; }
-    if (code === 0x20 || code === 0xA0) { cells.push({type: 'blank', marks: []}); continue; }
+    if (FILLER_CODES.has(code)) continue; // 붙는 규칙에서도 없는 것과 같습니다
+    if (BLANK_CODES.has(code)) { cells.push({type: 'blank', marks: []}); continue; }
     if (code >= FIRST_CODE && code <= LAST_CODE) {
       const lit = shownIds(doc, code, mode);
       const ids = (code === 0x2C || code === 0x2E) && lit.some(isExtra) ? lit.filter(isExtra) : lit;
