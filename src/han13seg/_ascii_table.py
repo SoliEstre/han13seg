@@ -13,8 +13,8 @@
 TABLES = {
     13: {
         "source": 'spec/glyphs/ascii-13seg-glyphs.json',
-        "sha256": "a3eee68d248a7d7121bcd4f12fc222aa896d97705fa8ede52aa02bf23a39bdad",
-        "exportedAt": '2026-11-25T05:12:50.777Z',
+        "sha256": "96eea7c7c5a37c166462904cb62089f6cc02fa6a9874f000af4fd9d205b7dcdc",
+        "exportedAt": '2026-11-25T22:42:31.161Z',
         "level": 0,
         "rule": "any",
         "system": {
@@ -47,7 +47,7 @@ TABLES = {
         "glyphs": {
             0x21: ["I"],  # !
             0x22: ["B", "H"],  # "
-            0x23: ["A1", "A2", "E", "F", "G1", "G2", "I", "L"],  # #
+            0x23: ["A1", "A2", "B", "C", "G1", "G2", "I", "L"],  # #
             0x24: ["A1", "A2", "C", "D1", "D2", "F", "G1", "G2", "I", "L"],  # $
             0x25: ["C", "F", "J", "K"],  # %
             0x26: ["A1", "A2", "B", "D1", "D2", "E", "F", "G1", "G2", "M"],  # &
@@ -141,12 +141,14 @@ TABLES = {
             0x7E: ["A1", "A2"],  # ~
         },
         "noExtra": {
+            0x2C: ["K"],  # ,
+            0x2E: ["E"],  # .
         },
     },
     14: {
         "source": 'spec/glyphs/ascii-14seg-glyphs.json',
-        "sha256": "1fd8707162faedd991492d1c600de4ae7ea8c040e9916dbfd2887d2320a0423b",
-        "exportedAt": '2026-11-25T04:51:45.721Z',
+        "sha256": "e959632d972831ccf0780677abb72c1c783b360911788c9c6a1a4f8af980c150",
+        "exportedAt": '2026-11-25T22:41:47.264Z',
         "level": 1,
         "rule": "any",
         "system": {
@@ -179,7 +181,7 @@ TABLES = {
         "glyphs": {
             0x21: ["I"],  # !
             0x22: ["B", "H"],  # "
-            0x23: ["A1", "A2", "E", "F", "G1", "G2", "I", "L"],  # #
+            0x23: ["A1", "A2", "B", "C", "G1", "G2", "I", "L"],  # #
             0x24: ["A1", "A2", "C", "D1", "D2", "F", "G1", "G2", "I", "L"],  # $
             0x25: ["C", "F", "J", "K"],  # %
             0x26: ["A1", "A2", "B", "D1", "D2", "E", "F", "G1", "G2", "M"],  # &
@@ -190,7 +192,7 @@ TABLES = {
             0x2B: ["G1", "G2", "I", "L"],  # +
             0x2C: ["DP", "CM"],  # ,
             0x2D: ["G1", "G2"],  # -
-            0x2E: ["DP"],  # .
+            0x2E: ["E", "DP"],  # .
             0x2F: ["J", "K"],  # /
             0x30: ["A1", "A2", "B", "C", "D1", "D2", "E", "F", "J", "K"],  # 0
             0x31: ["B", "C", "J"],  # 1
@@ -273,12 +275,13 @@ TABLES = {
             0x7E: ["A1", "A2"],  # ~
         },
         "noExtra": {
+            0x2C: ["K"],  # ,
         },
     },
     16: {
         "source": 'spec/glyphs/ascii-16seg-glyphs.json',
-        "sha256": "86698000ded7999e5842bdc0e8bda7e33cb4570555ccc8a0e40cacaac64dc84d",
-        "exportedAt": '2026-11-25T05:26:23.639Z',
+        "sha256": "80617fb0bd1343c08fb5f4b954677a8bfe24ccf08ff59b4e009661d6238cb4e1",
+        "exportedAt": '2026-11-25T22:40:51.907Z',
         "level": 2,
         "rule": "any",
         "system": {
@@ -311,7 +314,7 @@ TABLES = {
         "glyphs": {
             0x21: ["D1", "I"],  # !
             0x22: ["B", "H"],  # "
-            0x23: ["A1", "A2", "E", "F", "G1", "G2", "I", "L"],  # #
+            0x23: ["A1", "A2", "B", "C", "G1", "G2", "I", "L"],  # #
             0x24: ["A1", "A2", "C", "D1", "D2", "F", "G1", "G2", "I", "L"],  # $
             0x25: ["A1", "D2", "J", "K"],  # %
             0x26: ["A1", "D1", "E", "F", "G1", "G2", "I", "L", "M"],  # &
@@ -405,6 +408,8 @@ TABLES = {
             0x7E: ["A1", "A2"],  # ~
         },
         "noExtra": {
+            0x2C: ["K"],  # ,
+            0x2E: ["D1"],  # .
         },
     },
 }
