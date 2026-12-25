@@ -9,6 +9,8 @@ include spec/glyphs/ascii-*seg-glyphs.json
 include tools/gen_glyph_table.py
 include tools/gen_ascii_table.py
 include tools/build_release.py
+include tools/gen_readme_images.py
+include docs/images/*.svg
 include tools/gen_segment_style_page.py
 include tools/segment-style/*.html
 include tools/gen_segment_lab_page.py

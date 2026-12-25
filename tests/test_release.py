@@ -3,11 +3,13 @@
 import contextlib
 import importlib.util
 import io
+import re
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 from unittest import mock
+from xml.etree import ElementTree
 
 from . import ROOT
 
@@ -21,6 +23,23 @@ try:
     _spec.loader.exec_module(release)
 except ImportError:
     release = None
+
+
+@unittest.skipUnless(release, "fontTools 또는 brotli가 없습니다")
+class ReadmeImagesTest(unittest.TestCase):
+    def test_the_pictures_are_drawn_from_the_current_fonts_and_all_are_shown(self):
+        spec = importlib.util.spec_from_file_location("gen_readme_images", ROOT / "tools" / "gen_readme_images.py")
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        made = tool.images()
+        self.assertEqual(len(made), 1 + 24 + 4)
+        there = {path.name: path.read_text(encoding="utf-8") for path in (ROOT / "docs" / "images").iterdir()}
+        self.assertEqual(sorted(there), sorted(made))
+        self.assertEqual([name for name in made if made[name] != there[name]], [], "python tools/gen_readme_images.py로 다시 만듭니다")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertEqual(sorted(re.findall(r"docs/images/([\w.-]+\.svg)", readme)), sorted(made))  # 저마다 한 번씩
+        for name, text in made.items():
+            self.assertIsNotNone(ElementTree.fromstring(text), name)
 
 
 @unittest.skipUnless(release, "fontTools 또는 brotli가 없습니다")

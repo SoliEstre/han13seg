@@ -1,5 +1,7 @@
 # han13seg
 
+![불이 들어온 세그먼트 표시판에 풀어쓴 "한글 13세그먼트"와 HAN13SEG](docs/images/banner.svg)
+
 한글 13세그먼트 표기 체계 — 규격, 변환 코어, 전용 폰트, 하드웨어 연계.
 
 [English summary](#english-summary)
@@ -27,6 +29,65 @@
 - **겹받침**(ㄳ ㄵ ㄶ ㄺ ㄻ ㄼ ㄽ ㄾ ㄿ ㅀ ㅄ)은 두 칸으로 나눠 씁니다. 받침 ㄲ · ㅆ은 한 칸입니다.
 - 초성과 종성은 같은 글리프를 씁니다. 현대 한글은 초성 자리를 ㅇ이 반드시 채우므로, 별도의 경계 표시 없이도 자모열에서 음절을 되찾을 수 있습니다.
 
+## 견본
+
+대각선이 이웃한 세그먼트와 만나는 모양에 따라 다섯 가지가 있습니다. 보기의 글은 `쉬운 K&X*8 3.14,`입니다.
+
+| 16.2 | |
+|---|---|
+| Jack | <img src="docs/images/16.2-jack.svg" alt="Han13Seg 16.2 Jack" height="48"> |
+| Jail | <img src="docs/images/16.2-jail.svg" alt="Han13Seg 16.2 Jail" height="48"> |
+| Cage | <img src="docs/images/16.2-cage.svg" alt="Han13Seg 16.2 Cage" height="48"> |
+| Crack | <img src="docs/images/16.2-crack.svg" alt="Han13Seg 16.2 Crack" height="48"> |
+| Casket | <img src="docs/images/16.2-casket.svg" alt="Han13Seg 16.2 Casket" height="48"> |
+
+꺼진 세그먼트를 보이는 방법도 고를 수 있습니다.
+
+| 방법 | |
+|---|---|
+| 켜진 것만 | <img src="docs/images/show-plain.svg" alt="Han13Seg" height="48"> |
+| 옅은 층 (`Ghost`, 색 폰트) | <img src="docs/images/show-ghost.svg" alt="Han13Seg Ghost" height="48"> |
+| 가는 테두리 (`Outline2`) | <img src="docs/images/show-outline2.svg" alt="Han13Seg Outline2" height="48"> |
+| 가는 테두리 (`Outline3`) | <img src="docs/images/show-outline3.svg" alt="Han13Seg Outline3" height="48"> |
+
+<details>
+<summary>나머지 변형 모두 보기 (13 · 14 · 14.2 · 16)</summary>
+
+수는 영문 · 숫자를 그리는 세그먼트의 수이고, `.2`는 마침표와 쉼표가 칸 사이에 놓이는 폰트입니다. 13은 한글만 담습니다(보기의 글은 `쉬운 훼손 외투`).
+
+| 13 | |
+|---|---|
+| Jack | <img src="docs/images/13-jack.svg" alt="Han13Seg 13 Jack" height="48"> |
+| Jail | <img src="docs/images/13-jail.svg" alt="Han13Seg 13 Jail" height="48"> |
+| Cage | <img src="docs/images/13-cage.svg" alt="Han13Seg 13 Cage" height="48"> |
+| Crack | <img src="docs/images/13-crack.svg" alt="Han13Seg 13 Crack" height="48"> |
+
+| 14 | |
+|---|---|
+| Jack | <img src="docs/images/14-jack.svg" alt="Han13Seg 14 Jack" height="48"> |
+| Jail | <img src="docs/images/14-jail.svg" alt="Han13Seg 14 Jail" height="48"> |
+| Cage | <img src="docs/images/14-cage.svg" alt="Han13Seg 14 Cage" height="48"> |
+| Crack | <img src="docs/images/14-crack.svg" alt="Han13Seg 14 Crack" height="48"> |
+| Casket | <img src="docs/images/14-casket.svg" alt="Han13Seg 14 Casket" height="48"> |
+
+| 14.2 | |
+|---|---|
+| Jack | <img src="docs/images/14.2-jack.svg" alt="Han13Seg 14.2 Jack" height="48"> |
+| Jail | <img src="docs/images/14.2-jail.svg" alt="Han13Seg 14.2 Jail" height="48"> |
+| Cage | <img src="docs/images/14.2-cage.svg" alt="Han13Seg 14.2 Cage" height="48"> |
+| Crack | <img src="docs/images/14.2-crack.svg" alt="Han13Seg 14.2 Crack" height="48"> |
+| Casket | <img src="docs/images/14.2-casket.svg" alt="Han13Seg 14.2 Casket" height="48"> |
+
+| 16 | |
+|---|---|
+| Jack | <img src="docs/images/16-jack.svg" alt="Han13Seg 16 Jack" height="48"> |
+| Jail | <img src="docs/images/16-jail.svg" alt="Han13Seg 16 Jail" height="48"> |
+| Cage | <img src="docs/images/16-cage.svg" alt="Han13Seg 16 Cage" height="48"> |
+| Crack | <img src="docs/images/16-crack.svg" alt="Han13Seg 16 Crack" height="48"> |
+| Casket | <img src="docs/images/16-casket.svg" alt="Han13Seg 16 Casket" height="48"> |
+
+</details>
+
 ## 구성
 
 | 경로 | 내용 | 상태 |
@@ -43,6 +104,7 @@
 | `tools/gen_glyph_table.py` | 글리프 정의에서 코드가 쓰는 표를 만드는 스크립트 | |
 | `tools/gen_ascii_table.py` | ASCII 글리프 정의에서 코드가 쓰는 표를 만드는 스크립트 | |
 | `tools/glyph-editor/index.html` | 글리프 에디터. 브라우저에서 바로 엽니다 | v0.1 |
+| `docs/images/` | 이 문서의 그림. `tools/gen_readme_images.py`가 폰트에서 만듭니다 | |
 | `tools/build_release.py` | 배포용 폰트 묶음(zip)을 만드는 스크립트 | |
 | `tests/` | 테스트 | |
 | 렌더러 · 펌웨어 · 규격 문서 | — | 예정 |
@@ -343,6 +405,7 @@ python tools/gen_glyph_table.py          # 글리프 JSON이 바뀌면 코드용
 python tools/gen_glyph_table.py --check  # 표가 글리프 JSON과 같은지 확인합니다
 python tools/gen_segment_style_page.py   # 조정 도구 페이지를 다시 만듭니다 (--check로 확인만)
 python tools/gen_segment_lab_page.py     # 세그먼트 작업대 페이지를 다시 만듭니다 (--check로 확인만)
+python tools/gen_readme_images.py        # 이 문서의 그림을 폰트에서 다시 만듭니다 (--check로 확인만)
 python tools/build_release.py            # 배포 묶음: 기본 폰트와 변형 24종 × (보통 · 옅은 층 · 테두리 2 · 3)을 zip 하나로 (build/release/)
 ```
 
@@ -360,7 +423,7 @@ python tools/build_release.py            # 배포 묶음: 기본 폰트와 변�
 **han13seg** is a way to write Korean on 13-segment displays, with a font that does it for ordinary text. (A 13-segment cell is a 14-segment cell whose middle bar is not split.)
 
 - **One letter per cell.** Hangul syllables are written out as a row of letters (*jamo*) instead of being stacked into blocks. There are 40 glyphs: 19 consonants and 21 vowels. The 11 consonant clusters that can end a syllable take two cells.
-- **The font** (TrueType, WOFF2) breaks syllables into cells by itself, using OpenType substitution. The text stays normal Unicode, so copying and searching still work. Latin letters, digits and symbols (printable ASCII) are drawn with 14 or 16 segments. There are five styles of diagonal strokes, and versions that also show the unlit segments.
+- **The font** (TrueType, WOFF2) breaks syllables into cells by itself, using OpenType substitution. The text stays normal Unicode, so copying and searching still work. Latin letters, digits and symbols (printable ASCII) are drawn with 14 or 16 segments. There are five styles of diagonal strokes, and versions that also show the unlit segments (see the [samples](#견본)).
 - **The Python package** converts Hangul text and spaces to 16-bit cell values and back. It does not handle Latin letters, digits or symbols yet: `encode` raises an error for them unless you pass `errors="replace"` or `errors="ignore"`. It needs Python 3.11 or later and has no required dependencies.
 
 Build the font:
