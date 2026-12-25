@@ -240,9 +240,15 @@ class PageDataTest(unittest.TestCase):
         style = SegmentStyle()
         dot, tail, outline = self.comma(style.stroke)
         self.assertGreater(tail["rank"], dot.get("rank", 0))
-        # 정해 주신 꼬리: 축 · 굵기 · 자르는 선
-        self.assertEqual((tail["line"], tail["weight"], tail["slice"]), ([[111.2, 161.2], [106.08, 173.15]], 0.35, [[106.94, 165.04], [104.38, 181.28]]))
+        # 정해 주신 꼬리(축 · 굵기 · 자르는 선)를 점이 커진 만큼 같은 비율로 키운 것입니다. 점은 세그먼트보다 가늘어 보이지 않습니다.
         cx, cy = dot["at"]
+        self.assertGreaterEqual(dot["weight"], 1)
+        grown = dot["weight"] / 0.6
+        self.assertAlmostEqual(tail["weight"], 0.35 * grown, places=3)
+        chosen = [[111.2, 161.2], [106.08, 173.15], [106.94, 165.04], [104.38, 181.28]]  # 점의 배율이 0.6일 때, 점의 가운데는 (108, 160)
+        for (x, y), (was_x, was_y) in zip([*tail["line"], *tail["slice"]], chosen):
+            self.assertAlmostEqual(x - cx, (was_x - 108) * grown, delta=0.006)
+            self.assertAlmostEqual(y - cy, (was_y - 160) * grown, delta=0.006)
 
         def distance(start, end):  # 점의 가운데에서 변(선분)까지
             (x0, y0), (x1, y1) = start, end
@@ -258,7 +264,7 @@ class PageDataTest(unittest.TestCase):
             crossings = [x0 + (x1 - x0) * (y - y0) / (y1 - y0) for (x0, y0), (x1, y1) in zip(outline, outline[1:] + outline[:1]) if min(y0, y1) <= y < max(y0, y1)]
             return max(crossings) - min(crossings)
 
-        self.assertTrue(width(167.5) > width(170) > width(173) > 0)
+        self.assertTrue(width(cy + 7.5 * grown) > width(cy + 10 * grown) > width(cy + 13 * grown) > 0)
         self.assertGreater(min(x for x, _ in outline), SEGMENT_LINES["C"][0][0] + style.stroke / 2)  # 옆 칸의 세로에 닿지 않습니다
 
     def test_the_dot_cuts_the_tail_up_to_stroke_24(self):

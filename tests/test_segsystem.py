@@ -58,14 +58,14 @@ class SystemTest(unittest.TestCase):
     def test_segments_keep_their_geometry_and_rank(self):
         system = segsystem.parse(sample()).system
         self.assertEqual(system.segment("A").line, ((22, 12), (78, 12)))
-        self.assertEqual((system.segment("DP").kind, system.segment("DP").weight), ("dot", 0.6))
+        self.assertEqual((system.segment("DP").kind, system.segment("DP").weight), ("dot", 1.1))
         self.assertEqual([system.segment(name).rank for name in "AIH"], [0, 1, 3])
         self.assertEqual([system.segment(name).rank for name in ("A1", "D2", "G1")], [2, 2, 2])  # 가로를 나눈 조각은 그 사이
         self.assertEqual((system.segment("A").split, system.segment("A1").parent), (2, "A"))
 
     def test_aim_and_slice(self):
         system = segsystem.parse(sample()).system
-        self.assertEqual(system.segment("CM").slice, ((106.94, 165.04), (104.38, 181.28)))
+        self.assertEqual(system.segment("CM").slice, ((106.06, 169.24), (101.36, 199.01)))
         self.assertIsNone(system.segment("G1").aim)
         jail = segsystem.parse_system(load_generator().default_system("jail"))
         self.assertEqual((jail.segment("G1").aim, jail.segment("G2").aim, jail.segment("G").aim), ((48, 86), (52, 86), None))

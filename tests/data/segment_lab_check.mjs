@@ -696,7 +696,8 @@ check('깎고 나면 거의 남지 않는 세그먼트를 알려 줍니다', () 
   return all(
     eq(typeof style.minKept, 'number'),
     eq(C.wornOut(visible, style.stroke, style.gap, style.minKept, fresh().system), []),
-    eq(C.wornOut(visible, style.stroke, 12, style.minKept, fresh().system), ['H', 'J', 'K', 'M', 'CM']), // 틈이 크면 쉼표의 꼬리도 점에 깎여 남지 않습니다
+    eq(C.wornOut(visible, style.stroke, 12, style.minKept, fresh().system), ['H', 'J', 'K', 'M']),
+    eq(C.wornOut(visible, style.stroke, 20, style.minKept, fresh().system), ['H', 'I', 'J', 'K', 'L', 'M', 'CM']), // 틈이 더 크면 쉼표의 꼬리도 점에 깎여 남지 않습니다
     eq(C.wornOut(C.frontier(fresh().system, 0, false), style.stroke, 12, style.minKept, fresh().system), ['H', 'J', 'K', 'M']),
     eq(C.wornOut(C.frontier(fresh().system, 0, false), style.stroke, 11, style.minKept, fresh().system), []), // 대각선은 가운데 세로와 반씩 나누므로 틈 11까지는 남습니다
     eq(C.wornOut(C.frontier(moved.system, 0, true), style.stroke, style.gap, style.minKept, moved.system), ['G']),
@@ -902,9 +903,9 @@ check('자르는 선과 겨누는 점: 내보내기 · 불러오기 · 옮기기
   const moved = C.updateSegment(C.updateSegment(start, 'CM', {moveBy: [1, 2]}), 'G', {moveBy: [0, 1]});
   return all(
     eq(C.sameSystem(again.system, start.system), true), eq(C.sameSystem(start.system, fresh().system), false),
-    eq([get(again, 'G1').aim, get(again, 'G2').aim, get(again, 'CM').slice], [[48, 86], [52, 86], [[106.94, 165.04], [104.38, 181.28]]]),
+    eq([get(again, 'G1').aim, get(again, 'G2').aim, get(again, 'CM').slice], [[48, 86], [52, 86], [[106.06, 169.24], [101.36, 199.01]]]),
     eq(C.storedDoc(start).system.segments.find(seg => seg.id === 'CM').slice, get(start, 'CM').slice),
-    eq([get(moved, 'CM').slice, get(moved, 'G1').aim], [[[107.94, 167.04], [105.38, 183.28]], [48, 87]]),
+    eq([get(moved, 'CM').slice, get(moved, 'G1').aim], [[[107.06, 171.24], [102.36, 201.01]], [48, 87]]),
     eq([get(C.toDot(start, 'CM'), 'CM').slice, get(C.toDot(start, 'G1'), 'G1').aim], [undefined, undefined]),
     eq(get(C.cut(C.setInset(start, 1), 'CM', 0.5, 2), 'CM1').slice, get(start, 'CM').slice),
     throws(() => C.checkSystem(wrong('DP', {slice: [[0, 0], [0, 9]]})), '자르는 선'), throws(() => C.checkSystem(wrong('A', {slice: [[0, 0], [0, 1]]})), '자르는 선'),

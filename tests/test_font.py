@@ -859,7 +859,7 @@ class DiagonalVariantTest(unittest.TestCase):
                 self.assertEqual([name for n, name, plus in font.variant_kinds() if (n, plus) == (count, extras)], ["jack", "jail", "cage", "crack", "casket"])
         names = {font.variant_family(name, count, ghost, extras=extras) for count, name, extras in font.variant_kinds() for ghost in (None, font.GhostLayer(), font.GhostOutline(2), font.GhostOutline(3))}
         self.assertEqual(len(names), 24 * 4)
-        self.assertLessEqual({"Han13Seg 16 Jail", "Han13Seg 16 Jail Plus2"}, names)
+        self.assertLessEqual({"Han13Seg 16 Jail", "Han13Seg 16.2 Jail"}, names)
         self.assertIn("Han13Seg 13 Crack Outline2", names)
         for count, name in ((13, "casket"), (12, "jail"), (16, "nope")):
             with self.assertRaises(ValueError):
@@ -872,7 +872,7 @@ class DiagonalVariantTest(unittest.TestCase):
         self.assertEqual([code for code in hangul.getBestCmap() if 0x21 <= code <= 0x7E], [])  # 없는 글자라 다음 폰트로 넘어갑니다
         self.assertIn(0xAC00, hangul.getBestCmap())
         self.assertEqual(len([code for code in both.getBestCmap() if 0x21 <= code <= 0x7E]), 94)
-        self.assertEqual((windows_names(hangul)[1], windows_names(both)[1]), ("Han13Seg 13 Crack", "Han13Seg 14 Crack Plus2 Ghost"))
+        self.assertEqual((windows_names(hangul)[1], windows_names(both)[1]), ("Han13Seg 13 Crack", "Han13Seg 14.2 Crack Ghost"))
         self.assertIn("COLR", both)
 
     def test_the_glyphs_are_the_packaged_ones(self):
@@ -920,7 +920,7 @@ class DiagonalVariantTest(unittest.TestCase):
                 self.assertEqual(main(["font", "--variant", "jail", "--out", directory]), 0)
                 self.assertEqual(main(["font", "--variant", "all", "--ascii-level", "13", "--ghost-outline", "2", "--out", directory]), 0)
             made = sorted(path.stem for path in Path(directory).glob("*.ttf"))
-            self.assertEqual(made, sorted(["Han13Seg16JailPlus2-Regular", *(f"Han13Seg13{name}Outline2-Regular" for name in ("Jack", "Jail", "Cage", "Crack"))]))
+            self.assertEqual(made, sorted(["Han13Seg16.2Jail-Regular", *(f"Han13Seg13{name}Outline2-Regular" for name in ("Jack", "Jail", "Cage", "Crack"))]))
             for wrong in (["--no-ascii"], ["--ascii", "x.json"], ["--ascii-level", "15"]):
                 with contextlib.redirect_stderr(io.StringIO()) as err:
                     self.assertEqual(main(["font", "--variant", "all", *wrong, "--out", directory]), 2, wrong)
@@ -1169,7 +1169,7 @@ class AsciiTest(unittest.TestCase):
         dot = glyf["attached002E"]
         dot.recalcBounds(glyf)
         self.assertEqual(dot.xMin, -dot.xMax)  # 점의 가운데가 칸의 경계(펜의 자리)에 옵니다
-        self.assertEqual(round(style.stroke * 0.6 * style.scale / 2), dot.xMax)
+        self.assertEqual(round(style.stroke * 1.1 * style.scale / 2), dot.xMax)
         self.assertEqual(metrics["attached002E"][1], dot.xMin)  # 왼쪽 여백은 윤곽의 왼쪽 끝(음수) 그대로
         self.assertLess(metrics["attached002C"][1], 0)
         # 제 칸을 가진 모양은 같은 도형을 한 칸 뒤에 — 제 칸의 오른쪽 경계에 — 그립니다.
@@ -1321,7 +1321,10 @@ class AsciiTest(unittest.TestCase):
         for count in asciitable.SEGMENT_COUNTS:
             table = asciitable.table(count)
             ascii_set = font.AsciiGlyphs.builtin(count)
-            self.assertEqual((ascii_set.glyphs, ascii_set.level), (table.glyphs, table.level))
+            # 켜는 세그먼트는 표 그대로이고, 도형은 한글의 기본 모양과 같은 변형의 것입니다.
+            drawn = font.AsciiGlyphs.for_variant(style.variant, count)
+            self.assertEqual((ascii_set.glyphs, ascii_set.level), (drawn.glyphs, drawn.level))
+            self.assertEqual(ascii_set.glyphs.glyphs, table.glyphs.glyphs)
             self.assertEqual(ascii_set.source, f"ascii{count}+2 {table.sha256[:8]}")
             ttf = font.build_font(ascii=ascii_set)
             outlines = font._ascii_outlines(ascii_set, style)

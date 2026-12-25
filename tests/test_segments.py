@@ -168,6 +168,8 @@ TRIM_CASES = [
     {"label": "자르는 선이 있는 막대", "gap": 1.5, "shapes": [_bar(10, 10, 4, 24, 6, 0) | {"slice": [[7, 5], [5, 25]]}]},
     {"label": "점에 깎이고 자르는 선에도 잘리는 꼬리", "gap": 1.5,
      "shapes": [_dot(108, 160, 10.8, 0), _bar(111.2, 161.2, 106.08, 173.15, 6.3, 1) | {"slice": [[106.94, 165.04], [104.38, 181.28]]}]},
+    {"label": "처음 체계의 점과 꼬리", "gap": 1.5,
+     "shapes": [_dot(108, 160, 19.8, 0), _bar(113.87, 162.2, 104.48, 184.11, 11.556, 1) | {"slice": [[106.06, 169.24], [101.36, 199.01]]}]},
     # 적은 순서를 뒤집은 것: 결과는 같아야 합니다.
     {"label": "세 순서가 이어진 막대 (거꾸로 적은 것)", "gap": 1, "shapes": [_bar(34, 8, 60, 30, 8, 3), _bar(30, -20, 30, 40, 10, 1), _BASE]},
 ]
@@ -411,7 +413,7 @@ class GeometryTest(unittest.TestCase):
         whole = {case["label"]: whole_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
         self.assertEqual(len(results), len(TRIM_CASES))  # 이름이 겹치지 않습니다
         self.assertEqual({label for label in results if results[label] == whole[label]}, UNCUT_CASES)
-        self.assertEqual(len(TRIM_CASES) - len(UNCUT_CASES), 50)  # 나머지는 깎입니다
+        self.assertEqual(len(TRIM_CASES) - len(UNCUT_CASES), 51)  # 나머지는 깎입니다
         self.assertEqual(
             [label for label in results if [] in results[label]],
             [

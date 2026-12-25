@@ -227,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
     font.add_argument("--ghost", action="store_true", help="꺼진 세그먼트가 옅게 보이는 폰트를 만듭니다 (Han13Seg Ghost)")
     font.add_argument("--ghost-alpha", type=float, metavar="0-1", help="옅은 층의 진하기. 주면 --ghost도 켜집니다 (기본 0.25)")
     font.add_argument("--ghost-outline", type=int, metavar="N", help="꺼진 세그먼트를 굵기 N의 가는 테두리로 그린 폰트를 만듭니다 (폰트 단위. 2나 3. Han13Seg OutlineN)")
-    font.add_argument("--variant", choices=(*segments.VARIANTS, "all"), help="대각선 처리의 변형 폰트를 만듭니다 (Han13Seg 16 Jail Plus2). --ascii-no-extra이면 추가 묶음이 없는 것(Han13Seg 16 Jail). 세그먼트의 수는 --ascii-level(기본 16, 13은 한글만). all이면 내는 변형 전부")
+    font.add_argument("--variant", choices=(*segments.VARIANTS, "all"), help="대각선 처리의 변형 폰트를 만듭니다 (Han13Seg 16.2 Jail). --ascii-no-extra이면 추가 묶음이 없는 것(Han13Seg 16 Jail). 세그먼트의 수는 --ascii-level(기본 16, 13은 한글만). all이면 내는 변형 전부")
     font.add_argument("--ascii", metavar="FILE", help="한글이 아닌 글자(ASCII)의 글리프를 이 파일에서 읽습니다 (세그먼트 작업대가 내보낸 파일). 기본은 패키지에 든 표")
     font.add_argument("--ascii-level", type=int, metavar="N", help="ASCII를 몇 세그먼트로 그릴지 (13 · 14 · 16). 기본은 16. 파일을 줬을 때의 기본은 그 파일의 가장 세밀한 단계")
     font.add_argument("--ascii-no-extra", action="store_true", help="ASCII를 추가(+) 묶음 없이 그립니다. 마침표 · 쉼표는 그때의 모양을 따로 정해 둔 것으로 그려집니다")

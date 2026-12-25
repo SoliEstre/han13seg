@@ -54,7 +54,7 @@ from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.tables._g_l_y_f import flagOverlapSimple
 
 from . import asciitable, basesystem, cells, jamo, segsystem
-from .segments import BOX_BOTTOM, BOX_LEFT, BOX_RIGHT, BOX_TOP, SEGMENT_LINES, VARIANTS, Point, SegmentStyle, clockwise, signed_area
+from .segments import BOX_BOTTOM, BOX_LEFT, BOX_RIGHT, BOX_TOP, DEFAULT_VARIANT, SEGMENT_LINES, VARIANTS, Point, SegmentStyle, clockwise, signed_area
 from .segments import _clip, _convex_overlap, _tidy, too_little_left, trim_outlines
 
 __all__ = [
@@ -212,9 +212,12 @@ class AsciiGlyphs:
 
     @classmethod
     def builtin(cls, segments: int = asciitable.DEFAULT_SEGMENTS, *, extras: bool = True) -> AsciiGlyphs:
-        """패키지에 든 표. `segments`는 세그먼트의 수(13 · 14 · 16)이고, 주지 않으면 기본 단계(16)입니다."""
-        table = asciitable.table(segments)
-        return cls(table.glyphs, table.level, _source_label(table.glyphs, table.level, extras, table.sha256), extras)
+        """패키지에 든 표. `segments`는 세그먼트의 수(13 · 14 · 16)이고, 주지 않으면 기본 단계(16)입니다.
+
+        세그먼트의 도형은 처음 체계(`basesystem`)의 기본 변형 것입니다 — 한글의 기본 모양과 같은 변형입니다. 표를 만든 파일에
+        적힌 체계의 도형으로 그리려면 `from_file`로 읽습니다.
+        """
+        return cls._packaged(DEFAULT_VARIANT, segments, extras, "")
 
     @classmethod
     def for_variant(cls, variant: str, segments: int = asciitable.DEFAULT_SEGMENTS, *, extras: bool = True) -> AsciiGlyphs:
@@ -222,13 +225,17 @@ class AsciiGlyphs:
 
         어느 세그먼트를 켜는지는 표 그대로이고, 세그먼트의 자리와 깎는 방식만 처음 체계(`basesystem`)의 그 변형 것입니다.
         """
+        return cls._packaged(variant, segments, extras, f" {variant}")
+
+    @classmethod
+    def _packaged(cls, variant: str, segments: int, extras: bool, suffix: str) -> AsciiGlyphs:
         table = asciitable.table(segments)
         system = segsystem.parse_system(basesystem.default_system(variant))
         if system.atoms() != table.glyphs.system.atoms():
             raise ValueError("패키지에 든 표의 조각이 처음 체계의 것과 다릅니다")  # 이름이 다르면 글리프를 옮길 수 없습니다
         level = [plain for plain, _ in system.counts()].index(segments)
         glyphs = dataclasses.replace(table.glyphs, system=system)
-        return cls(glyphs, level, f"{_source_label(glyphs, level, extras, table.sha256)} {variant}", extras)
+        return cls(glyphs, level, f"{_source_label(glyphs, level, extras, table.sha256)}{suffix}", extras)
 
     @classmethod
     def from_file(cls, path: str | Path, level: int | None = None, *, extras: bool = True) -> AsciiGlyphs:
@@ -252,8 +259,8 @@ class AsciiGlyphs:
 
 
 def variant_family(variant: str, segments: int, ghost: GhostLayer | GhostOutline | None = None, *, extras: bool = False) -> str:
-    """변형 폰트의 잠정 이름: `Han13Seg 16 Jail`. 추가(+) 묶음이 있으면 ` Plus2`, 꺼진 세그먼트를 보이면 ` Ghost`나 ` Outline2`가 붙습니다."""
-    base = f"{FontNames().family} {segments} {variant.capitalize()}" + (" Plus2" if extras else "")
+    """변형 폰트의 잠정 이름: `Han13Seg 16 Jail`. 추가(+) 묶음 둘이 있으면 세그먼트의 수 뒤에 `.2`가 붙고(`Han13Seg 16.2 Jail`), 꺼진 세그먼트를 보이면 ` Ghost`나 ` Outline2`가 붙습니다."""
+    base = f"{FontNames().family} {segments}{'.2' if extras else ''} {variant.capitalize()}"
     if ghost is None:
         return base
     return base + (" Ghost" if isinstance(ghost, GhostLayer) else f" Outline{ghost.width}")

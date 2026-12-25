@@ -17,8 +17,10 @@ INSET = 10  # 자른 자리에서 조각의 끝까지. 기존 세그먼트가 �
 SPLITS = {"G": 1, "A": 2, "D": 2}  # 2단계(14세그)에서 가운데 가로를, 3단계(16세그)에서 위 · 아래 가로를 나눕니다
 FLAT_SPLITS = {"A", "D", "G"}  # 세로로 나눠 맞닿게 하는 막대. 그릴 때 틈이 생기고, 가운데 세로의 뾰족한 끝이 들어오는 모서리만 파입니다
 PIECE_RANK = 2  # 나뉜 가로의 조각이 깎이는 순서: 가운데 세로(1)에 자리를 내주고, 대각선(3)은 조각에 자리를 내줍니다
-DOT_WEIGHT, TAIL_WEIGHT = 0.6, 0.35  # 마침표의 점과 쉼표의 꼬리: 세그먼트 두께에 대한 배율
-# 쉼표의 꼬리(점의 가운데에서 잰 자리): 축의 두 끝과, 왼쪽을 비스듬히 잘라 내는 선. 손으로 맞춰 정한 값입니다(2026-12-25).
+DOT_WEIGHT = 1.1  # 마침표의 점의 지름: 세그먼트 두께에 대한 배율. 둥근 점은 같은 폭의 막대보다 작아 보여서 조금 더 크게 잡습니다
+# 쉼표의 꼬리(점의 가운데에서 잰 자리): 굵기 배율과 축의 두 끝, 왼쪽을 비스듬히 잘라 내는 선. 점의 배율이 `TAIL_DOT`일 때
+# 손으로 맞춰 정한 값이고(2026-12-25), 그릴 때는 점이 커진 만큼 같은 비율로 키웁니다(쉼표의 모양이 그대로입니다).
+TAIL_DOT, TAIL_WEIGHT = 0.6, 0.35
 TAIL_LINE = ((3.2, 1.2), (-1.92, 13.15))
 TAIL_SLICE = ((-1.06, 5.04), (-3.62, 21.28))
 CENTER_AIM = 2  # 가운데 가로의 조각과 대각선을 가르는 선이 향하는 자리: 칸의 가운데에서 그 조각 쪽으로 이만큼
@@ -79,8 +81,10 @@ def default_system(variant: str = segments.DEFAULT_VARIANT) -> dict:
     # 쉼표의 꼬리: 점 안에서 시작해 왼쪽 아래로 내려가는 막대를 점이 깎고(틈 하나만 남습니다), 왼쪽을 비스듬한 선으로 잘라
     # 냅니다. 점 쪽은 넓고 끝으로 갈수록 가늘어집니다. 점은 굵기를 따라 커지므로, 굵기 25부터는 꼬리의 가운데가 점 안에
     # 들어가 깎이지 않고 점과 한 덩어리로 이어집니다("가로질러 놓인 것"으로 봅니다).
-    def around(pair):
-        return [[_number(edge + x), _number(baseline + y)] for x, y in pair]
+    grown = DOT_WEIGHT / TAIL_DOT
 
-    items.append({"id": "CM", "kind": "bar", "weight": TAIL_WEIGHT, "rank": 1, "extra": True, "line": around(TAIL_LINE), "slice": around(TAIL_SLICE)})
+    def around(pair):
+        return [[_number(edge + x * grown), _number(baseline + y * grown)] for x, y in pair]
+
+    items.append({"id": "CM", "kind": "bar", "weight": round(TAIL_WEIGHT * grown, 3), "rank": 1, "extra": True, "line": around(TAIL_LINE), "slice": around(TAIL_SLICE)})
     return {"name": "13 · 14 · 16세그먼트 + 2", "levels": 3, "inset": INSET, "segments": items}
