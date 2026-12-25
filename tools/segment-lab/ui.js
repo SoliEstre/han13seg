@@ -18,7 +18,10 @@ const TOOL_HINT = {
 };
 
 let doc = normalizeDoc({system: DATA.system, glyphs: {}});
-const START_SYSTEM = normalizeDoc({system: DATA.system, glyphs: {}}).system; // 처음 체계(읽어 들인 것). 지금의 체계가 이것과 같은지 견줍니다
+const VARIANT_SYSTEMS = new Map(Object.entries(DATA.variants).map(([name, system]) => [name, normalizeDoc({system, glyphs: {}}).system])); // 대각선 처리의 변형마다의 처음 체계
+const VARIANT_NAMES = {jack: 'Jack — 대각선만 깎임', jail: 'Jail — 가운데 세로 · G 조각과 반씩', cage: 'Cage — 바깥 세로와도', crack: 'Crack — 위아래 가로와도', casket: 'Casket — 가운데 세로와만 반씩 (기본)'};
+let shownVariant; // 고르개에 마지막으로 맞춘 변형
+const variantOf = system => Array.from(VARIANT_SYSTEMS.keys()).find(name => sameSystem(system, VARIANT_SYSTEMS.get(name))); // 어느 변형의 처음 체계와 같은가 (없으면 undefined)
 let view = cleanView(null, doc.system);
 const undoStack = [], redoStack = [];
 let clip = null; // 복사해 둔 모양 (켜진 조각의 목록)
@@ -450,9 +453,12 @@ function renderData() {
   $('glyphSummary').textContent = `글자 ${Object.keys(doc.glyphs).length}개${Object.keys(doc.bare || {}).length ? ' (추가 세그먼트를 껐을 때의 모양을 따로 정한 글자 ' + Object.keys(doc.bare).length + '개)' : ''} · 낮은 단계의 표는 "${view.rule === 'any' ? '하나라도 켜졌으면 켜짐' : '모두 켜져야 켜짐'}" 규칙으로 계산`;
   $('systemSummary').textContent = modes.map(mode => `${mode.count}${mode.extra ? '+' + mode.extra : ''}`).join(' → ') + '세그먼트';
   // 내보내는 파일에는 지금의 체계가 그대로 들어갑니다. 처음 체계와 다르면 알려 줍니다(불러온 파일의 체계이거나 디자이너에서 고친 것).
-  $('systemNote').textContent = sameSystem(doc.system, START_SYSTEM)
-    ? '지금의 세그먼트 체계는 처음 체계와 같습니다.'
-    : '지금의 세그먼트 체계는 처음 체계와 다릅니다 — 불러온 파일에 든 체계이거나 디자이너에서 고친 것입니다. 내보내는 파일에는 이 체계가 그대로 들어갑니다. 처음 체계로 바꾸려면 아래 "세그먼트 체계를 처음 상태로"를 두 번 누르세요(글리프는 남습니다).';
+  const variant = variantOf(doc.system);
+  if (variant && variant !== shownVariant) $('variant').value = variant; // 체계가 바뀌었을 때만 고르개를 맞춥니다(고르는 중인 값을 덮지 않게)
+  shownVariant = variant;
+  $('systemNote').textContent = variant
+    ? `지금의 세그먼트 체계는 처음 체계와 같습니다 (대각선 처리: ${VARIANT_NAMES[variant]}).`
+    : '지금의 세그먼트 체계는 처음 체계와 다릅니다 — 불러온 파일에 든 체계이거나 디자이너에서 고친 것입니다. 내보내는 파일에는 이 체계가 그대로 들어갑니다. 처음 체계로 바꾸려면 아래에서 대각선 처리를 고르고 "세그먼트 체계를 처음 상태로"를 두 번 누르세요(글리프는 남습니다).';
   $('source').textContent = `${DATA.source.sha256} (${DATA.source.exportedAt})`;
 }
 async function copyText(text, done) {
@@ -476,7 +482,7 @@ function download(name, text) {
 function importFrom(text) {
   attempt(() => {
     const result = importText(text, doc);
-    const differs = sameSystem(result.doc.system, START_SYSTEM) ? '' : ' — 이 체계는 처음 체계와 다릅니다';
+    const differs = variantOf(result.doc.system) ? '' : ' — 이 체계는 처음 체계와 다릅니다';
     toast((result.kind === 'glyphs' ? '글리프와 세그먼트 체계를 불러왔습니다' : `세그먼트 체계를 불러왔습니다${result.dropped ? ` (새 체계에 없는 조각 ${result.dropped}개가 글리프에서 빠졌습니다)` : ''}`) + differs);
     return result.doc;
   });
@@ -661,7 +667,9 @@ $('importFile').addEventListener('change', async event => {
   importFrom(await file.text());
 });
 $('resetGlyphs').addEventListener('click', event => twice(event.currentTarget, () => attempt(() => ({system: doc.system, glyphs: {}, bare: {}}))));
-$('resetSystem').addEventListener('click', event => twice(event.currentTarget, () => attempt(() => normalizeDoc({system: DATA.system, glyphs: doc.glyphs, bare: doc.bare}))));
+for (const name of VARIANT_SYSTEMS.keys()) $('variant').append(new Option(VARIANT_NAMES[name], name));
+$('variant').value = variantOf(normalizeDoc({system: DATA.system, glyphs: {}}).system);
+$('resetSystem').addEventListener('click', event => twice(event.currentTarget, () => attempt(() => normalizeDoc({system: DATA.variants[$('variant').value], glyphs: doc.glyphs, bare: doc.bare}))));
 
 document.addEventListener('keydown', event => {
   const target = event.target;

@@ -191,6 +191,27 @@ function halfLine(first, firstHalf, second, secondHalf) {
   if (size < 1e-9) return null;
   return [px + ux * t, py + uy * t, mx / size, my / size];
 }
+// 겨누는 점(aim)이 있는 막대 piece와 상대를 가르는 직선: [지나는 점 x · y, piece 쪽을 가리키는 단위 법선 x · y] (Python의 _aimed_line).
+// piece의 긴 변(상대를 마주 보는 쪽)과 상대의 긴 변(piece의 가운데가 있는 쪽)이 만나는 점에서 aim으로 갑니다.
+function aimedLine(piece, half, other, otherHalf, aim) {
+  const [[ax0, ay0], [ax1, ay1]] = piece, [[bx0, by0], [bx1, by1]] = other;
+  const mx = (ax0 + ax1) / 2, my = (ay0 + ay1) / 2, ox = (bx0 + bx1) / 2, oy = (by0 + by1) / 2;
+  const one = facingEdge(piece, half, [ox, oy]);
+  const length = lengthOf(bx1 - bx0, by1 - by0), vx = (bx1 - bx0) / length, vy = (by1 - by0) / length;
+  const side = (my - by0) * vx - (mx - bx0) * vy;
+  if (one === null || Math.abs(side) <= BOUNDARY) return null;
+  const sign = side > 0 ? 1 : -1, [px, py, ux, uy] = one;
+  const qx = bx0 - sign * vy * otherHalf, qy = by0 + sign * vx * otherHalf;
+  const cross = ux * vy - uy * vx;
+  if (Math.abs(cross) < 1e-9) return null;
+  const t = ((qx - px) * vy - (qy - py) * vx) / cross, x = px + ux * t, y = py + uy * t;
+  const dx = aim[0] - x, dy = aim[1] - y, size = lengthOf(dx, dy);
+  if (size < 1e-9) return null;
+  let nx = -dy / size, ny = dx / size;
+  if ((mx - x) * nx + (my - y) * ny < 0) { nx = -nx; ny = -ny; }
+  if ((mx - x) * nx + (my - y) * ny <= BOUNDARY || (ox - x) * nx + (oy - y) * ny >= -BOUNDARY) return null; // 두 가운데가 직선의 양쪽에
+  return [x, y, nx, ny];
+}
 // 그릴 때의 중심선: 평평한 끝은 틈의 절반만큼 물러납니다. 남는 길이가 없으면 null입니다.
 // 평평한 끝은 통짜 막대를 나눈 자리입니다. 체계에는 두 조각의 끝점이 같은 자리로 적혀 있고(맞닿음), 그릴 때 저마다
 // 절반씩 물러나 그 사이에 다른 세그먼트 사이와 같은 틈이 생깁니다.
@@ -238,14 +259,23 @@ function trimOutlines(shapes, gap) {
       if (typeof otherIndex !== 'number' || !Number.isInteger(otherIndex) || otherIndex < 0 || otherIndex >= shapes.length) continue; // 없는 자리 번호는 없는 것으로 봅니다
       const low = Math.min(index, otherIndex), high = Math.max(index, otherIndex), key = low + ':' + high;
       if (low === high || halves.has(key) || !whole[low] || !whole[low].length || !whole[high] || !whole[high].length) continue;
-      const line = convexOverlap(whole[low], whole[high]) ? halfLine(lines[low], shapes[low].thickness / 2, lines[high], shapes[high].thickness / 2) : null;
+      let line = null;
+      if (convexOverlap(whole[low], whole[high])) {
+        const lowHalf = shapes[low].thickness / 2, highHalf = shapes[high].thickness / 2, lowAim = shapes[low].aim, highAim = shapes[high].aim;
+        if (lowAim && !highAim) line = aimedLine(lines[low], lowHalf, lines[high], highHalf, lowAim);
+        else if (highAim && !lowAim) {
+          line = aimedLine(lines[high], highHalf, lines[low], lowHalf, highAim);
+          if (line) line = [line[0], line[1], -line[2], -line[3]];
+        }
+        if (line === null) line = halfLine(lines[low], lowHalf, lines[high], highHalf);
+      }
       halves.set(key, line);
       if (line !== null) { shared.add(low); shared.add(high); }
     }
   });
   return shapes.map((shape, index) => {
     let polygon = whole[index];
-    if (polygon === null || !polygon.length || (!(shape.rank > 0) && !shared.has(index))) return polygon; // 점 · 남지 않은 막대 · 깎이지 않는 막대
+    if (polygon === null || !polygon.length || (!(shape.rank > 0) && !shared.has(index) && !shape.slice)) return polygon; // 점 · 남지 않은 막대 · 깎이지 않는 막대
     const mx = (lines[index][0][0] + lines[index][1][0]) / 2, my = (lines[index][0][1] + lines[index][1][1]) / 2;
     const cuts = [];
     shapes.forEach((other, otherIndex) => {
@@ -296,6 +326,10 @@ function trimOutlines(shapes, gap) {
         cuts.push([ox, oy, (mx - ox) / distance, (my - oy) / distance, half + gap]);
       }
     });
+    if (shape.slice) { // 자르는 선: 첫 점에서 둘째 점으로 갈 때 왼쪽(위에서 아래로 그은 선이면 화면의 오른쪽)이 남습니다. 틈은 없습니다
+      const [[sx, sy], [ex, ey]] = shape.slice, size = lengthOf(ex - sx, ey - sy);
+      cuts.push([sx, sy, (ey - sy) / size, (sx - ex) / size, 0]);
+    }
     for (const cut of cuts) {
       if (!polygon.length) break; // 이미 남은 것이 없습니다
       const clipped = clipPolygon(polygon, cut[0], cut[1], cut[2], cut[3], cut[4]);
@@ -321,7 +355,7 @@ function halfIndices(segments, system) {
 // system은 그 세그먼트들이 든 체계입니다(반씩 나누는 쌍을 어미까지 따라가 찾는 데 씁니다).
 function outlinesOf(segments, stroke, gap, system) {
   const halves = halfIndices(segments, system);
-  const shapes = segments.map((seg, index) => ({kind: seg.kind, line: seg.line, at: seg.at, thickness: stroke * (seg.weight || 1), rank: seg.rank || 0, flat: seg.flat, half: halves[index]}));
+  const shapes = segments.map((seg, index) => ({kind: seg.kind, line: seg.line, at: seg.at, thickness: stroke * (seg.weight || 1), rank: seg.rank || 0, flat: seg.flat, half: halves[index], aim: seg.aim, slice: seg.slice}));
   const polygons = trimOutlines(shapes, gap);
   return new Map(segments.map((seg, index) => [seg.id, polygons[index]]));
 }
@@ -451,6 +485,11 @@ function checkSystem(system) {
       && seg.half.every(id => typeof id === 'string') && new Set(seg.half).size === seg.half.length)) {
       fail(`${seg.id}: 반씩 나누는 상대는 막대에만, 서로 다른 세그먼트 이름 ${LIMITS.half}개까지의 목록으로 적습니다`);
     }
+    if (seg.aim !== undefined && !(seg.kind === 'bar' && pointOk(seg.aim))) fail(`${seg.id}: 겨누는 점(aim)은 막대에만, 좌표 하나로 적습니다`);
+    if (seg.slice !== undefined && !(seg.kind === 'bar' && Array.isArray(seg.slice) && seg.slice.length === 2 && seg.slice.every(pointOk)
+      && measure(seg.slice).length >= LIMITS.minLength)) {
+      fail(`${seg.id}: 자르는 선(slice)은 막대에만, 서로 떨어진 두 좌표로 적습니다`);
+    }
     if (seg.parent != null) {
       const parent = seen.get(seg.parent);
       if (!parent) fail(`${seg.id}: 어미 세그먼트가 앞에 없습니다`);
@@ -519,6 +558,8 @@ function normalizeSystem(raw) {
     if (item.weight !== undefined && item.weight !== 1) seg.weight = item.weight;
     if (item.rank !== undefined && item.rank !== 0) seg.rank = item.rank;
     if (item.flat !== undefined && item.flat !== null) seg.flat = item.flat;
+    if (item.aim !== undefined && item.aim !== null) seg.aim = point(item.aim);
+    if (item.slice !== undefined && item.slice !== null) seg.slice = Array.isArray(item.slice) ? item.slice.map(point) : null;
     if (item.parent != null) seg.parent = item.parent;
     else {
       if (item.extra !== undefined && item.extra !== false) seg.extra = item.extra;
@@ -655,7 +696,7 @@ function cut(doc, id, t, level, style) {
       {id: second, kind: 'bar', line: [along(seg.line, b), seg.line[1].slice()]},
     ];
     const ends = [flatValue(startFlat, blunt), flatValue(blunt, endFlat)];
-    pieces.forEach((piece, index) => { if (ends[index] !== undefined) piece.flat = ends[index]; });
+    pieces.forEach((piece, index) => { if (ends[index] !== undefined) piece.flat = ends[index]; if (seg.slice) piece.slice = clone(seg.slice); });
     splitInto(next, seg, pieces, level);
   });
 }
@@ -688,6 +729,8 @@ function toDot(doc, id) {
     seg.kind = 'dot';
     delete seg.line;
     delete seg.flat;
+    delete seg.aim;
+    delete seg.slice;
   });
 }
 // 새 세그먼트를 놓습니다. spec: {kind, line | at, extra?, from?, weight?}
@@ -778,6 +821,8 @@ function updateSegment(doc, id, patch) {
       for (const item of [seg, ...descendantsOf(system, id)]) { // 조각도 함께 옮깁니다
         if (item.kind === 'bar') item.line = item.line.map(p => point([p[0] + dx, p[1] + dy]));
         else item.at = point([item.at[0] + dx, item.at[1] + dy]);
+        if (item.aim) item.aim = point([item.aim[0] + dx, item.aim[1] + dy]);
+        if (item.slice) item.slice = item.slice.map(p => point([p[0] + dx, p[1] + dy]));
       }
     }
     if (patch.weight !== undefined) { if (patch.weight === 1) delete seg.weight; else seg.weight = patch.weight; }
@@ -955,6 +1000,8 @@ function segmentOut(seg) {
   if (seg.weight !== undefined) out.weight = seg.weight;
   out.rank = seg.rank || 0;
   if (seg.flat !== undefined) out.flat = seg.flat;
+  if (seg.aim !== undefined) out.aim = clone(seg.aim);
+  if (seg.slice !== undefined) out.slice = clone(seg.slice);
   if (seg.parent != null) out.parent = seg.parent;
   if (seg.extra !== undefined) out.extra = seg.extra;
   if (seg.from !== undefined) out.from = seg.from;

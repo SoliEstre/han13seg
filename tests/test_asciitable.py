@@ -248,7 +248,7 @@ class GeneratorTest(unittest.TestCase):
         data = sample(exportedAt=EXPORTED_AT)
         # 처음 체계에 없는 항목(늦게 나타나는 세그먼트 · 소수 좌표)도 그대로 옮겨져야 합니다.
         data["system"]["segments"].append({"id": "Z9", "kind": "dot", "at": [50.5, 90], "weight": 0.45, "rank": 3, "from": 1})
-        data["system"]["segments"].append({"id": "Y", "kind": "bar", "line": [[30, 100.25], [70, 140]], "extra": True, "from": 2, "flat": "both", "half": ["L", "A2"]})
+        data["system"]["segments"].append({"id": "Y", "kind": "bar", "line": [[30, 100.25], [70, 140]], "extra": True, "from": 2, "flat": "both", "half": ["L", "A2"], "aim": [50, 86.5], "slice": [[31, 100], [60, 140.25]]})
         parsed = segsystem.parse(data)
         self.assertEqual(parsed.system.counts(), [(13, 2), (15, 2), (17, 3)])
         built = asciitable._build(17, self.tables({17: self.source(data)})[17])

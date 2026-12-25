@@ -848,6 +848,72 @@ class UnlitVariantTest(unittest.TestCase):
             self.assertEqual(sorted(path.name for path in Path(directory).iterdir()), ["Han13SegOutline3-Regular.ttf", "Han13SegOutline3-Regular.woff2"])
 
 
+@unittest.skipUnless(font, "fontTools 또는 brotli가 없습니다")
+class DiagonalVariantTest(unittest.TestCase):
+    """대각선 처리의 변형 폰트: Jack · Jail · Cage · Crack · Casket."""
+
+    def test_which_fonts_are_made(self):
+        self.assertEqual([name for count, name in font.variant_kinds() if count == 13], ["jack", "jail", "cage", "crack"])
+        for count in (14, 16):
+            self.assertEqual([name for n, name in font.variant_kinds() if n == count], ["jack", "jail", "cage", "crack", "casket"])
+        names = {font.variant_family(name, count, ghost) for count, name in font.variant_kinds() for ghost in (None, font.GhostLayer(), font.GhostOutline(2), font.GhostOutline(3))}
+        self.assertEqual(len(names), 14 * 4)
+        self.assertIn("Han13Seg 16 Jail", names)
+        self.assertIn("Han13Seg 13 Crack Outline2", names)
+        for count, name in ((13, "casket"), (12, "jail"), (16, "nope")):
+            with self.assertRaises(ValueError):
+                font.write_variant("unused", name, count)
+
+    def test_thirteen_carries_hangul_only_and_the_others_add_ascii(self):
+        with tempfile.TemporaryDirectory() as directory:
+            hangul = TTFont(font.write_variant(directory, "crack", 13)["ttf"])
+            both = TTFont(font.write_variant(directory, "crack", 14, ghost=font.GhostLayer())["ttf"])
+        self.assertEqual([code for code in hangul.getBestCmap() if 0x21 <= code <= 0x7E], [])  # 없는 글자라 다음 폰트로 넘어갑니다
+        self.assertIn(0xAC00, hangul.getBestCmap())
+        self.assertEqual(len([code for code in both.getBestCmap() if 0x21 <= code <= 0x7E]), 94)
+        self.assertEqual((windows_names(hangul)[1], windows_names(both)[1]), ("Han13Seg 13 Crack", "Han13Seg 14 Crack Ghost"))
+        self.assertIn("COLR", both)
+
+    def test_the_glyphs_are_the_packaged_ones(self):
+        # 변형은 도형만 바꿉니다: 어느 세그먼트를 켜는지는 패키지에 든 표 그대로입니다.
+        for variant in font.VARIANTS:
+            for count in (14, 16):
+                ascii_set, table = font.AsciiGlyphs.for_variant(variant, count), font.asciitable.table(count)
+                self.assertEqual(ascii_set.glyphs.glyphs, table.glyphs.glyphs)
+                for code in table.glyphs.glyphs:
+                    self.assertEqual(ascii_set.glyphs.shown(code, ascii_set.resolved_level), table.shown(code), (variant, count, chr(code)))
+                self.assertTrue(ascii_set.source.endswith(" " + variant))
+
+    def test_the_center_fills_without_overlap(self):
+        # 14 · 16세그먼트에서 보이는 세그먼트끼리 겹치지 않고, 조각이 칸의 가운데에 틈의 몇 배 안까지 모입니다.
+        reach = {}
+        for variant in font.VARIANTS:
+            style = font.SegmentStyle(variant=variant)
+            for count in (14, 16):
+                ascii_set = font.AsciiGlyphs.for_variant(variant, count)
+                self.assertFalse(font._ascii_parts(ascii_set, style).overlaps, (variant, count))
+                outlines = font._ascii_outlines(ascii_set, style)
+                cx, cy = style.center()
+                reach[variant, count] = [round(min(math.hypot(x - cx, y - cy) for x, y in outlines[name])) for name in ("G1", "H", "I")]
+        for variant in ("jail", "cage", "crack"):
+            self.assertTrue(all(value <= 25 for value in reach[variant, 16]), reach[variant, 16])
+        self.assertGreater(reach["casket", 16][1], 40)  # 늘리지 않은 대각선은 가운데까지 오지 않습니다
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["font", "--variant", "jail", "--out", directory]), 0)
+                self.assertEqual(main(["font", "--variant", "all", "--ascii-level", "13", "--ghost-outline", "2", "--out", directory]), 0)
+            made = sorted(path.stem for path in Path(directory).glob("*.ttf"))
+            self.assertEqual(made, sorted(["Han13Seg16Jail-Regular", *(f"Han13Seg13{name}Outline2-Regular" for name in ("Jack", "Jail", "Cage", "Crack"))]))
+            for wrong in (["--no-ascii"], ["--ascii", "x.json"], ["--ascii-level", "15"]):
+                with contextlib.redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(main(["font", "--variant", "all", *wrong, "--out", directory]), 2, wrong)
+                self.assertTrue(err.getvalue())
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(main(["font", "--variant", "casket", "--ascii-level", "13", "--out", directory]), 2)
+
+
 def assert_thin_ring(test, outer, inner, width, label) -> None:
     """테두리가 굵기쯤인가: 안쪽 윤곽이 구멍(방향이 반대)이고, 바깥 윤곽의 변마다(짧은 변은 빼고) 그 가운데에서 안쪽 윤곽까지가
     굵기 ± 1.6 안입니다(가장 얇은 자리와 가장 두꺼운 자리를 다 봅니다). 넓이도 "둘레 × 굵기"쯤입니다."""
@@ -879,7 +945,7 @@ def drawn_outlines(ascii_set, style) -> dict:
     shapes = [
         {
             "kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight,
-            "rank": item.rank, "flat": item.flat, "half": halves[index],
+            "rank": item.rank, "flat": item.flat, "half": halves[index], "aim": item.aim, "slice": item.slice,
         }  # fmt: skip
         for index, item in enumerate(visible)
     ]

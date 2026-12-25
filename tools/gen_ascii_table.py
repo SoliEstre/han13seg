@@ -72,6 +72,11 @@ def _segment(item) -> str:
         parts.append(f'"from": {item.start!r}')
     if item.half:  # 반씩 나누는 상대. 이름은 판독 모듈이 검사한 값입니다
         parts.append('"half": [' + ", ".join(f'"{other}"' for other in item.half) + "]")
+    if item.aim is not None:
+        parts.append(f'"aim": [{item.aim[0]!r}, {item.aim[1]!r}]')
+    if item.slice is not None:
+        (x0, y0), (x1, y1) = item.slice
+        parts.append(f'"slice": [[{x0!r}, {y0!r}], [{x1!r}, {y1!r}]]')
     return "{" + ", ".join(parts) + "}"
 
 

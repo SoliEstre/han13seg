@@ -210,6 +210,42 @@ def _half_line(first, first_half: float, second, second_half: float):
     return (px + ux * t, py + uy * t, mx / size, my / size)
 
 
+def _aimed_line(piece, half: float, other, other_half: float, aim):
+    """겨누는 점(`aim`)이 있는 막대와 상대를 가르는 직선: (지나는 점 x · y, `piece` 쪽을 가리키는 단위 법선 x · y).
+
+    `piece`의 긴 변(상대를 마주 보는 쪽)과 상대의 긴 변(`piece`의 가운데가 있는 쪽)이 만나는 점에서 `aim`으로 갑니다.
+    두 변 사이를 똑같이 가르는 대신 한 점으로 모으는 것이라, 여러 조각이 칸의 가운데로 고르게 모입니다(나뉜 가운데
+    가로와 대각선). 상대를 길게 늘인 띠 안에 `piece`의 가운데가 있어도 됩니다 — `_half_line`으로는 나눌 수 없는 배치입니다.
+    """
+    (ax0, ay0), (ax1, ay1) = piece
+    (bx0, by0), (bx1, by1) = other
+    mx, my, ox, oy = (ax0 + ax1) / 2, (ay0 + ay1) / 2, (bx0 + bx1) / 2, (by0 + by1) / 2
+    one = _facing_edge(piece, half, (ox, oy))
+    length = _length(bx1 - bx0, by1 - by0)
+    vx, vy = (bx1 - bx0) / length, (by1 - by0) / length
+    side = (my - by0) * vx - (mx - bx0) * vy
+    if one is None or abs(side) <= BOUNDARY:
+        return None
+    sign = 1 if side > 0 else -1
+    px, py, ux, uy = one[:4]
+    qx, qy = bx0 - sign * vy * other_half, by0 + sign * vx * other_half
+    cross = ux * vy - uy * vx
+    if abs(cross) < 1e-9:
+        return None
+    t = ((qx - px) * vy - (qy - py) * vx) / cross
+    x, y = px + ux * t, py + uy * t
+    dx, dy = aim[0] - x, aim[1] - y
+    size = _length(dx, dy)
+    if size < 1e-9:
+        return None
+    nx, ny = -dy / size, dx / size
+    if (mx - x) * nx + (my - y) * ny < 0:
+        nx, ny = -nx, -ny
+    if (mx - x) * nx + (my - y) * ny <= BOUNDARY or (ox - x) * nx + (oy - y) * ny >= -BOUNDARY:
+        return None  # 두 막대의 가운데가 직선의 양쪽에 있어야 나눕니다
+    return (x, y, nx, ny)
+
+
 def _is_index(value, count: int) -> bool:
     """0 이상 `count` 미만의 정수인가. 참 · 거짓은 수로 치지 않고, 2.0처럼 적힌 정수는 받습니다(JavaScript의 `Number.isInteger`와 같게)."""
     return not isinstance(value, bool) and isinstance(value, (int, float)) and value == value // 1 and 0 <= value < count
@@ -275,6 +311,12 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
     마주 보는 긴 변 사이를 가르는 직선(`_half_line`)에서 양쪽이 `gap`의 절반씩 물러납니다. 나눌 수 없는 배치
     (가로질러 놓였거나 나란한 것)이면 위의 순서대로 깎습니다.
 
+    쌍의 한쪽에만 겨누는 점(`"aim": (x, y)`)이 있으면, 가르는 직선은 두 변이 만나는 점에서 그 점으로 갑니다(`_aimed_line`).
+
+    막대에 자르는 선(`"slice": ((x0, y0), (x1, y1))`)이 있으면, 위의 것들과 함께 그 직선으로도 자릅니다. 첫 점에서 둘째
+    점으로 갈 때 왼쪽(화면에서 위에서 아래로 그은 선이면 오른쪽)이 남습니다. 틈은 두지 않습니다. 상대를 깎는 것과
+    겹침의 판정에는 자르기 전의 도형을 씁니다.
+
     평평한 끝은 깎기 전에 `gap`의 절반만큼 물러납니다(`_set_back`). 깎이지 않는 막대도 그렇습니다. 위의 "깎기 전의
     도형"은 그렇게 물러난 도형입니다.
 
@@ -296,16 +338,22 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
             low, high = min(index, other_index), max(index, other_index)
             if low == high or (low, high) in halves or not whole[low] or not whole[high]:
                 continue
-            halves[(low, high)] = (
-                _half_line(lines[low], shapes[low]["thickness"] / 2, lines[high], shapes[high]["thickness"] / 2)
-                if _convex_overlap(whole[low], whole[high], 1e-9)
-                else None
-            )
+            line = None
+            if _convex_overlap(whole[low], whole[high], 1e-9):
+                low_half, high_half = shapes[low]["thickness"] / 2, shapes[high]["thickness"] / 2
+                low_aim, high_aim = shapes[low].get("aim"), shapes[high].get("aim")
+                if low_aim and not high_aim:
+                    line = _aimed_line(lines[low], low_half, lines[high], high_half, low_aim)
+                elif high_aim and not low_aim:
+                    line = _aimed_line(lines[high], high_half, lines[low], low_half, high_aim)
+                    line = line and (line[0], line[1], -line[2], -line[3])
+                line = line or _half_line(lines[low], low_half, lines[high], high_half)
+            halves[(low, high)] = line
     shared = {index for pair, line in halves.items() if line is not None for index in pair}
     result: list[list[FloatPoint] | None] = []
     for index, shape in enumerate(shapes):
         polygon = whole[index]
-        if not polygon or (shape["rank"] <= 0 and index not in shared):  # 점(None) · 남지 않은 막대(빈 목록) · 깎이지 않는 막대
+        if not polygon or (shape["rank"] <= 0 and index not in shared and not shape.get("slice")):  # 점(None) · 남지 않은 막대(빈 목록) · 깎이지 않는 막대
             result.append(polygon)
             continue
         (x0, y0), (x1, y1) = lines[index]
@@ -367,6 +415,10 @@ def trim_outlines(shapes, gap: float) -> list[list[FloatPoint] | None]:
                 if distance <= half + BOUNDARY:
                     continue
                 cuts.append((ox, oy, (mx - ox) / distance, (my - oy) / distance, half + gap))
+        if shape.get("slice"):
+            (sx, sy), (ex, ey) = shape["slice"]
+            size = _length(ex - sx, ey - sy)
+            cuts.append((sx, sy, (ey - sy) / size, (sx - ex) / size, 0.0))
         for cut in cuts:
             if not polygon:  # 이미 남은 것이 없습니다
                 break
@@ -430,18 +482,63 @@ def _tidy(points: list[Point]) -> list[Point]:
     return out
 
 
+# ---------- 대각선 처리의 변형 ----------
+# 대각선이 무엇과 겹치는 자리를 반씩 나누는가. 뒤로 갈수록(Casket은 따로) 상대가 늘어납니다.
+#   jack    없음: 대각선만 깎입니다
+#   jail    가운데 세로, 그리고 나뉜 가운데 가로의 조각(14 · 16세그먼트)
+#   cage    jail + 바깥 세로
+#   crack   cage + 위아래 가로
+#   casket  가운데 세로만. 나뉜 가운데 가로의 조각은 그대로 둡니다 (13세그먼트에서는 jail과 거의 같습니다)
+VARIANTS = ("jack", "jail", "cage", "crack", "casket")
+DEFAULT_VARIANT = "casket"
+# 가운데 가로의 조각과도 나누는 변형에서 대각선의 안쪽 끝을 늘리는 길이. 조각들이 칸의 가운데까지 모이게 합니다.
+CENTER_REACH = 9
+_OUTER = {"H": "F", "J": "B", "K": "E", "M": "C"}
+_LEVEL = {"H": "A", "J": "A", "K": "D", "M": "D"}
+
+
+def _check_variant(variant: str) -> str:
+    if not isinstance(variant, str) or variant not in VARIANTS:
+        raise ValueError(f"대각선 처리의 변형은 {' · '.join(VARIANTS)} 가운데 하나입니다: {variant!r}")
+    return variant
+
+
+def meets_center(variant: str) -> bool:
+    """대각선이 나뉜 가운데 가로의 조각과도 반씩 나누는 변형인가."""
+    return _check_variant(variant) in ("jail", "cage", "crack")
+
+
+def variant_half(variant: str) -> dict[str, tuple[str, ...]]:
+    """그 변형에서 반씩 나누는 상대(13세그먼트의 이름). 가운데 가로의 조각은 들어 있지 않습니다."""
+    if _check_variant(variant) == "jack":
+        return {}
+    added = {"cage": (_OUTER,), "crack": (_OUTER, _LEVEL)}.get(variant, ())
+    return {name: (*others, *(table[name] for table in added)) for name, others in SEGMENT_HALF.items()}
+
+
+def variant_lines(variant: str) -> dict[str, tuple[tuple[float, float], tuple[float, float]]]:
+    """그 변형의 중심선 13개. 가운데로 모이는 변형에서는 대각선의 안쪽 끝(둘째 점)이 `CENTER_REACH`만큼 더 나갑니다."""
+    lines = dict(SEGMENT_LINES)
+    if meets_center(variant):
+        for name in _OUTER:
+            (x0, y0), (x1, y1) = lines[name]
+            length = _length(x1 - x0, y1 - y0)
+            lines[name] = ((x0, y0), (round(x1 + (x1 - x0) / length * CENTER_REACH, 2), round(y1 + (y1 - y0) / length * CENTER_REACH, 2)))
+    return lines
+
+
 @functools.lru_cache(maxsize=256)
-def _layout(stroke: float, gap: float) -> dict[str, tuple[FloatPoint, ...]]:
-    """세그먼트 13개의 윤곽(에디터 좌표). 굵기와 틈이 같으면 같은 결과라서 기억해 둡니다."""
-    return {name: tuple(outline) for name, outline in zip(SEGMENT_LINES, trim_outlines(segment_shapes(stroke), gap))}
+def _layout(stroke: float, gap: float, variant: str = DEFAULT_VARIANT) -> dict[str, tuple[FloatPoint, ...]]:
+    """세그먼트 13개의 윤곽(에디터 좌표). 굵기 · 틈 · 변형이 같으면 같은 결과라서 기억해 둡니다."""
+    return {name: tuple(outline) for name, outline in zip(SEGMENT_LINES, trim_outlines(segment_shapes(stroke, variant), gap))}
 
 
-def segment_shapes(stroke: float) -> list[dict]:
+def segment_shapes(stroke: float, variant: str = DEFAULT_VARIANT) -> list[dict]:
     """세그먼트 13개를 깎기에 넘기는 꼴로: 중심선 · 두께 · 깎임 순서 · 반씩 나누는 상대(자리 번호)."""
-    names = list(SEGMENT_LINES)
+    names, half = list(SEGMENT_LINES), variant_half(variant)
     return [
-        {"kind": "bar", "line": line, "thickness": stroke, "rank": SEGMENT_RANK[name], "half": [names.index(other) for other in SEGMENT_HALF.get(name, ())]}
-        for name, line in SEGMENT_LINES.items()
+        {"kind": "bar", "line": line, "thickness": stroke, "rank": SEGMENT_RANK[name], "half": [names.index(other) for other in half.get(name, ())]}
+        for name, line in variant_lines(variant).items()
     ]
 
 
@@ -467,8 +564,10 @@ class SegmentStyle:
     ascent: int = 880
     descent: int = 120
     gap: float = 1.5
+    variant: str = DEFAULT_VARIANT  # 대각선 처리의 변형 (`VARIANTS`)
 
     def __post_init__(self) -> None:
+        _check_variant(self.variant)
         if not (math.isfinite(self.stroke) and 0 < self.stroke <= MAX_STROKE):
             raise ValueError(f"stroke는 0보다 크고 {MAX_STROKE} 이하인 수여야 합니다: {self.stroke:g}")
         if not (math.isfinite(self.scale) and 0 < self.scale <= MAX_SCALE):
@@ -493,15 +592,16 @@ class SegmentStyle:
             raise ValueError(
                 f"세그먼트가 세로 치수 밖으로 나갑니다 (y {min(ys)}–{max(ys)}, 허용 {-self.descent}–{self.ascent})"
             )
-        for segment, corners in _layout(self.stroke, self.gap).items():
-            if too_little_left(SEGMENT_LINES[segment], self.stroke, corners):
+        lines = variant_lines(self.variant)
+        for segment, corners in _layout(self.stroke, self.gap, self.variant).items():
+            if too_little_left(lines[segment], self.stroke, corners):
                 raise ValueError(
                     f"세그먼트 {segment}: 겹치는 쪽을 깎고 나면 거의 남지 않습니다 "
                     f"(stroke {self.stroke:g}, gap {self.gap:g}). 두께나 틈을 줄여야 합니다"
                 )
         # 아주 굵으면 세그먼트의 가운데가 다른 세그먼트의 도형 안에 들어가고, 그런 쌍은 깎지 않으므로 겹친 채 남습니다.
         # 켜도 다른 세그먼트에 가려 보이지 않는 세그먼트가 생기므로 받지 않습니다.
-        trimmed = _layout(self.stroke, self.gap)
+        trimmed = _layout(self.stroke, self.gap, self.variant)
         names = list(SEGMENT_LINES)
         for position, first in enumerate(names):
             for second in names[position + 1 :]:
@@ -524,7 +624,7 @@ class SegmentStyle:
         중심선을 따라가는 양 끝이 뾰족한 육각형에서, 순서가 앞선 세그먼트(`SEGMENT_RANK`)와 겹치는 쪽을
         깎아 낸 볼록한 도형입니다. 겹치는 것이 없는 세그먼트는 육각형 그대로입니다.
         """
-        corners = _layout(self.stroke, self.gap)[segment]
+        corners = _layout(self.stroke, self.gap, self.variant)[segment]
         return clockwise(_tidy([self.to_font(x, y) for x, y in corners]))
 
     def overlapping_pairs(self) -> list[tuple[str, str]]:

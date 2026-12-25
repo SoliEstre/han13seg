@@ -38,6 +38,7 @@ fontTools와 brotli가 있어야 합니다: `pip install "han13seg[font]"`.
 from __future__ import annotations
 
 import calendar
+import dataclasses
 import hashlib
 import math
 import re
@@ -52,8 +53,8 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.tables._g_l_y_f import flagOverlapSimple
 
-from . import asciitable, cells, jamo, segsystem
-from .segments import BOX_BOTTOM, BOX_LEFT, BOX_RIGHT, BOX_TOP, SEGMENT_LINES, Point, SegmentStyle, clockwise, signed_area
+from . import asciitable, basesystem, cells, jamo, segsystem
+from .segments import BOX_BOTTOM, BOX_LEFT, BOX_RIGHT, BOX_TOP, SEGMENT_LINES, VARIANTS, Point, SegmentStyle, clockwise, signed_area
 from .segments import _clip, _convex_overlap, _tidy, too_little_left, trim_outlines
 
 __all__ = [
@@ -63,6 +64,9 @@ __all__ = [
     "FontNames",
     "GhostLayer",
     "GhostOutline",
+    "variant_family",
+    "variant_kinds",
+    "write_variant",
     "AsciiGlyphs",
     "DEFAULT_ASCII",
     "ascii_glyph_name",
@@ -213,6 +217,20 @@ class AsciiGlyphs:
         return cls(table.glyphs, table.level, _source_label(table.glyphs, table.level, extras, table.sha256), extras)
 
     @classmethod
+    def for_variant(cls, variant: str, segments: int = asciitable.DEFAULT_SEGMENTS, *, extras: bool = True) -> AsciiGlyphs:
+        """패키지에 든 표의 글리프를, 대각선 처리의 변형(`segments.VARIANTS`)의 도형으로 그립니다.
+
+        어느 세그먼트를 켜는지는 표 그대로이고, 세그먼트의 자리와 깎는 방식만 처음 체계(`basesystem`)의 그 변형 것입니다.
+        """
+        table = asciitable.table(segments)
+        system = segsystem.parse_system(basesystem.default_system(variant))
+        if system.atoms() != table.glyphs.system.atoms():
+            raise ValueError("패키지에 든 표의 조각이 처음 체계의 것과 다릅니다")  # 이름이 다르면 글리프를 옮길 수 없습니다
+        level = [plain for plain, _ in system.counts()].index(segments)
+        glyphs = dataclasses.replace(table.glyphs, system=system)
+        return cls(glyphs, level, f"{_source_label(glyphs, level, extras, table.sha256)} {variant}", extras)
+
+    @classmethod
     def from_file(cls, path: str | Path, level: int | None = None, *, extras: bool = True) -> AsciiGlyphs:
         """세그먼트 글리프 파일에서 읽습니다. 읽을 수 없거나 말이 되지 않으면 `ValueError`를 냅니다.
 
@@ -231,6 +249,34 @@ class AsciiGlyphs:
     def blank_codes(self) -> list[int]:
         """이 구성에서 아무것도 켜지지 않는 글자의 코드. 추가 묶음 없이 그릴 때, 그때의 모양을 따로 정하지 않은 마침표 같은 글자입니다."""
         return [code for code, lit in _ascii_shown(self).items() if not lit]
+
+
+def variant_family(variant: str, segments: int, ghost: GhostLayer | GhostOutline | None = None) -> str:
+    """변형 폰트의 잠정 이름: `Han13Seg 16 Jail`, 꺼진 세그먼트를 보이면 뒤에 ` Ghost`나 ` Outline2`가 붙습니다."""
+    base = f"{FontNames().family} {segments} {variant.capitalize()}"
+    if ghost is None:
+        return base
+    return base + (" Ghost" if isinstance(ghost, GhostLayer) else f" Outline{ghost.width}")
+
+
+def variant_kinds() -> list[tuple[int, str]]:
+    """내는 변형 폰트들: (세그먼트의 수, 변형). 13세그먼트는 한글만 담고 넷입니다(casket은 jail과 거의 같아 뺍니다)."""
+    return [(13, name) for name in VARIANTS if name != "casket"] + [(count, name) for count in (14, 16) for name in VARIANTS]
+
+
+def write_variant(
+    out_dir: str | Path, variant: str, segments: int = 16, *, style: SegmentStyle | None = None, ghost: GhostLayer | GhostOutline | None = None, extras: bool = True
+) -> dict[str, Path]:
+    """대각선 처리의 변형 폰트 하나를 씁니다. 한글은 언제나 13세그먼트이고, `segments`는 ASCII를 그리는 세그먼트의 수입니다.
+
+    13이면 한글과 공백만 담습니다 — ASCII는 글꼴 목록의 다음 폰트(14 · 16세그먼트 폰트)로 넘어갑니다. `style`의 변형은
+    `variant`로 바뀝니다.
+    """
+    if (segments, variant) not in variant_kinds():
+        raise ValueError(f"그런 변형 폰트는 없습니다: {segments}세그먼트 {variant!r}")
+    style = dataclasses.replace(style or SegmentStyle(), variant=variant)
+    ascii_set = None if segments == 13 else AsciiGlyphs.for_variant(variant, segments, extras=extras)
+    return write_font(out_dir, style=style, names=FontNames(family=variant_family(variant, segments, ghost)), ghost=ghost, ascii=ascii_set)
 
 
 def _source_label(glyphs: segsystem.SegmentGlyphs, level: int, extras: bool, digest: str) -> str:
@@ -419,7 +465,7 @@ def _ascii_outlines(ascii_set: AsciiGlyphs, style: SegmentStyle) -> dict[str, li
     shapes = [
         {
             "kind": item.kind, "line": item.line, "at": item.at, "thickness": style.stroke * item.weight,
-            "rank": item.rank, "flat": item.flat, "half": halves[index],
+            "rank": item.rank, "flat": item.flat, "half": halves[index], "aim": item.aim, "slice": item.slice,
         }  # fmt: skip
         for index, item in enumerate(visible)
     ]

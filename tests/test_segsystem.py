@@ -63,6 +63,22 @@ class SystemTest(unittest.TestCase):
         self.assertEqual([system.segment(name).rank for name in ("A1", "D2", "G1")], [2, 2, 2])  # 가로를 나눈 조각은 그 사이
         self.assertEqual((system.segment("A").split, system.segment("A1").parent), (2, "A"))
 
+    def test_aim_and_slice(self):
+        system = segsystem.parse(sample()).system
+        self.assertEqual(system.segment("CM").slice, ((106.94, 165.04), (104.38, 181.28)))
+        self.assertIsNone(system.segment("G1").aim)
+        jail = segsystem.parse_system(load_generator().default_system("jail"))
+        self.assertEqual((jail.segment("G1").aim, jail.segment("G2").aim, jail.segment("G").aim), ((48, 86), (52, 86), None))
+        line = [[0, 0], [0, 9]]
+        for name, key, value in (
+            ("DP", "aim", [1, 1]), ("DP", "slice", line), ("A", "aim", None), ("A", "aim", [1]), ("A", "aim", [1, 999]), ("A", "aim", "1,1"),
+            ("A", "slice", None), ("A", "slice", [[0, 0]]), ("A", "slice", [[0, 0], [0, 1]]), ("A", "slice", [[0, 0], [0, True]]), ("A", "slice", "ab"),
+        ):  # fmt: skip
+            data = sample()
+            next(item for item in data["system"]["segments"] if item["id"] == name)[key] = value
+            with self.assertRaises(ValueError, msg=(name, key, value)):
+                segsystem.parse(data)
+
     def test_half_partners_reach_through_the_tree(self):
         # `half`: 겹치는 자리를 반씩 나누는 상대(막대)의 이름들. 처음 체계에서는 대각선마다 가운데 세로를 적어 두었습니다.
         system = segsystem.parse(sample()).system

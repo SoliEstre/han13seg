@@ -155,6 +155,19 @@ TRIM_CASES = [
     # 거의 나란한 반씩 쌍: 두 변의 기울기 차이가 1e-9보다 작으면 나란한 것(순서대로), 크면 반씩.
     {"label": "나란하다고 보는 반씩 쌍", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 0, half=[1]), _bar(10, 13, 60, 13.000000005, 10, 1)]},
     {"label": "거의 나란하지만 반씩 나누는 쌍", "gap": 1.5, "shapes": [_bar(0, 0, 40, 0, 18, 0, half=[1]), _bar(10, 13, 60, 13.005, 10, 1)]},
+    # 겨누는 점(aim): 두 변이 만나는 점에서 그 점으로 가르는 직선. 나뉜 가운데 가로의 조각과 대각선(가운데가 띠 안이라 반씩은 나눌 수 없음).
+    {"label": "겨누는 점이 있는 조각과 대각선", "gap": 1.5,
+     "shapes": [_bar(22, 86, 50, 86, 18, 2, (False, True)) | {"aim": [48, 86]}, _bar(24, 26, 41.9, 78.52, 18, 3, half=[0])]},
+    {"label": "겨누는 점이 있는 조각과 대각선 (거꾸로)", "gap": 1.5,
+     "shapes": [_bar(24, 146, 41.9, 93.48, 18, 3, half=[1]), _bar(22, 86, 50, 86, 18, 2, (False, True)) | {"aim": [48, 86]}]},
+    {"label": "둘 다 겨누는 점이 있으면 보통의 반씩", "gap": 1.5,
+     "shapes": [_bar(50, 22, 50, 75, 18, 1) | {"aim": [50, 86]}, _bar(24, 26, 39, 70, 18, 3, half=[0]) | {"aim": [48, 86]}]},
+    {"label": "겨누는 점이 두 막대를 가르지 못하면 보통의 반씩", "gap": 1.5,
+     "shapes": [_bar(50, 22, 50, 75, 18, 1) | {"aim": [90, 50]}, _bar(24, 26, 39, 70, 18, 3, half=[0])]},
+    # 자르는 선(slice): 첫 점 → 둘째 점의 왼쪽(위에서 아래로 그으면 화면의 오른쪽)이 남습니다. 깎임 순서가 0이어도 잘립니다.
+    {"label": "자르는 선이 있는 막대", "gap": 1.5, "shapes": [_bar(10, 10, 4, 24, 6, 0) | {"slice": [[7, 5], [5, 25]]}]},
+    {"label": "점에 깎이고 자르는 선에도 잘리는 꼬리", "gap": 1.5,
+     "shapes": [_dot(108, 160, 10.8, 0), _bar(111.2, 161.2, 106.08, 173.15, 6.3, 1) | {"slice": [[106.94, 165.04], [104.38, 181.28]]}]},
     # 적은 순서를 뒤집은 것: 결과는 같아야 합니다.
     {"label": "세 순서가 이어진 막대 (거꾸로 적은 것)", "gap": 1, "shapes": [_bar(34, 8, 60, 30, 8, 3), _bar(30, -20, 30, 40, 10, 1), _BASE]},
 ]
@@ -398,7 +411,7 @@ class GeometryTest(unittest.TestCase):
         whole = {case["label"]: whole_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
         self.assertEqual(len(results), len(TRIM_CASES))  # 이름이 겹치지 않습니다
         self.assertEqual({label for label in results if results[label] == whole[label]}, UNCUT_CASES)
-        self.assertEqual(len(TRIM_CASES) - len(UNCUT_CASES), 44)  # 나머지는 깎입니다
+        self.assertEqual(len(TRIM_CASES) - len(UNCUT_CASES), 50)  # 나머지는 깎입니다
         self.assertEqual(
             [label for label in results if [] in results[label]],
             [
@@ -473,6 +486,56 @@ class GeometryTest(unittest.TestCase):
         self.assertEqual([(round(x, 6), round(y, 6)) for x, y in cut], [(round(x, 6), round(y, 6)) for x, y in segments._clip(whole, *along_edge)])
         self.assertNotEqual([(round(x, 6), round(y, 6)) for x, y in cut], [(round(x, 6), round(y, 6)) for x, y in segments._clip(whole, *at_end)])
         self.assertEqual(segments.CLEARLY_MORE, 1 + 1e-9)
+
+    def test_the_aimed_line_runs_to_its_point(self):
+        results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
+        cases = {case["label"]: case for case in TRIM_CASES}
+        # 가르는 직선은 가로의 윗변(y 77)과 대각선의 바깥 변이 만나는 점에서 (48, 86)으로 갑니다. 양쪽이 틈의 절반씩 물러납니다.
+        piece, diagonal = cases["겨누는 점이 있는 조각과 대각선"]["shapes"]
+        x, y, nx, ny = segments._aimed_line(piece["line"], 9, diagonal["line"], 9, piece["aim"])
+        self.assertAlmostEqual(y, 77)
+        self.assertAlmostEqual((48 - x) * nx + (86 - y) * ny, 0)
+        mine, theirs = results["겨누는 점이 있는 조각과 대각선"]
+        self.assertAlmostEqual(min((px - x) * nx + (py - y) * ny for px, py in mine), 0.75)
+        self.assertAlmostEqual(max((px - x) * nx + (py - y) * ny for px, py in theirs), -0.75)
+        # 겨누는 점을 쓸 수 없는 두 경우는 겨누는 점이 없는 것과 같습니다.
+        plain = results["반씩 나누는 세로와 대각선"]
+        self.assertEqual(results["둘 다 겨누는 점이 있으면 보통의 반씩"], plain)
+        self.assertEqual(results["겨누는 점이 두 막대를 가르지 못하면 보통의 반씩"], plain)
+
+    def test_a_slice_keeps_the_side_to_its_left(self):
+        results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}
+        tail = results["점에 깎이고 자르는 선에도 잘리는 꼬리"][1]
+        # 손으로 맞춘 꼬리의 꼭짓점(소수 둘째 자리)
+        self.assertEqual([[round(value, 1) for value in point] for point in tail], [[105.2, 175.9], [109.0, 174.4], [112.3, 166.5], [106.6, 167.1]])
+        shape = {"kind": "bar", "line": [[0, 0], [0, 40]], "thickness": 10, "rank": 0}
+        self.assertEqual(min(x for x, _ in segments.trim_outlines([shape | {"slice": [[1, 0], [1, 9]]}], 2)[0]), 1)  # 아래로: 오른쪽이 남음
+        self.assertEqual(max(x for x, _ in segments.trim_outlines([shape | {"slice": [[1, 9], [1, 0]]}], 2)[0]), 1)  # 위로: 왼쪽이 남음
+
+    def test_variants_differ_in_what_the_diagonals_share(self):
+        self.assertEqual(segments.variant_half("jack"), {})
+        self.assertEqual(segments.variant_half("casket"), segments.SEGMENT_HALF)
+        self.assertEqual(segments.variant_half("jail"), segments.SEGMENT_HALF)
+        self.assertEqual(segments.variant_half("cage"), {"H": ("I", "F"), "J": ("I", "B"), "K": ("L", "E"), "M": ("L", "C")})
+        self.assertEqual(segments.variant_half("crack"), {"H": ("I", "F", "A"), "J": ("I", "B", "A"), "K": ("L", "E", "D"), "M": ("L", "C", "D")})
+        self.assertEqual(SegmentStyle().variant, "casket")
+        changed = {}
+        for variant in segments.VARIANTS:
+            style = SegmentStyle(variant=variant)
+            changed[variant] = "".join(name for name in SEGMENT_LINES if style.outline(name) != untrimmed(style, name))
+            # 통짜 가운데 가로는 어느 변형에서도 파이지 않습니다.
+            self.assertEqual(style.outline("G"), untrimmed(style, "G"), variant)
+            # 좌우 · 위아래가 대칭입니다.
+            left, right = ({(x, y) for x, y in style.outline(name)} for name in "HJ")
+            self.assertEqual({(style.advance - x, y) for x, y in left}, right, variant)
+        self.assertEqual(changed, {"jack": "HIJKLM", "jail": "HIJKLM", "cage": "BCEFHIJKLM", "crack": "ABCDEFHIJKLM", "casket": "HIJKLM"})
+        # 가운데로 모이는 셋은 대각선의 안쪽 끝만 늘어납니다.
+        for variant in segments.VARIANTS:
+            moved = {name for name, line in segments.variant_lines(variant).items() if line != SEGMENT_LINES[name]}
+            self.assertEqual(moved, set("HJKM") if segments.meets_center(variant) else set())
+        for wrong in ("Jail", "", None, 3, ["jail"]):
+            with self.assertRaises(ValueError, msg=repr(wrong)):
+                SegmentStyle(variant=wrong)
 
     def test_exact_ties_go_to_the_earlier_candidate(self):
         results = {case["label"]: segments.trim_outlines(case["shapes"], case["gap"]) for case in TRIM_CASES}

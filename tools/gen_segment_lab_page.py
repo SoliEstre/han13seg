@@ -19,7 +19,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -29,78 +28,10 @@ TEMPLATE, CORE, UI, TARGET = LAB / "template.html", LAB / "core.js", LAB / "ui.j
 GLYPH_FILE = ROOT / "spec" / "glyphs" / "hangul-13seg-glyphs.json"
 DATA_MARKER, CORE_MARKER, UI_MARKER = "/*__DATA__*/", "/*__CORE__*/", "/*__UI__*/"
 
-# 처음 세그먼트 체계에서 쓰는 잠정값입니다. 작업대의 디자이너에서 바꿀 수 있습니다.
-INSET = 10  # 자른 자리에서 조각의 끝까지. 기존 세그먼트가 모서리에서 물러난 만큼과 같습니다
-SPLITS = {"G": 1, "A": 2, "D": 2}  # 2단계(14세그)에서 가운데 가로를, 3단계(16세그)에서 위 · 아래 가로를 나눕니다
-FLAT_SPLITS = {"A", "D", "G"}  # 세로로 나눠 맞닿게 하는 막대. 그릴 때 틈이 생기고, 가운데 세로의 뾰족한 끝이 들어오는 모서리만 파입니다
-PIECE_RANK = 2  # 나뉜 가로의 조각이 깎이는 순서: 가운데 세로(1)에 자리를 내주고, 대각선(3)은 조각에 자리를 내줍니다
-DOT_WEIGHT, TAIL_WEIGHT = 0.6, 0.5  # 마침표의 점과 쉼표의 꼬리: 세그먼트 두께에 대한 배율
-TAIL_REACH = (-4, 12)  # 꼬리의 끝: 점의 가운데에서 왼쪽 아래로 이만큼. 꼬리의 중심선은 그 절반 자리에서 시작합니다
-
 sys.path.insert(0, str(ROOT / "src"))
 
 from han13seg import cells, jamo, segments  # noqa: E402  (경로를 넣은 뒤에 가져옵니다)
-
-
-def _number(value: float) -> float | int:
-    value = round(value, 2)
-    return int(value) if float(value).is_integer() else value
-
-
-def _halves(start: tuple[int, int], end: tuple[int, int], back: float) -> list[list[list[float | int]]]:
-    """막대를 가운데에서 자른 두 조각의 중심선. 조각은 자른 자리에서 `back`만큼씩 물러납니다(0이면 맞닿습니다)."""
-    (x0, y0), (x1, y1) = start, end
-    length = math.hypot(x1 - x0, y1 - y0)
-    ux, uy = (x1 - x0) / length, (y1 - y0) / length
-
-    def at(distance: float) -> list[float | int]:
-        return [_number(x0 + ux * distance), _number(y0 + uy * distance)]
-
-    return [[list(start), at(length / 2 - back)], [at(length / 2 + back), list(end)]]
-
-
-def default_system() -> dict:
-    """작업대를 처음 열었을 때의 세그먼트 체계: 13 → 14 → 16세그먼트, 그리고 추가(+) 묶음 둘."""
-    items: list[dict] = []
-    for name, (start, end) in segments.SEGMENT_LINES.items():
-        item = {"id": name, "kind": "bar", "line": [list(start), list(end)]}
-        if segments.SEGMENT_RANK[name]:
-            item["rank"] = segments.SEGMENT_RANK[name]  # 겹칠 때 깎이는 순서
-        if name in segments.SEGMENT_HALF:
-            item["half"] = list(segments.SEGMENT_HALF[name])  # 겹치는 자리를 반씩 나누는 상대 (대각선과 가운데 세로)
-        items.append(item)
-        if name in SPLITS:
-            item["split"] = SPLITS[name]
-            # 가로를 둘로 나눈 조각: 통짜를 가운데에서 세로로 자른 모양입니다(자른 끝이 평평하고, 끝점이 같은 자리 — 그릴 때
-            # 틈의 절반씩 물러납니다). 가운데 세로는 깎이지 않고, 조각이 그 뾰족한 끝에 자리를 내줍니다: 순서가 가운데 세로보다
-            # 뒤입니다. 그래서 가운데 세로선이 위에서 아래까지 이어져 보입니다.
-            blunt = name in FLAT_SPLITS
-            for index, line in enumerate(_halves(start, end, 0 if blunt else INSET), start=1):
-                piece = {"id": f"{name}{index}", "kind": "bar", "line": line, "rank": PIECE_RANK, "parent": name}
-                if blunt:
-                    piece["flat"] = "end" if index == 1 else "start"
-                items.append(piece)
-    # 추가(+) 묶음: 마침표의 점과 쉼표의 꼬리. 칸과 칸 사이(칸의 오른쪽 경계)에 놓습니다.
-    style = segments.SegmentStyle()
-    box = segments.BOX_RIGHT - segments.BOX_LEFT
-    edge = _number(segments.BOX_RIGHT + (style.advance / style.scale - box) / 2)
-    baseline = segments.SEGMENT_LINES["D"][0][1]
-    items.append({"id": "DP", "kind": "dot", "at": [edge, baseline], "weight": DOT_WEIGHT, "extra": True})
-    # 쉼표는 "온전한 쉼표의 모양에서 점 부분만 갈라 낸" 꼴입니다: 꼬리의 축이 점의 가운데를 지나고, 꼬리의 점 쪽 끝이
-    # 점 안으로 들어가 있으며, 점이 그것을 깎습니다(꼬리의 깎임 순서가 점보다 큽니다). 점과 꼬리 사이에는 가는 틈 하나만
-    # 남아 이어져 보입니다. 점과 꼬리가 따로 떨어져 있으면 세미콜론처럼 읽힙니다.
-    # 중심선을 점의 가운데가 아니라 그 절반 자리에서 시작하는 까닭: 막대의 가운데가 상대의 도형 안에 있으면 "가로질러
-    # 놓인 것"으로 보고 깎지 않습니다. 점은 굵기를 따라 커지므로, 중심선이 점의 가운데에서 시작하면 굵은 굵기에서
-    # 꼬리의 가운데가 점 안에 들어가 깎이지 않습니다. 절반 자리에서 시작하면 세 단계를 모두 그릴 수 있는 굵기(28까지)에서는
-    # 언제나 깎입니다. (13세그먼트 단계만은 더 굵게도 그릴 수 있는데, 굵기 32쯤부터는 꼬리가 깎이지 않고 점과 겹칩니다.)
-    reach_x, reach_y = TAIL_REACH
-    items.append(
-        {
-            "id": "CM", "kind": "bar", "weight": TAIL_WEIGHT, "rank": 1, "extra": True,
-            "line": [[_number(edge + reach_x / 2), _number(baseline + reach_y / 2)], [_number(edge + reach_x), _number(baseline + reach_y)]],
-        }  # fmt: skip
-    )
-    return {"name": "13 · 14 · 16세그먼트 + 2", "levels": 3, "inset": INSET, "segments": items}
+from han13seg.basesystem import default_system  # noqa: E402
 
 
 def page_data() -> dict:
@@ -123,6 +54,8 @@ def page_data() -> dict:
             "bottom": segments.BOX_BOTTOM,
         },
         "system": default_system(),
+        # 대각선 처리의 변형마다의 처음 체계. "세그먼트 체계를 처음 상태로"에서 고릅니다.
+        "variants": {variant: default_system(variant) for variant in segments.VARIANTS},
         # 한글 글리프는 비교와 미리보기에만 씁니다. 작업대에서 고치지 않습니다.
         "hangul": {
             "bits": "".join(segments.SEGMENT_LINES),

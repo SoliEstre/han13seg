@@ -895,6 +895,23 @@ check('반씩 나누는 상대의 경계: 여덟까지 · 제 조각은 안 됨 
     throws(() => C.importText(JSON.stringify(Object.assign({format: C.SYSTEM_FORMAT}, raw('H', Array.from({length: 60000}, (_, n) => 'N' + n)))), start), '너무 깁니다'),
   );
 });
+check('자르는 선과 겨누는 점: 내보내기 · 불러오기 · 옮기기 · 검사', () => {
+  const start = C.normalizeDoc({system: DATA.variants.jail, glyphs: {}}), get = (doc, id) => C.segmentMap(doc.system).get(id);
+  const again = C.importText(JSON.stringify(C.exportSystem(start, 'now')), fresh()).doc;
+  const wrong = (id, patch) => Object.assign({}, start.system, {segments: start.system.segments.map(seg => (seg.id === id ? Object.assign({}, seg, patch) : seg))});
+  const moved = C.updateSegment(C.updateSegment(start, 'CM', {moveBy: [1, 2]}), 'G', {moveBy: [0, 1]});
+  return all(
+    eq(C.sameSystem(again.system, start.system), true), eq(C.sameSystem(start.system, fresh().system), false),
+    eq([get(again, 'G1').aim, get(again, 'G2').aim, get(again, 'CM').slice], [[48, 86], [52, 86], [[106.94, 165.04], [104.38, 181.28]]]),
+    eq(C.storedDoc(start).system.segments.find(seg => seg.id === 'CM').slice, get(start, 'CM').slice),
+    eq([get(moved, 'CM').slice, get(moved, 'G1').aim], [[[107.94, 167.04], [105.38, 183.28]], [48, 87]]),
+    eq([get(C.toDot(start, 'CM'), 'CM').slice, get(C.toDot(start, 'G1'), 'G1').aim], [undefined, undefined]),
+    eq(get(C.cut(C.setInset(start, 1), 'CM', 0.5, 2), 'CM1').slice, get(start, 'CM').slice),
+    throws(() => C.checkSystem(wrong('DP', {slice: [[0, 0], [0, 9]]})), '자르는 선'), throws(() => C.checkSystem(wrong('A', {slice: [[0, 0], [0, 1]]})), '자르는 선'),
+    throws(() => C.normalizeSystem(wrong('A', {slice: 'x'})), '자르는 선'), throws(() => C.checkSystem(wrong('DP', {aim: [1, 1]})), '겨누는 점'),
+    throws(() => C.normalizeSystem(wrong('A', {aim: [1]})), '겨누는 점'),
+  );
+});
 check('남는 것은 적힌 그대로의 도형에 대어 잽니다(물러난 도형이 아니라)', () => {
   // 평평한 두 끝이 물러나면 물러난 도형의 거의 다가 남지만, 적힌 도형에 대면 7.5%만 남습니다 — 남지 않은 것입니다.
   const stub = [{id: 'S', kind: 'bar', line: [[0, 0], [2, 0]], flat: 'both'}];

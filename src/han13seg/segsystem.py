@@ -110,6 +110,10 @@ class Segment:
     # 겹치는 자리를 반씩 나누는 상대(막대)의 이름들. 이 세그먼트의 조각 모두에 걸리고, 적힌 이름은 그 세그먼트와 그 조각
     # 모두를 가리킵니다. 깎임 순서와 무관합니다(`segments.trim_outlines`).
     half: tuple[str, ...] = ()
+    # 반씩 가르는 직선이 향하는 점. 그 쌍의 한쪽에만 있을 때 씁니다(나뉜 가운데 가로의 조각: 칸의 가운데)
+    aim: tuple[float, float] | None = None
+    # 막대를 비스듬히 자르는 선. 첫 점에서 둘째 점으로 갈 때 왼쪽(위에서 아래로 그은 선이면 화면의 오른쪽)이 남습니다
+    slice: tuple[tuple[float, float], tuple[float, float]] | None = None
 
 
 @dataclass(frozen=True)
@@ -316,10 +320,24 @@ def parse_system(data) -> SegmentSystem:
             ):
                 raise ValueError(f"{name}: 반씩 나누는 상대는 막대에만, 서로 다른 세그먼트 이름 {MAX_HALF}개까지의 목록으로 적습니다")
             half = tuple(listed)
+        aim = cut = None
+        try:
+            if "aim" in raw:
+                if raw["kind"] != "bar":
+                    raise ValueError("겨누는 점은 막대에만 적습니다")
+                aim = _point(raw["aim"])
+            if "slice" in raw:
+                if raw["kind"] != "bar" or not isinstance(raw["slice"], (list, tuple)) or len(raw["slice"]) != 2:
+                    raise ValueError("자르는 선은 막대에만, 두 좌표로 적습니다")
+                cut = (_point(raw["slice"][0]), _point(raw["slice"][1]))
+                if math.hypot(cut[1][0] - cut[0][0], cut[1][1] - cut[0][1]) < MIN_LENGTH:
+                    raise ValueError("자르는 선의 두 점이 너무 가깝습니다")
+        except ValueError as error:
+            raise ValueError(f"{name}: {error}") from None
         roots[name] = name if parent is None else roots[parent]
         if legacy and raw["kind"] == "bar":
             rank = LEGACY_RANKS.get(roots[name], 0)
-        seen[name] = Segment(name, raw["kind"], shape.get("line"), shape.get("at"), weight, rank, flat, parent, split, bool(extra), start or 0, half)
+        seen[name] = Segment(name, raw["kind"], shape.get("line"), shape.get("at"), weight, rank, flat, parent, split, bool(extra), start or 0, half, aim, cut)
     parents = {item.parent for item in seen.values() if item.parent is not None}
     for item in seen.values():
         if (item.id in parents) != (item.split is not None):
