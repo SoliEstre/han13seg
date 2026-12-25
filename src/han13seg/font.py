@@ -251,17 +251,22 @@ class AsciiGlyphs:
         return [code for code, lit in _ascii_shown(self).items() if not lit]
 
 
-def variant_family(variant: str, segments: int, ghost: GhostLayer | GhostOutline | None = None) -> str:
-    """변형 폰트의 잠정 이름: `Han13Seg 16 Jail`, 꺼진 세그먼트를 보이면 뒤에 ` Ghost`나 ` Outline2`가 붙습니다."""
-    base = f"{FontNames().family} {segments} {variant.capitalize()}"
+def variant_family(variant: str, segments: int, ghost: GhostLayer | GhostOutline | None = None, *, extras: bool = False) -> str:
+    """변형 폰트의 잠정 이름: `Han13Seg 16 Jail`. 추가(+) 묶음이 있으면 ` Plus2`, 꺼진 세그먼트를 보이면 ` Ghost`나 ` Outline2`가 붙습니다."""
+    base = f"{FontNames().family} {segments} {variant.capitalize()}" + (" Plus2" if extras else "")
     if ghost is None:
         return base
     return base + (" Ghost" if isinstance(ghost, GhostLayer) else f" Outline{ghost.width}")
 
 
-def variant_kinds() -> list[tuple[int, str]]:
-    """내는 변형 폰트들: (세그먼트의 수, 변형). 13세그먼트는 한글만 담고 넷입니다(casket은 jail과 거의 같아 뺍니다)."""
-    return [(13, name) for name in VARIANTS if name != "casket"] + [(count, name) for count in (14, 16) for name in VARIANTS]
+def variant_kinds() -> list[tuple[int, str, bool]]:
+    """내는 변형 폰트들: (세그먼트의 수, 변형, 추가(+) 묶음이 있는가).
+
+    13세그먼트는 한글만 담고 넷입니다(casket은 jail과 거의 같아 뺍니다). 14 · 16세그먼트는 다섯 변형을 추가 묶음이 있는
+    것과 없는 것으로 나눠 열씩입니다.
+    """
+    kinds = [(13, name, False) for name in VARIANTS if name != "casket"]
+    return kinds + [(count, name, extras) for count in (14, 16) for extras in (False, True) for name in VARIANTS]
 
 
 def write_variant(
@@ -270,13 +275,15 @@ def write_variant(
     """대각선 처리의 변형 폰트 하나를 씁니다. 한글은 언제나 13세그먼트이고, `segments`는 ASCII를 그리는 세그먼트의 수입니다.
 
     13이면 한글과 공백만 담습니다 — ASCII는 글꼴 목록의 다음 폰트(14 · 16세그먼트 폰트)로 넘어갑니다. `style`의 변형은
-    `variant`로 바뀝니다.
+    `variant`로 바뀝니다. `extras`가 거짓이면 추가(+) 묶음 없이 그립니다: 마침표 · 쉼표는 그때의 모양으로 제 칸을 가집니다
+    (13세그먼트에는 ASCII가 없어 뜻이 없습니다).
     """
-    if (segments, variant) not in variant_kinds():
+    extras = extras and segments != 13
+    if (segments, variant, extras) not in variant_kinds():
         raise ValueError(f"그런 변형 폰트는 없습니다: {segments}세그먼트 {variant!r}")
     style = dataclasses.replace(style or SegmentStyle(), variant=variant)
     ascii_set = None if segments == 13 else AsciiGlyphs.for_variant(variant, segments, extras=extras)
-    return write_font(out_dir, style=style, names=FontNames(family=variant_family(variant, segments, ghost)), ghost=ghost, ascii=ascii_set)
+    return write_font(out_dir, style=style, names=FontNames(family=variant_family(variant, segments, ghost, extras=extras)), ghost=ghost, ascii=ascii_set)
 
 
 def _source_label(glyphs: segsystem.SegmentGlyphs, level: int, extras: bool, digest: str) -> str:
@@ -489,8 +496,15 @@ def _ascii_outlines(ascii_set: AsciiGlyphs, style: SegmentStyle) -> dict[str, li
 
 def _ascii_shown(ascii_set: AsciiGlyphs) -> dict[int, list[str]]:
     """글자의 코드 → 고른 단계에서 켜지는 세그먼트의 이름. 코드의 순서입니다."""
-    level = ascii_set.resolved_level
-    return {code: ascii_set.glyphs.shown(code, level, extra=ascii_set.extras) for code in sorted(ascii_set.glyphs.glyphs)}
+    level, system = ascii_set.resolved_level, ascii_set.glyphs.system
+    shown = {code: ascii_set.glyphs.shown(code, level, extra=ascii_set.extras) for code in sorted(ascii_set.glyphs.glyphs)}
+    # 마침표 · 쉼표는 추가(+) 묶음으로 그리거나 묶음 없이 그리거나 둘 중 하나입니다. 파일에 두 모양이 함께 켜져 있으면,
+    # 추가 묶음이 있을 때는 그 조각만 켭니다(없을 때는 나머지만 남습니다).
+    for code in (0x2C, 0x2E):
+        extra = [name for name in shown.get(code, ()) if system.root(name).extra]
+        if extra:
+            shown[code] = extra
+    return shown
 
 
 def _ascii_marks(ascii_set: AsciiGlyphs, shown: dict[int, list[str]] | None = None) -> list[int]:

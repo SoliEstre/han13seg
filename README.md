@@ -219,15 +219,18 @@ python -m han13seg font --ghost-outline 3 --out build/font   # Han13SegOutline3-
 | Crack | Cage + 위아래 가로 | ○ | ○ |
 | Casket | 가운데 세로만 | | ○ |
 
+14 · 16은 다섯 변형마다 추가(+) 묶음이 있는 것(`Plus2` — 마침표의 점과 쉼표의 꼬리가 칸 사이에 놓입니다)과 없는 것(마침표 · 쉼표가 제 칸에 그려집니다)으로 나뉘어 열씩입니다. 모두 24종입니다.
+
 ```sh
-python -m han13seg font --variant jail --out build/font                    # Han13Seg16Jail-Regular
+python -m han13seg font --variant jail --out build/font                    # Han13Seg16JailPlus2-Regular
+python -m han13seg font --variant jail --ascii-no-extra --out build/font   # Han13Seg16Jail-Regular — 추가 묶음 없이
 python -m han13seg font --variant jail --ascii-level 13 --out build/font   # Han13Seg13Jail-Regular — 한글과 공백만
-python -m han13seg font --variant all --out build/font                     # 14종 모두
-python -m han13seg font --variant all --ghost --out build/font             # 꺼진 세그먼트가 보이는 14종 (--ghost-outline N도 됩니다)
+python -m han13seg font --variant all --out build/font                     # 24종 모두
+python -m han13seg font --variant all --ghost --out build/font             # 꺼진 세그먼트가 보이는 24종 (--ghost-outline N도 됩니다)
 ```
 
 - 14 · 16은 ASCII를 그리는 세그먼트의 수입니다. 한글은 언제나 13세그먼트이고, 14 · 16 폰트에도 들어 있습니다.
-- 13 폰트에는 ASCII가 없어서 글꼴 목록의 다음 폰트가 그립니다: `font-family: "Han13Seg 13 Jail", "Han13Seg 16 Jail";`. 두 폰트로 나뉘면 한글 바로 뒤의 마침표 · 쉼표가 앞 칸에 붙지 않고 제 칸을 가집니다. 붙게 하려면 14 · 16 폰트 하나만 씁니다.
+- 13 폰트에는 ASCII가 없어서 글꼴 목록의 다음 폰트가 그립니다: `font-family: "Han13Seg 13 Jail", "Han13Seg 16 Jail Plus2";`. 두 폰트로 나뉘면 한글 바로 뒤의 마침표 · 쉼표가 앞 칸에 붙지 않고 제 칸을 가집니다. 붙게 하려면 14 · 16의 `Plus2` 폰트 하나만 씁니다.
 - Jail · Cage · Crack에서는 나뉜 가운데 가로의 조각과 대각선이 칸의 가운데를 향해 고르게 모입니다. 13세그먼트의 통짜 가운데 가로는 파이지 않습니다. Casket은 13세그먼트에서 Jail과 거의 같아 내지 않습니다.
 - 어느 세그먼트를 켜는지는 변형과 무관합니다. 변형은 패키지에 든 글리프를 처음 체계(`han13seg.basesystem`)의 도형으로 그립니다. `--variant` 없이 만든 기본 폰트의 한글은 Casket의 모양입니다.
 - Python에서는 `han13seg.font.write_variant(out, "jail", 16)`. 이름은 잠정값입니다.
